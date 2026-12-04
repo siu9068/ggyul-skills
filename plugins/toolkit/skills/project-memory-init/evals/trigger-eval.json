@@ -1,0 +1,82 @@
+[
+  {
+    "query": "ok so we just started a new monorepo for our billing service and every time i open a session claude has no idea what the project rules are, i have to re-explain the whole thing. can you set up proper project memory in here? like a real AGENTS.md and the docs structure",
+    "should_trigger": true
+  },
+  {
+    "query": "이 레포에 AGENTS.md랑 docs/ 구조 세팅해줘. spec, arch, test 나누고 plan/archive도 만들어서 에이전트가 규칙 찾을 수 있게",
+    "should_trigger": true
+  },
+  {
+    "query": "bootstrap the agent docs scaffold in this repo please — the AGENTS.md + docs/{spec,arch,test,plan,archive} thing with the README indexes",
+    "should_trigger": true
+  },
+  {
+    "query": "i want the plan-first workflow installed here. plans should go in docs/plan/<slug>/README.md before anyone edits source, and finished ones move to docs/archive. can you wire that up including whatever hooks make claude actually respect it",
+    "should_trigger": true
+  },
+  {
+    "query": "we've got 4 repos and only one of them has that AGENTS.md + docs convention set up. can you install the same thing into this one (~/work/api-gateway)? it currently has nothing except a README",
+    "should_trigger": true
+  },
+  {
+    "query": "my biggest problem with agents is decisions evaporate between sessions. someone decides we're not using redis for the cache, three sessions later it's back. i want that stuff written to files in the repo instead of living in chat history — set that up",
+    "should_trigger": true
+  },
+  {
+    "query": "make this repo agent-friendly. durable file-based project memory, one canonical rules file, docs organized so an agent knows where to look before reading source",
+    "should_trigger": true
+  },
+  {
+    "query": "에이전트가 세션마다 컨텍스트를 잃어버려서 매번 같은 설명을 반복하고 있어. 레포에 파일 기반 프로젝트 메모리 한 번 깔아줘. 클로드코드랑 코덱스 둘 다 같은 규칙 읽게 하고 싶음",
+    "should_trigger": true
+  },
+  {
+    "query": "this repo already has a docs/ folder with a few files in it and a CLAUDE.md someone wrote by hand. i want to add the rest of the project memory convention on top without blowing away what's there — is that doable?",
+    "should_trigger": true
+  },
+  {
+    "query": "set up the docs/spec docs/arch docs/test split plus the plan and archive dirs, with README indexes in each, and gitignore the local ones. also i think there was something about a session start reminder hook?",
+    "should_trigger": true
+  },
+  {
+    "query": "implement payment cancellation for the subscription flow. refunds should be prorated by remaining days and we need to emit a `subscription.cancelled` event. AGENTS.md has the conventions",
+    "should_trigger": false
+  },
+  {
+    "query": "add tests for the new rate limiter in src/middleware/ratelimit.ts — the sliding window logic isn't covered at all right now",
+    "should_trigger": false
+  },
+  {
+    "query": "getting a 500 on POST /api/orders since this morning. stack trace points at orderTotal() in src/billing/calc.ts, something about undefined discount. was working yesterday, figure out what broke",
+    "should_trigger": false
+  },
+  {
+    "query": "write up the plan for the stripe webhook migration before we start. scope, the files it'll touch, rollback risk, numbered steps — put it in docs/plan/stripe-webhook-migration/README.md",
+    "should_trigger": false
+  },
+  {
+    "query": "generate a CLAUDE.md for this codebase. go through the source and document the build/test commands, the directory layout, and the main architectural patterns so future sessions have context",
+    "should_trigger": false
+  },
+  {
+    "query": "add a hook to .claude/settings.json that runs `pnpm prettier --write` on every file after Claude edits it, and also allowlist Bash(pnpm test) so it stops asking me every time",
+    "should_trigger": false
+  },
+  {
+    "query": "remember that i always prefer pnpm over npm, and that i want you to use conventional commits. that should apply across all my projects not just this one",
+    "should_trigger": false
+  },
+  {
+    "query": "the stripe-webhook-migration task is done and verified, all steps are [DONE]. move it over to the archive and update the index",
+    "should_trigger": false
+  },
+  {
+    "query": "write the spec doc for our payments API — the endpoints, the idempotency key contract, and the error codes. it should go under docs/spec/ following the naming rules in AGENTS.md",
+    "should_trigger": false
+  },
+  {
+    "query": "our AGENTS.md says to run `npm run verify` but that script doesn't exist anymore, it's `pnpm run check` now. fix the commands section so it's accurate",
+    "should_trigger": false
+  }
+]

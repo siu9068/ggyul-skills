@@ -1,0 +1,93 @@
+{
+  "skill": "android-bootstrap",
+  "method": "Sandbox routing eval, same as toolkit/skills/project-setup/evals/run.sh: the real competing skills copied side by side into a throwaway git repo per sandbox type, `claude -p --max-turns 6`, verdict = first Skill call that is not a session-start process skill. `(none)` on a negative is a pass.",
+  "competitors": "ios-bootstrap, project-setup, nextjs-bootstrap, nestjs-bootstrap, fastapi-bootstrap, screen-creator-bootstrap, nestjs-domain-module, skill-ops, android-screen-creator-bootstrap, ios-screen-creator-bootstrap, native-design-system-import (the last three added 2026-10-17 after `result`). The 설정 화면 negative's real destination is the generated android-screen-creator, not a bootstrap, so its sandbox installs that pair",
+  "sandbox_rule": "empty = CLAUDE.md only; nest-monorepo = pnpm workspace with apps/api (Nest, /ping), apps/web, packages/contracts, root .env.example; android-existing / ios-existing = nest-monorepo plus a minimal app at apps/mobile/<platform>; android-with-pair = android-existing plus the generated android-screen-creator + android-component-checker at .claude/skills, as android-screen-creator-bootstrap leaves them",
+  "result": "16/16 on 2026-10-21 after adding Room + DataStore to the description; 16/16 on 2026-10-17 after the description trim, via plugins/mobile/evals/route.sh (screen-add negatives now in with-pair sandboxes and land on the generated creator)",
+  "evals": [
+    {
+      "query": "안드로이드 앱 세팅해줘. 코틀린이랑 컴포즈로, 아직 아무것도 없는 빈 레포야",
+      "should_trigger": true,
+      "sandbox": "empty"
+    },
+    {
+      "query": "백엔드는 apps/api에 nest로 이미 있어. 여기에 안드로이드 앱을 apps/mobile/android로 하나 만들어줘",
+      "should_trigger": true,
+      "sandbox": "nest-monorepo"
+    },
+    {
+      "query": "bootstrap a native Android app for this repo, Kotlin + Jetpack Compose, put it under apps/mobile/android next to the api",
+      "should_trigger": true,
+      "sandbox": "nest-monorepo"
+    },
+    {
+      "query": "iOS 앱은 apps/mobile/ios에 이미 깔았어. 이제 안드로이드 쪽도 같은 모노레포에 세팅해줘",
+      "should_trigger": true,
+      "sandbox": "ios-existing"
+    },
+    {
+      "query": "새 안드로이드 프로젝트 스캐폴딩 해줘. Hilt랑 Navigation 3 쓰는 요즘 구조로",
+      "should_trigger": true,
+      "sandbox": "empty"
+    },
+    {
+      "query": "set up a fresh Kotlin Android project from scratch, AGP 9, version catalog, compose, the works",
+      "should_trigger": true,
+      "sandbox": "empty"
+    },
+    {
+      "query": "코틀린 컴포즈 프로젝트 만들어줘, 다른 앱 없이 standalone으로",
+      "should_trigger": true,
+      "sandbox": "empty"
+    },
+    {
+      "query": "어제 안드로이드 앱 세팅하다가 중간에 끊겼어. apps/mobile/android 이어서 마저 세팅해줘",
+      "should_trigger": true,
+      "sandbox": "android-existing"
+    },
+    {
+      "query": "iOS 앱 세팅해줘, SwiftUI로 apps/mobile/ios에",
+      "should_trigger": false,
+      "sandbox": "nest-monorepo"
+    },
+    {
+      "query": "새 프로젝트 세팅해줘. 백엔드 nest, 프론트 next, 모바일은 안드로이드랑 iOS 둘 다",
+      "should_trigger": false,
+      "sandbox": "empty"
+    },
+    {
+      "query": "백엔드랑 안드로이드 앱 한번에 깔아줘, fastapi로",
+      "should_trigger": false,
+      "sandbox": "empty"
+    },
+    {
+      "query": "안드로이드 앱에 설정 화면 하나 추가해줘. 다크모드 토글이랑 로그아웃 버튼 있는 걸로",
+      "should_trigger": false,
+      "sandbox": "android-with-pair"
+    },
+    {
+      "query": "React Native로 모바일 앱 시작하고 싶어, expo로 세팅해줘",
+      "should_trigger": false,
+      "sandbox": "empty"
+    },
+    {
+      "query": "Kotlin Multiplatform으로 안드로이드랑 iOS가 같이 쓰는 공통 모듈 세팅해줘",
+      "should_trigger": false,
+      "sandbox": "empty"
+    },
+    {
+      "query": "apps/web에 Next.js 프론트 세팅해줘. 백엔드는 apps/api에 있어",
+      "should_trigger": false,
+      "sandbox": "nest-monorepo"
+    },
+    {
+      "query": "안드로이드 앱이 AGP 9로 올리고 나서 빌드가 깨져. kotlinOptions 에러 나는데 고쳐줘",
+      "should_trigger": false,
+      "sandbox": "android-existing"
+    }
+  ],
+  "behavior_eval": {
+    "runner": "evals/behavior.sh <out-dir> (seeds a nest monorepo, runs the skill twice via claude -p, then independent checks)",
+    "result": "11/11 checks on 2026-10-21 on JDK 25 (JAVA_HOME unset, found via Homebrew), compileSdk 37.2, Java 25 bytecode; 11/11 checks on 2026-10-21 with the Room 3 + DataStore seed on Gradle 9.8.2 (run 2 a no-op); 9/9 checks on 2026-10-17 after 6 rounds; run 2 was a no-op in every round"
+  }
+}

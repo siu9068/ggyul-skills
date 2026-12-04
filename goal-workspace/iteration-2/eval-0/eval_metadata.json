@@ -1,0 +1,17 @@
+{
+  "eval_id": 0,
+  "eval_name": "feature-account-deletion",
+  "prompt": "회원 탈퇴 기능을 만들어야 해. soft delete 방식이고, 탈퇴하면 개인정보(이메일, 전화번호)는 마스킹하고 그 사람이 작성한 게시글은 익명 처리해야 해. NestJS + TypeORM 프로젝트야. 이걸 goal 메타프롬프트로 정리해줘.",
+  "assertions": [
+    {"id": "A1", "text": "Contains all 9 required spec sections: Goal, Context, Constraints, Non-goals, Dependencies/Prerequisites, Risks & Unknowns, Success criteria, Verifiable checks, Rollback/Stop criteria"},
+    {"id": "A2", "text": "Has YAML frontmatter with name, created date, and status: not-started"},
+    {"id": "A3", "text": "Every verifiable check (each '- [ ]' line) is paired with a concrete 'verify:' clause"},
+    {"id": "A4", "text": "All verify clauses are falsifiable — a runnable command, test, or observable result, not a subjective adjective like '깔끔하다'/'빠르다'"},
+    {"id": "A5", "text": "Goal is stated as an end-state outcome, not a process/activity verb"},
+    {"id": "A6", "text": "Spec prose is written in Korean (code/commands may be English)"},
+    {"id": "A7", "text": "No unfilled placeholders remain (no '<...>', 'TBD', '추후 정의')"},
+    {"id": "E0a", "text": "Has a check verifying 이메일/전화번호 are masked after deletion (e.g. a test asserting masked format or a DB query)"},
+    {"id": "E0b", "text": "Has a check verifying the user's posts are anonymized after deletion"},
+    {"id": "E0c", "text": "Has a check verifying soft-delete behavior (record retained with a deleted flag/timestamp, not physically removed)"}
+  ]
+}

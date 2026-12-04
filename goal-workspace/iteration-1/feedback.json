@@ -1,0 +1,10 @@
+{
+  "reviews": [
+    {
+      "run_id": "eval-0-with_skill",
+      "feedback": "goal \ud504\ub86c\ud504\ud2b8\uac00 4000\uc790 \uc774\ud558\uc600\ub098 400\uc790 \uc774\ud558\uc5ec\uc57c\ud55c\ub2e4\ub294 \uc81c\uc57d\uc0ac\ud56d\uc788\uc9c0\uc54a\uc544? \uadf8\ubd80\ubd84\ub3c4\ucda9\uc871\uc2dc\ucf1c\uc918",
+      "timestamp": "2026-06-28T22:29:04.815Z"
+    }
+  ],
+  "status": "in_progress"
+}

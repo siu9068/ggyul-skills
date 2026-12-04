@@ -1,0 +1,94 @@
+{
+  "skill": "macos-screen-creator-bootstrap",
+  "method": "Sandbox routing eval via plugins/mobile/evals/route.sh: the real competing skills copied side by side into a throwaway git repo per sandbox type, `claude -p --max-turns 6`, verdict = first Skill call that is not a session-start process skill. `(none)` on a negative is a pass.",
+  "competitors": "ios-screen-creator-bootstrap, android-screen-creator-bootstrap, macos-bootstrap, ios-bootstrap, native-design-system-import, screen-creator-bootstrap, project-setup, skill-ops, feature-builder, plus the generated macos-screen-creator and macos-component-checker in the macos-with-pair sandbox and the user-level gstack ios-* skills",
+  "sandbox_rule": "empty = CLAUDE.md only; web-existing and android-existing = as route.sh already builds them; ios-existing = nest-monorepo plus the ios-bootstrap app at apps/mobile/ios with an extra OrdersFeature (ios-screen-creator-bootstrap's fixture); macos-existing = evals/fixtures/macos-sandbox.sh (nest-monorepo plus the macos-bootstrap app at apps/desktop/macos with an extra OrdersFeature); macos-with-pair = macos-existing plus a generated macos-screen-creator and macos-component-checker in .claude/skills; macos-ios-existing = macos-existing plus the ios-existing app at apps/mobile/ios",
+  "result": "16/16 on 2026-10-19 via plugins/mobile/evals/route.sh (positives 7/7, negatives 9/9)",
+  "evals": [
+    {
+      "query": "이 레포 맥 앱(apps/desktop/macos) 컨벤션을 읽어서 macos-screen-creator랑 macos-component-checker 스킬 쌍을 생성해줘",
+      "should_trigger": true,
+      "sandbox": "macos-existing",
+      "note": "positive control: restates the skill's scope"
+    },
+    {
+      "query": "맥 앱 화면 생성 스킬 이 레포에 맞게 만들어줘",
+      "should_trigger": true,
+      "sandbox": "macos-existing"
+    },
+    {
+      "query": "set up macos-screen-creator here so new Mac screens follow our own SwiftUI conventions",
+      "should_trigger": true,
+      "sandbox": "macos-existing"
+    },
+    {
+      "query": "맥 앱 컴포넌트 공통화 스킬 깔아줘. 요약 카드가 기능마다 복붙돼 있어서 점검도 하고 싶어",
+      "should_trigger": true,
+      "sandbox": "macos-existing"
+    },
+    {
+      "query": "ios-screen-creator-bootstrap의 macOS 버전 돌려줘",
+      "should_trigger": true,
+      "sandbox": "macos-existing"
+    },
+    {
+      "query": "bootstrap the screen + component skills for our Mac desktop app, the way the web app has screen-creator and component-checker",
+      "should_trigger": true,
+      "sandbox": "macos-existing"
+    },
+    {
+      "query": "iOS 앱은 이미 스킬이 있고, apps/desktop/macos 맥 앱 쪽에도 화면 만드는 스킬이랑 컴포넌트 점검 스킬 세팅해줘",
+      "should_trigger": true,
+      "sandbox": "macos-ios-existing"
+    },
+    {
+      "query": "apps/mobile/ios 기준으로 화면 생성 스킬이랑 컴포넌트 점검 스킬 만들어줘",
+      "should_trigger": false,
+      "sandbox": "macos-ios-existing"
+    },
+    {
+      "query": "안드로이드 화면 생성 스킬 이 레포 컨벤션에 맞게 깔아줘",
+      "should_trigger": false,
+      "sandbox": "android-existing"
+    },
+    {
+      "query": "맥 앱 새로 세팅해줘. SwiftUI로, 프로젝트 파일은 xcodegen으로",
+      "should_trigger": false,
+      "sandbox": "empty"
+    },
+    {
+      "query": "우리 맥 앱 사이드바에 주문 상세 화면 하나 추가해줘",
+      "should_trigger": false,
+      "sandbox": "macos-with-pair"
+    },
+    {
+      "query": "맥 앱 SwiftUI 뷰들 중에 중복된 거 찾아서 공통화해줘",
+      "should_trigger": false,
+      "sandbox": "macos-with-pair"
+    },
+    {
+      "query": "이 브랜드 가이드 레퍼런스로 디자인시스템 토큰 뽑아서 맥 앱 SwiftUI 코드에 적용해줘",
+      "should_trigger": false,
+      "sandbox": "macos-existing"
+    },
+    {
+      "query": "화면 생성 스킬 이 Next.js 레포에 맞게 만들어줘",
+      "should_trigger": false,
+      "sandbox": "web-existing"
+    },
+    {
+      "query": "새 프로젝트 세팅해줘: nest 백엔드, 맥 앱, 그리고 화면 생성 스킬까지 한번에",
+      "should_trigger": false,
+      "sandbox": "empty"
+    },
+    {
+      "query": "macos-screen-creator 스킬 description이 트리거가 잘 안 되는데 고쳐줘",
+      "should_trigger": false,
+      "sandbox": "macos-with-pair"
+    }
+  ],
+  "behavior_eval": {
+    "runner": "evals/behavior.sh <out-dir> (SEED_BOX = a macos-bootstrap behavior.sh box; see its header)",
+    "result": "not run yet"
+  }
+}

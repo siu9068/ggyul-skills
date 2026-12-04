@@ -1,0 +1,15 @@
+# macos-release: logs and build output, local gems, fastlane reports, and key material that must never be committed
+/.macos-release/
+/vendor/bundle/
+/.bundle/
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/README.md
+fastlane/test_output/
+*.pkg
+*.dmg
+*.dSYM.zip
+*.provisionprofile
+*.p8
+*.p12
+*.cer

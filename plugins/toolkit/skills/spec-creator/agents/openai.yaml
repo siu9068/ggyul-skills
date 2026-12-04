@@ -1,0 +1,5 @@
+interface:
+  display_name: "Create Spec"
+  short_description: "Interview until the gaps close, then write the spec and its tasks"
+policy:
+  allow_implicit_invocation: false

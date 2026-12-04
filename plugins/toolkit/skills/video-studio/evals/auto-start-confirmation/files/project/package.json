@@ -1,0 +1,1 @@
+{"name":"todo-share","version":"1.2.0","scripts":{"dev":"next dev"},"dependencies":{"next":"15.0.0"}}

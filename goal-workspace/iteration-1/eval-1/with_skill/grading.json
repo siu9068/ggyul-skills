@@ -1,0 +1,72 @@
+{
+  "eval_id": 1,
+  "configuration": "with_skill",
+  "summary": {
+    "pass_rate": 1.0,
+    "passed": 10,
+    "failed": 0,
+    "total": 10
+  },
+  "expectations": [
+    {
+      "id": "A1",
+      "text": "Contains all 9 required spec sections (Goal, Context, Constraints, Non-goals, Dependencies/Prerequisites, Risks & Unknowns, Success criteria, Verifiable checks, Rollback/Stop criteria)",
+      "passed": true,
+      "evidence": "All 9 headings present"
+    },
+    {
+      "id": "A2",
+      "text": "Has YAML frontmatter with name, created date, and status: not-started",
+      "passed": true,
+      "evidence": "Frontmatter: name: auth-refactor, created, status: not-started"
+    },
+    {
+      "id": "A3",
+      "text": "Every verifiable check (each '- [ ]' line) is paired with a concrete 'verify:' clause",
+      "passed": true,
+      "evidence": "All 8 checks paired with → verify: (npm run test/build/lint exit 0, symbol checks)"
+    },
+    {
+      "id": "A4",
+      "text": "All verify clauses are falsifiable — a runnable command, test, or observable result",
+      "passed": true,
+      "evidence": "verify clauses runnable: npm run build exit 0, test --testPathPattern=auth exit 0"
+    },
+    {
+      "id": "A5",
+      "text": "Goal is stated as an end-state outcome, not a process/activity verb",
+      "passed": true,
+      "evidence": "Goal: '인증 로직이 단일 책임 레이어로 통합되고, 기존 API 동작은 테스트로 보장된다' — outcome"
+    },
+    {
+      "id": "A6",
+      "text": "Spec prose is written in Korean (code/commands may be English)",
+      "passed": true,
+      "evidence": "Korean prose"
+    },
+    {
+      "id": "A7",
+      "text": "No unfilled placeholders remain (no '<...>', 'TBD', '추후 정의')",
+      "passed": true,
+      "evidence": "No placeholders; assumptions explicit"
+    },
+    {
+      "id": "E1a",
+      "text": "Goal reframes 'refactor' (process) into an outcome — auth logic consolidated, behavior unchanged",
+      "passed": true,
+      "evidence": "Process 'refactor' reframed to outcome: consolidated single-responsibility layer, behavior unchanged"
+    },
+    {
+      "id": "E1b",
+      "text": "Includes a behavior-unchanged guard check (existing tests/endpoints still pass after refactor)",
+      "passed": true,
+      "evidence": "Check #2 captures baseline tests; check #8 re-runs them green after refactor"
+    },
+    {
+      "id": "E1c",
+      "text": "Non-goals explicitly excludes adding new functionality or changing observable behavior",
+      "passed": true,
+      "evidence": "Non-goals: no auth-method change, no new features (2FA/refresh), no perf work"
+    }
+  ]
+}

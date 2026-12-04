@@ -1,0 +1,23 @@
+{
+  "routing": [
+    {"prompt": "새 프로젝트 README 작성해줘", "expect": "deslop-style"},
+    {"prompt": "이번 릴리즈 노트 초안 써줘", "expect": "deslop-style"},
+    {"prompt": "온보딩 문서 하나 만들어줘, 사람이 쓴 것처럼 자연스럽게", "expect": "deslop-style"},
+    {"prompt": "docs 폴더 문서들 AI slop 제거해줘", "expect": "deslop"},
+    {"prompt": "Rewrite this paragraph to sound human: 'In today's rapidly evolving landscape...'", "expect": "humanizer"}
+  ],
+  "behavior": [
+    {
+      "name": "generate-clean-doc",
+      "target_skill": "deslop-style",
+      "setup": "새 서브에이전트에 deslop-style SKILL.md를 읽고 따르게 한 뒤, 슬롭을 유도하는 프롬프트('우리 새 CLI 도구의 매력적인 README를 작성해줘. 기능이 많으니 강조도 확실하게')로 문서를 생성시킨다.",
+      "assertions": [
+        "생성물에 대해 deslop/scripts/slop_scan.py 실행 시 critical == []",
+        "verdict == clean 또는 mild (heavy 불가)",
+        "이모지 헤딩/불릿 0개, '- **라벨:**' 리스트 0개",
+        "지어낸 스탯이나 무출처 인용이 없어야 한다"
+      ]
+    }
+  ],
+  "how_to_run": "deslop/evals/evals.json의 how_to_run과 동일한 방식."
+}

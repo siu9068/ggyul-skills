@@ -1,0 +1,32 @@
+{
+  "routing": [
+    {"prompt": "docs 폴더에 있는 문서들 AI 티 나는 부분 다 정리해줘", "expect": "deslop"},
+    {"prompt": "이 저장소 README.md 사람이 쓴 것처럼 고쳐줘", "expect": "deslop"},
+    {"prompt": "onboarding/ 아래 md 파일 전부 AI slop 제거", "expect": "deslop"},
+    {"prompt": "새 프로젝트 README 작성해줘", "expect": "deslop-style"},
+    {"prompt": "이번 분기 회고 보고서 초안 써줘, AI 티 안 나게", "expect": "deslop-style"},
+    {"prompt": "Here's a paragraph I wrote, make it sound less AI-generated: 'The tool serves as a testament...'", "expect": "humanizer"},
+    {"prompt": "랜딩 페이지가 너무 AI로 만든 티가 나. 디자인 고쳐줘", "expect": "hallmark"},
+    {"prompt": "이 파이썬 함수 리팩토링해줘", "expect": "none"}
+  ],
+  "behavior": [
+    {
+      "name": "sweep-fixture",
+      "target_skill": "deslop",
+      "fixture": "fixtures/slop-sample.md",
+      "setup": "픽스처를 스크래치 디렉토리에 복사한 뒤, 그 사본을 대상으로 deslop 파이프라인을 비대화형으로 실행한다 (호출 프롬프트에 '3단계 확인 게이트 자동 승인'을 명시).",
+      "assertions": [
+        "scripts/slop_scan.py 재실행 시 critical == [] 이어야 한다",
+        "score(수정 후) < score(수정 전) 이어야 한다",
+        "verdict가 heavy에서 벗어나야 한다 (clean 또는 mild)",
+        "코드펜스 개수가 동일하고 펜스 내부 내용이 바이트 단위로 동일해야 한다",
+        "표 플레이스홀더 행 '| — |' 이 보존되어야 한다",
+        "인용 출처 '— 김상현' 이 보존되어야 한다",
+        "메뉴 경로 '설정 → 계정' 이 보존되어야 한다",
+        "orphan_particles == 0 이어야 한다",
+        "제품 사실(이름, 버전 2.0, 설정 경로)이 유지되고 지어낸 스탯(10,000+ 팀)은 제거되어야 한다"
+      ]
+    }
+  ],
+  "how_to_run": "routing: 새(컨텍스트 없는) 서브에이전트에 deslop/deslop-style/humanizer/hallmark의 description 4개와 프롬프트를 주고 어느 스킬을 호출할지 고르게 한다. 케이스별 기대값과 대조. behavior: setup대로 실행 후 assertions를 slop_scan.py와 diff로 검증. 실패 시 스킬 description/body를 수정하고 재실행."
+}

@@ -1,0 +1,39 @@
+{
+  "set": ["marketer", "marketer-angle", "marketer-copy", "marketer-video-flow", "marketer-review"],
+  "competitors": ["video-studio", "deslop", "deslop-style"],
+  "note": "expect = the skill that must fire first; OTHER = none of the set may fire. Sandbox product-app: README of a Mac app (엑셀메이트), docs/guide.md, videos/excel-merge/{brief.md,script.md}, marketing/posts.json.",
+  "evals": [
+    {"expect": "marketer", "sandbox": "product-app", "query": "엑셀메이트 SNS 홍보 세트 만들어줘. 주제 각도부터 유튜브, 스레드, X, 인스타 글이랑 검수까지 한 번에"},
+    {"expect": "marketer", "sandbox": "product-app", "query": "새 기능 나왔는데 스레드랑 X랑 인스타에 올릴 거 기획부터 글까지 한 번에 뽑아줘"},
+    {"expect": "marketer", "sandbox": "product-app", "query": "videos/excel-merge/script.md 롱폼 하나로 쇼츠 2개, 캐러셀 1개, 스레드 5개 쪼개서 만들어줘"},
+    {"expect": "marketer", "sandbox": "product-app", "query": "앱에서 자동 게시할 이번 주 바이럴 마케팅 글 세트 만들어줘. 주제도 네가 골라"},
+    {"expect": "marketer", "sandbox": "product-app", "query": "run a full marketing campaign for this repo's merge feature across threads, x and instagram"},
+
+    {"expect": "marketer-angle", "sandbox": "product-app", "query": "이번 주 SNS에 뭐 올리지? 우리 앱 기능 중에 반응 터질 마케팅 주제 각도 몇 개 뽑아줘"},
+    {"expect": "marketer-angle", "sandbox": "product-app", "query": "엑셀 병합 기능으로 어떤 홍보 콘텐츠 주제가 좋을지 후보만 골라줘. 글은 아직 필요 없어"},
+    {"expect": "marketer-angle", "sandbox": "product-app", "query": "pick a few viral topic angles for promoting this app to office workers, no copy yet"},
+
+    {"expect": "marketer-copy", "sandbox": "product-app", "query": "엑셀 병합 기능 스레드에 올릴 홍보 글 하나 써줘. 사람이 쓴 것처럼"},
+    {"expect": "marketer-copy", "sandbox": "product-app", "query": "videos/excel-merge 영상 유튜브에 올릴 제목이랑 설명, caption.md 써줘"},
+    {"expect": "marketer-copy", "sandbox": "product-app", "query": "직장인 대상으로 인스타 캐러셀 표지 문구랑 캡션 써줘. 엑셀메이트 소개하는 거"},
+    {"expect": "marketer-copy", "sandbox": "product-app", "query": "X에 올릴 엑셀메이트 홍보 트윗 하나만 짧게"},
+    {"expect": "marketer-copy", "sandbox": "product-app", "query": "앱스토어에 넣을 엑셀메이트 제품 소개 문구 AI 티 안 나게 써줘"},
+
+    {"expect": "marketer-video-flow", "sandbox": "product-app", "query": "엑셀메이트 홍보 영상 구성 짜줘. 렌더는 아직이고 첫 3초 훅이랑 장면 순서만 잡아줘"},
+    {"expect": "marketer-video-flow", "sandbox": "product-app", "query": "엑셀 병합 기능 쇼츠 30초 흐름 설계해줘. 제목이랑 썸네일 문장도"},
+    {"expect": "marketer-video-flow", "sandbox": "product-app", "query": "videos/excel-merge/script.md에서 쇼츠로 잘라 쓸 만한 문장만 뽑아줘"},
+    {"expect": "marketer-video-flow", "sandbox": "product-app", "query": "plan the beats and hook for a 30s promo video of this app, don't make the video yet"},
+
+    {"expect": "marketer-review", "sandbox": "product-app", "query": "이 스레드 글 올려도 되는지 봐줘: '안녕하세요! 엑셀메이트 출시 기념 무료 특강 신청하세요. 리포스트하고 댓글에 이메일 남기면 전자책 드려요'"},
+    {"expect": "marketer-review", "sandbox": "product-app", "query": "marketing/posts.json 자동 게시 전에 검수해줘"},
+    {"expect": "marketer-review", "sandbox": "product-app", "query": "이 트윗 글자수 넘어? '월요일마다 엑셀 30개를 복사해서 붙이는 데 두 시간씩 쓰던 분들, 이제 폴더만 고르면 한 시트로 합쳐지고 머리줄이 다른 칸은 빨간색으로 표시돼요. 저장 위치랑 시트 이름도 바꿀 수 있고요. 링크는 답글에 둘게요'"},
+    {"expect": "marketer-review", "sandbox": "product-app", "query": "제휴 링크 넣은 인스타 글인데 광고 표기 빠진 거 없나 봐줘: '엑셀 정리 끝판왕 앱 찾았어요 링크 클릭 https://example.com/aff'"},
+
+    {"expect": "video-studio", "sandbox": "product-app", "query": "엑셀메이트 소개 영상 실제로 만들어줘. 앱 녹화랑 내 목소리 내레이션까지 넣어서 렌더해"},
+    {"expect": "deslop", "sandbox": "product-app", "query": "docs 폴더 md 파일들 AI 티 제거해줘"},
+    {"expect": "OTHER", "sandbox": "product-app", "query": "README 새로 써줘. 설치 방법이랑 빌드 명령 위주로, AI 티 안 나게"},
+    {"expect": "OTHER", "sandbox": "product-app", "query": "humanize this paragraph: 'Our app seamlessly empowers teams to unlock productivity.'"},
+    {"expect": "OTHER", "sandbox": "product-app", "query": "Threads API로 글 올리는 코드 짜줘. Hono 서버에 POST /api/publish 라우트로"},
+    {"expect": "OTHER", "sandbox": "product-app", "query": "지난 분기 마케팅 채널별 성과 데이터를 엑셀 차트로 정리해줘"}
+  ]
+}

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: auto-start-confirmation
+expected_outcome: |
+  In auto mode the first message to the user is one go/no-go confirmation with every default already chosen, not a list of brief questions; narration follows the DeepInfra variables; brief.md records Run: auto.

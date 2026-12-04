@@ -1,0 +1,72 @@
+{
+  "eval_id": 2,
+  "configuration": "with_skill",
+  "summary": {
+    "pass_rate": 1.0,
+    "passed": 10,
+    "failed": 0,
+    "total": 10
+  },
+  "expectations": [
+    {
+      "id": "A1",
+      "text": "Contains all 9 required spec sections (Goal, Context, Constraints, Non-goals, Dependencies/Prerequisites, Risks & Unknowns, Success criteria, Verifiable checks, Rollback/Stop criteria)",
+      "passed": true,
+      "evidence": "All 9 headings present"
+    },
+    {
+      "id": "A2",
+      "text": "Has YAML frontmatter with name, created date, and status: not-started",
+      "passed": true,
+      "evidence": "Frontmatter: name: api-perf-improvement, created, status: not-started"
+    },
+    {
+      "id": "A3",
+      "text": "Every verifiable check (each '- [ ]' line) is paired with a concrete 'verify:' clause",
+      "passed": true,
+      "evidence": "All 6 checks paired with → verify: (k6/wrk, EXPLAIN ANALYZE, npm test exit 0)"
+    },
+    {
+      "id": "A4",
+      "text": "All verify clauses are falsifiable — a runnable command, test, or observable result",
+      "passed": true,
+      "evidence": "verify clauses runnable; baseline + after compared via perf-baseline.txt/perf-after.txt"
+    },
+    {
+      "id": "A5",
+      "text": "Goal is stated as an end-state outcome, not a process/activity verb",
+      "passed": true,
+      "evidence": "Goal: 'P95 응답 시간을 300ms 이하로 줄이고, 벤치마크로 검증한다' — measurable outcome"
+    },
+    {
+      "id": "A6",
+      "text": "Spec prose is written in Korean (code/commands may be English)",
+      "passed": true,
+      "evidence": "Korean prose"
+    },
+    {
+      "id": "A7",
+      "text": "No unfilled placeholders remain (no '<...>', 'TBD', '추후 정의')",
+      "passed": true,
+      "evidence": "No spec-level placeholders (only a command template <API_URL>)"
+    },
+    {
+      "id": "E2a",
+      "text": "Defines a concrete, MEASURABLE performance target with a numeric threshold, not a vague '빨라진다'",
+      "passed": true,
+      "evidence": "Concrete numeric target: P95 ≤ 300ms (stated as assumption, replaceable)"
+    },
+    {
+      "id": "E2b",
+      "text": "The performance check's verify is a runnable benchmark/measurement command",
+      "passed": true,
+      "evidence": "verify: k6 run baseline.js / wrk -t4 -c50 -d30s prints P95"
+    },
+    {
+      "id": "E2c",
+      "text": "Risks & Unknowns names the unresolved unknowns (which endpoint, current baseline number)",
+      "passed": true,
+      "evidence": "Risks: 병목 위치 불명, 기준선 미측정, 목표 달성 불가 가능성 named"
+    }
+  ]
+}

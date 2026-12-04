@@ -1,0 +1,1006 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DocCheck</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* slide-creator design system. Source of truth for every deck; build_deck.py inlines this file.
+   Canvas 1920x1080. Change tokens here, never in slide markup. */
+
+:root {
+  /* color */
+  --paper: #FCFCFB;
+  --surface: #F2F4F7;
+  --ink: #1A2130;
+  --ink-2: #454E5E;
+  --ink-3: #697284;
+  --rule: #DADEE4;
+  --accent: #2A5CAA;
+  --accent-soft: #E8EEF7;
+  --on-accent: #FCFCFB;
+  --on-accent-2: #C9D6EC;
+  --placeholder: #DDE1E6;
+  --placeholder-ink: #535C6C;
+  --caution: #B4531F;
+  --chart-2: #8F9AAB;
+  --chart-3: #C4CCD8;
+
+  /* type */
+  --font: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --fs-figure: 120px;
+  --fs-display: 88px;
+  --fs-title: 56px;
+  --fs-heading: 36px;
+  --fs-body: 30px;
+  --fs-small: 24px;
+
+  /* space */
+  --margin: 128px;
+  --margin-bottom: 160px;
+  --gap-xs: 8px;
+  --gap-s: 16px;
+  --gap-m: 24px;
+  --gap-l: 32px;
+  --gap-xl: 48px;
+  --gap-2xl: 64px;
+  --gap-3xl: 96px;
+  --media-w: 832px;
+  --section-media-w: 560px;
+
+  /* motion */
+  --dur-1: 200ms;
+  --dur-2: 400ms;
+  --dur-3: 800ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --stagger: 80ms;
+  --stagger-step: 110ms;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: #111418; }
+body {
+  font-family: var(--font);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+img { display: block; }
+
+/* stage */
+.deck { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+.slide {
+  position: absolute;
+  inset: 0;
+  width: 1920px;
+  height: 1080px;
+  padding: var(--margin) var(--margin) var(--margin-bottom);
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2xl);
+  overflow: hidden;
+  visibility: hidden;
+}
+.slide.is-active { visibility: visible; }
+.notes { display: none; }
+/* without the runtime (plain file preview), stack slides so nothing is hidden */
+.deck:not(.is-ready) { position: static; transform: none; }
+.deck:not(.is-ready) .slide { position: relative; visibility: visible; margin: 0 auto 40px; }
+
+/* type */
+.display { font-size: var(--fs-display); font-weight: 700; line-height: 1.2; letter-spacing: -2px; color: var(--ink); }
+.title { font-size: var(--fs-title); font-weight: 700; line-height: 1.2; letter-spacing: -1px; color: var(--ink); }
+.heading { font-size: var(--fs-heading); font-weight: 700; line-height: 1.3; letter-spacing: -0.5px; color: var(--ink); }
+.lead { font-size: var(--fs-body); line-height: 1.5; color: var(--ink-2); max-width: 1400px; }
+p, li { font-size: var(--fs-body); line-height: 1.55; color: var(--ink-2); }
+.small, .caption, .source { font-size: var(--fs-small); line-height: 1.45; color: var(--ink-3); }
+b, strong { font-weight: 700; color: var(--ink); }
+.accent { color: var(--accent); }
+.caution { color: var(--caution); }
+.muted { color: var(--ink-3); }
+.tnum { font-variant-numeric: tabular-nums; }
+
+/* slide regions */
+.slide__head { display: flex; flex-direction: column; gap: 20px; }
+/* the body sits in the middle of the space under the heading, so short content never leaves the lower half empty */
+.slide__body { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: var(--gap-xl); }
+.slide__body--top { justify-content: flex-start; }
+.slide__body--center { justify-content: center; }
+.slide__body--end { justify-content: flex-end; }
+.slide__foot {
+  position: absolute;
+  left: var(--margin);
+  right: var(--margin);
+  bottom: 64px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: var(--fs-small);
+  line-height: 1;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+/* deck.json "logo": the company logo sits where the company name would */
+.slide__logo { height: 32px; width: auto; }
+
+/* media */
+.media { position: relative; overflow: hidden; background: var(--placeholder); }
+.media img { width: 100%; height: 100%; object-fit: cover; }
+.media--contain { background: var(--surface); }
+.media--contain img { object-fit: contain; }
+.media--placeholder { display: flex; align-items: center; justify-content: center; }
+.media--placeholder::after { content: attr(data-label); font-size: var(--fs-small); color: var(--placeholder-ink); }
+.media__caption { position: absolute; left: 0; right: 0; bottom: 0; padding: 20px 32px; background: rgba(26, 33, 48, 0.72); font-size: var(--fs-small); color: var(--on-accent); }
+
+/* recorded demo (template 20): fills the body under the heading, letterboxed so nothing is cropped */
+.video { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--gap-s); }
+.video video { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+
+/* brand and file icons next to the names they stand for. A row of logos sits above its text in a
+   table cell or list item; in a table head an icon and the product name share one line. */
+.icons { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.icons img { height: 44px; width: auto; }
+.icons--sm img, .table th .icons img { height: 32px; }
+td > .icons, li > .icons { margin-block: 8px; }
+
+/* cover and closing: text left, image panel right */
+.slide--cover, .slide--closing { padding-right: calc(var(--media-w) + 80px); gap: 0; }
+.cover__org { font-size: var(--fs-body); font-weight: 700; color: var(--accent); }
+.cover__org img { height: 56px; width: auto; }
+.cover__main { margin-top: auto; display: flex; flex-direction: column; gap: 28px; }
+.cover__sub { font-size: var(--fs-heading); line-height: 1.4; color: var(--ink-2); }
+.cover__meta { list-style: none; display: flex; flex-wrap: wrap; gap: 12px 40px; margin-top: var(--gap-3xl); padding-top: 28px; border-top: 1px solid var(--rule); }
+.cover__meta li { font-size: var(--fs-small); line-height: 1.45; color: var(--ink-3); }
+.cover__media { position: absolute; top: 0; right: 0; bottom: 0; width: var(--media-w); }
+/* no photo: the text takes the full width instead of leaving an empty panel */
+.slide--cover:not(:has(> .cover__media)), .slide--closing:not(:has(> .cover__media)) { padding-right: var(--margin); }
+
+/* section divider */
+.slide--section { padding-right: calc(var(--section-media-w) + var(--gap-3xl)); justify-content: flex-end; gap: 28px; }
+.section__no { font-size: var(--fs-body); font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.section__media { position: absolute; top: 0; right: 0; bottom: 0; width: var(--section-media-w); }
+.slide--section:not(:has(> .section__media)) { padding-right: var(--margin); }
+
+/* content slide with an image panel */
+.slide--media-right { padding-right: calc(var(--media-w) + 80px); }
+.slide--media-left { padding-left: calc(var(--media-w) + 80px); }
+.slide__media { position: absolute; top: 0; bottom: 0; width: var(--media-w); }
+.slide--media-right .slide__media { right: 0; }
+.slide--media-left .slide__media { left: 0; }
+.slide--media-right .slide__foot { right: calc(var(--media-w) + 80px); }
+.slide--media-left .slide__foot { left: calc(var(--media-w) + 80px); }
+
+/* statement: one sentence, no heading */
+.slide--statement { justify-content: center; }
+.statement { font-size: var(--fs-title); font-weight: 700; line-height: 1.35; letter-spacing: -1px; color: var(--ink); max-width: 1400px; }
+.slide--statement .source { margin-top: var(--gap-l); }
+.slide--accent { background: var(--accent); }
+.slide--accent .statement, .slide--accent .title { color: var(--on-accent); }
+.slide--accent .source, .slide--accent .slide__foot, .slide--accent p { color: var(--on-accent-2); }
+
+/* lists */
+.list { list-style: none; display: flex; flex-direction: column; gap: 20px; max-width: 1400px; }
+.list > li { position: relative; padding-left: 36px; color: var(--ink); }
+.list > li::before { content: ""; position: absolute; left: 2px; top: 22px; width: 14px; height: 2px; background: var(--ink-3); }
+.list > li .small { display: block; margin-top: 4px; }
+/* four items or fewer: larger text so a short list does not float in empty space */
+.list:not(:has(> li:nth-child(5))) { gap: 28px; }
+.list:not(:has(> li:nth-child(5))) > li { font-size: var(--fs-heading); line-height: 1.5; }
+.list:not(:has(> li:nth-child(5))) > li::before { top: 26px; }
+.list--num { counter-reset: n; }
+.list--num > li { padding-left: 56px; }
+.list--num:not(:has(> li:nth-child(5))) > li::before { top: 0; line-height: 54px; }
+.list--num > li::before {
+  counter-increment: n;
+  content: counter(n, decimal-leading-zero);
+  top: 0; left: 0; width: auto; height: auto; background: none;
+  font-size: var(--fs-small); font-weight: 700; line-height: 46px; color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.callout { background: var(--accent-soft); padding: 28px 36px; }
+.callout p { color: var(--ink); }
+
+/* columns */
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap-3xl); }
+.cols--3 { grid-template-columns: repeat(3, 1fr); gap: var(--gap-2xl); }
+.cols--wide-left { grid-template-columns: 3fr 2fr; }
+.cols--wide-right { grid-template-columns: 2fr 3fr; }
+.col { display: flex; flex-direction: column; gap: var(--gap-m); min-width: 0; }
+.col--rule { border-top: 1px solid var(--ink); padding-top: var(--gap-l); }
+.col--hl { border-top-color: var(--accent); }
+.col--hl .heading { color: var(--accent); }
+
+/* agenda */
+.agenda { list-style: none; border-top: 1px solid var(--ink); max-width: 1400px; }
+.agenda > li > span:not([class]) { min-width: 0; }
+.agenda > li { display: grid; grid-template-columns: 96px 1fr auto; align-items: baseline; gap: var(--gap-m); padding: 26px 8px; border-bottom: 1px solid var(--rule); font-size: var(--fs-heading); font-weight: 500; line-height: 1.3; color: var(--ink); }
+.agenda__no { font-size: var(--fs-small); font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.agenda__page { font-size: var(--fs-small); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.agenda > li.is-current { color: var(--accent); }
+.agenda > li.is-past { color: var(--ink-3); }
+
+/* table */
+.table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.table th { font-size: var(--fs-small); font-weight: 500; line-height: 1.45; color: var(--ink-3); text-align: left; padding: 0 8px 20px; border-bottom: 1px solid var(--ink); vertical-align: bottom; }
+.table td { font-size: var(--fs-body); line-height: 1.55; color: var(--ink-2); padding: 26px 8px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.table td:first-child { color: var(--ink); font-weight: 500; }
+.table .num { text-align: right; padding-right: 32px; }
+.table .is-accent { color: var(--accent); font-weight: 500; }
+.table .is-caution { color: var(--caution); font-weight: 500; }
+.table tr.is-hl td { background: var(--accent-soft); }
+.table tr.is-total td { font-weight: 700; color: var(--ink); border-top: 1px solid var(--ink); }
+.table--compact td { font-size: var(--fs-small); padding: 16px 8px; }
+
+/* key figures */
+.kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--gap-2xl); }
+.kpis--2 { grid-template-columns: repeat(2, 1fr); }
+.kpis--4 { grid-template-columns: repeat(4, 1fr); gap: var(--gap-xl); }
+.kpi { display: flex; flex-direction: column; gap: 12px; border-top: 1px solid var(--ink); padding-top: var(--gap-l); }
+.kpi__value { font-size: var(--fs-figure); font-weight: 700; line-height: 1; letter-spacing: -3px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.kpi__unit { font-size: var(--fs-heading); font-weight: 500; letter-spacing: 0; color: var(--ink-2); margin-left: 8px; }
+.kpi__label { font-size: var(--fs-body); font-weight: 500; line-height: 1.45; color: var(--ink); }
+.kpi__note { font-size: var(--fs-small); line-height: 1.45; color: var(--ink-3); }
+.kpi--hl { border-top-color: var(--accent); }
+.kpi--hl .kpi__value { color: var(--accent); }
+
+/* process: boxes joined by arrows */
+.process { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 64px; }
+.process__step { position: relative; display: flex; flex-direction: column; gap: 14px; padding: 32px; border: 1px solid var(--ink-3); background: var(--paper); }
+.process__step:not(:last-child)::after { content: ""; position: absolute; top: 50%; right: -52px; width: 38px; height: 2px; background: var(--ink-2); }
+.process__step:not(:last-child)::before { content: ""; position: absolute; top: calc(50% - 7px); right: -54px; border-left: 12px solid var(--ink-2); border-top: 8px solid transparent; border-bottom: 8px solid transparent; }
+.process__no { font-size: var(--fs-small); font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.process__title { font-size: var(--fs-heading); font-weight: 700; line-height: 1.3; color: var(--ink); }
+.process__desc { font-size: var(--fs-small); line-height: 1.5; color: var(--ink-2); }
+.process__step.is-hl { border-color: var(--accent); background: var(--accent-soft); }
+
+/* timeline: dates on an axis */
+.timeline { list-style: none; position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.timeline::before { content: ""; position: absolute; left: 0; right: 0; top: 60px; height: 2px; background: var(--rule); }
+.tl-item { position: relative; display: flex; flex-direction: column; padding-right: var(--gap-l); }
+.tl-date { font-size: var(--fs-small); font-weight: 700; line-height: 34px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.tl-dot { width: 20px; height: 20px; margin: 17px 0 28px; border-radius: 50%; border: 2px solid var(--ink-3); background: var(--paper); }
+.tl-title { font-size: var(--fs-heading); font-weight: 700; line-height: 1.3; color: var(--ink); }
+.tl-desc { margin-top: 12px; font-size: var(--fs-small); line-height: 1.5; color: var(--ink-2); }
+.tl-item.is-done .tl-dot { background: var(--ink-3); }
+.tl-item.is-current .tl-dot { background: var(--accent); border-color: var(--accent); }
+.tl-item.is-current .tl-date { color: var(--accent); }
+.tl-item.is-hl .tl-dot { border-color: var(--accent); }
+.tl-item.is-hl .tl-title { color: var(--accent); }
+
+/* 2x2 matrix */
+.matrix { flex: 1; min-height: 0; display: grid; grid-template-columns: 56px 1fr; grid-template-rows: 1fr 56px; }
+.matrix__y { writing-mode: vertical-rl; text-orientation: sideways; transform: rotate(180deg); text-align: center; font-size: var(--fs-small); font-weight: 700; color: var(--ink-3); }
+.matrix__x { grid-column: 2; text-align: center; align-self: end; font-size: var(--fs-small); font-weight: 700; color: var(--ink-3); }
+.matrix__grid { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; border-top: 1px solid var(--ink); border-left: 1px solid var(--ink); }
+.mx-cell { display: flex; flex-direction: column; gap: 10px; padding: 28px 32px; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.mx-cell.is-hl { background: var(--accent-soft); }
+.mx-cell.is-hl .heading { color: var(--accent); }
+.mx-cell p { font-size: var(--fs-small); line-height: 1.5; }
+
+/* layered structure */
+.layers { display: flex; flex-direction: column; gap: var(--gap-s); }
+.layer { display: grid; grid-template-columns: 300px 1fr; border: 1px solid var(--rule); }
+.layer__name { display: flex; align-items: center; padding: 24px 28px; background: var(--surface); font-size: var(--fs-small); font-weight: 700; line-height: 1.4; color: var(--ink); }
+.layer__items { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-s); padding: 20px 24px; }
+.layer__item { padding: 12px 20px; border: 1px solid var(--ink-3); font-size: var(--fs-small); line-height: 1.4; color: var(--ink); }
+.layer.is-hl { border-color: var(--accent); }
+.layer.is-hl .layer__name { background: var(--accent); color: var(--on-accent); }
+
+/* figures: charts and diagrams */
+.figure { display: flex; flex-direction: column; gap: var(--gap-s); min-height: 0; }
+.chart-svg, .diagram-svg { display: block; max-width: 100%; height: auto; overflow: visible; }
+.chart-svg text, .diagram-svg text { font-family: var(--font); }
+
+/* structural groups emitted by diagram.py and chart.py (no styling of their own) */
+.dg-groups, .dg-edges, .dg-nodes, .ch-head, .ch-axes, .ch-marks, .chart-svg--bar, .chart-svg--line, .chart-svg--hbar {}
+.dg-labels, .ch-values { pointer-events: none; }
+
+.dg-node { fill: var(--paper); stroke: var(--ink-3); stroke-width: 1.5; }
+.dg-node--decision { stroke-linejoin: miter; }
+.dg-node--terminal { stroke: var(--ink); stroke-width: 2.5; }
+.dg-node--accent { fill: var(--accent); stroke: var(--accent); }
+.dg-node--muted { stroke-dasharray: 6 6; }
+.dg-text { font-size: 28px; font-weight: 500; fill: var(--ink); }
+.dg-text--accent { fill: var(--on-accent); }
+.dg-text--muted { font-weight: 400; fill: var(--ink-3); }
+.dg-edge { fill: none; stroke: var(--ink-2); stroke-width: 2; }
+.dg-edge--dashed { stroke-dasharray: 8 6; }
+.dg-arrow { fill: var(--ink-2); }
+.dg-edge-label { font-size: 24px; fill: var(--ink-2); }
+.dg-edge-label-bg { fill: var(--paper); }
+.dg-group { fill: var(--surface); stroke: none; }
+.dg-group-label { font-size: 24px; font-weight: 700; fill: var(--ink-3); }
+.dg-pulse { fill: var(--accent); }
+
+.ch-grid { stroke: var(--rule); stroke-width: 1; }
+.ch-baseline { stroke: var(--ink); stroke-width: 1.5; }
+.ch-tick, .ch-legend, .ch-unit { font-size: 26px; fill: var(--ink-3); }
+.ch-cat { font-size: 26px; fill: var(--ink-2); }
+.ch-value { font-size: 26px; font-weight: 700; fill: var(--ink); font-variant-numeric: tabular-nums; }
+.ch-bar--s1, .ch-swatch--s1, .ch-dot--s1, .ch-bar--hl { fill: var(--accent); }
+.ch-bar--s2, .ch-swatch--s2, .ch-dot--s2 { fill: var(--chart-2); }
+.ch-bar--s3, .ch-swatch--s3, .ch-dot--s3, .ch-bar--dim { fill: var(--chart-3); }
+.ch-swatch { shape-rendering: crispEdges; }
+.ch-line { fill: none; stroke-width: 3; }
+.ch-line--s1 { stroke: var(--accent); }
+.ch-line--s2 { stroke: var(--chart-2); }
+.ch-line--s3 { stroke: var(--chart-3); }
+.ch-dot { stroke: var(--paper); stroke-width: 3; }
+
+/* step captions: one sentence per build step, only the latest one shows */
+.step-captions { min-height: 47px; }
+.step-captions > p { font-size: var(--fs-body); line-height: 1.55; color: var(--ink); }
+.deck.is-ready .step-captions > [data-build]:not(.is-latest) { display: none; }
+.deck.is-ready .step-captions:has(> .is-built) > .step-captions__start { display: none; }
+
+/* builds: click-by-click reveal (runtime adds .is-built) */
+.deck.is-ready [data-build] { transition: opacity var(--dur-2) var(--ease); }
+.deck.is-ready [data-build]:not(.is-built) { opacity: 0; }
+.deck.is-ready .dim-past [data-build].is-built:not(.is-latest) { opacity: 0.35; }
+
+/* interactive diagram focus (data-interactive="focus" on the figure) */
+[data-interactive~="focus"] .dg-node-g { cursor: pointer; }
+.diagram-svg .dg-node-g, .diagram-svg .dg-edge, .diagram-svg .dg-edge-label-g { transition: opacity var(--dur-1) var(--ease); }
+.diagram-svg.is-focus .dg-node-g:not(.is-on),
+.diagram-svg.is-focus .dg-edge:not(.is-on),
+.diagram-svg.is-focus .dg-edge-label-g:not(.is-on) { opacity: 0.2; }
+.diagram-svg.is-focus .dg-node-g.is-on .dg-node:not(.dg-node--accent) { stroke: var(--accent); stroke-width: 2.5; }
+.diagram-svg.is-focus .dg-edge.is-on { stroke: var(--accent); }
+
+/* motion: runs when a slide becomes active; vocabulary is closed (see references/motion.md) */
+@media (prefers-reduced-motion: no-preference) {
+  .slide.is-active [data-motion~="fade"] { animation: m-fade var(--dur-2) var(--ease) both; animation-delay: calc(var(--i, 0) * var(--stagger)); }
+  .slide.is-active [data-motion~="rise"] { animation: m-rise var(--dur-2) var(--ease) both; animation-delay: calc(var(--i, 0) * var(--stagger)); }
+  /* stagger: each child rises in turn; deck.js numbers the children (--i) */
+  .slide.is-active [data-motion~="stagger"] > * { animation: m-rise var(--dur-2) var(--ease) both; animation-delay: calc(var(--i, 0) * var(--stagger-step)); }
+
+  .slide.is-active [data-motion~="draw"] .dg-edge:not(.dg-edge--dashed),
+  .slide.is-active [data-motion~="draw"] .ch-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: m-draw var(--dur-3) var(--ease) forwards; animation-delay: calc(var(--i, 0) * 120ms); }
+  .slide.is-active [data-motion~="draw"] .dg-edge--dashed,
+  .slide.is-active [data-motion~="draw"] .ch-dot,
+  .slide.is-active [data-motion~="draw"] .dg-edge-label-g { animation: m-fade var(--dur-2) var(--ease) both; animation-delay: calc(var(--dur-3) * 0.6); }
+
+  .slide.is-active [data-motion~="sequence"] .dg-node-g,
+  .slide.is-active [data-motion~="sequence"] .dg-edge-label-g,
+  .slide.is-active [data-motion~="sequence"] .dg-edge--dashed { animation: m-fade var(--dur-2) var(--ease) both; animation-delay: calc(var(--i, 0) * 280ms); }
+  .slide.is-active [data-motion~="sequence"] .dg-edge:not(.dg-edge--dashed) { stroke-dasharray: 1; stroke-dashoffset: 1; animation: m-draw var(--dur-2) var(--ease) forwards; animation-delay: calc(var(--i, 0) * 280ms - 200ms); }
+
+  .slide.is-active [data-motion~="grow"] .ch-bar { transform-box: fill-box; transform-origin: 50% 100%; animation: m-grow-y var(--dur-3) var(--ease) both; animation-delay: calc(var(--i, 0) * 60ms); }
+  .slide.is-active [data-motion~="grow"] .ch-bar--neg { transform-origin: 50% 0; }
+  .slide.is-active [data-motion~="grow"] .chart-svg--hbar .ch-bar { transform-origin: 0 50%; animation-name: m-grow-x; }
+  .slide.is-active [data-motion~="grow"] .chart-svg--hbar .ch-bar--neg { transform-origin: 100% 50%; }
+  .slide.is-active [data-motion~="grow"] .ch-value { animation: m-fade var(--dur-2) var(--ease) both; animation-delay: calc(var(--dur-3) + var(--i, 0) * 60ms); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dg-pulse { display: none; }
+  .deck.is-ready [data-build] { transition: none; }
+}
+.slide:not(.is-active) .dg-pulse { display: none; }
+@keyframes m-fade { from { opacity: 0; } }
+@keyframes m-rise { from { opacity: 0; transform: translateY(24px); } }
+@keyframes m-draw { to { stroke-dashoffset: 0; } }
+@keyframes m-grow-y { from { transform: scaleY(0); } }
+@keyframes m-grow-x { from { transform: scaleX(0); } }
+
+/* speaker notes panel (runtime UI, not part of the slide) */
+.notes-panel { position: fixed; left: 0; right: 0; bottom: 0; max-height: 32vh; overflow: auto; padding: 16px 24px; background: rgba(17, 20, 24, 0.94); color: #E9ECF1; font: 18px/1.6 var(--font); white-space: pre-wrap; }
+/* presenter window (?presenter, opened with P). Colour and size go on each element, never on the
+   container: the slide clones inside would inherit them and stop looking like the real slide. */
+.presenter {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1.2fr) minmax(0, 1fr);
+  grid-template-areas: "bar bar" "cur next" "notes notes";
+  gap: 16px 24px;
+  padding: 16px 24px 24px;
+}
+.presenter__bar { grid-area: bar; display: flex; align-items: center; gap: 28px; color: #E9ECF1; font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.presenter__step { color: #9AA3B2; font-size: 22px; }
+.presenter__step:empty { display: none; }
+.presenter__timer { padding: 2px 14px; border: 1px solid #3A414D; border-radius: 6px; background: none; color: #E9ECF1; font: inherit; cursor: pointer; }
+.presenter__hint { margin-left: auto; color: #9AA3B2; font-size: 16px; font-weight: 400; }
+.presenter__pane { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.presenter__pane--cur { grid-area: cur; }
+.presenter__pane--next { grid-area: next; }
+.presenter__label { color: #9AA3B2; font-size: 16px; font-weight: 700; }
+.presenter__frame { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.presenter .slide { visibility: visible; }
+.presenter__end { display: grid; place-items: center; height: 100%; border: 1px dashed #3A414D; border-radius: 6px; color: #9AA3B2; font-size: 24px; }
+.presenter__notes { grid-area: notes; overflow: auto; padding: 20px 28px; border-radius: 8px; background: #1C2129; color: #F3F4F6; font-size: 32px; line-height: 1.6; white-space: pre-wrap; }
+.presenter__notes.is-empty { color: #9AA3B2; }
+.presenter__btn { padding: 4px 16px; border: 1px solid #3A414D; border-radius: 6px; background: none; color: #E9ECF1; font: inherit; font-size: 18px; cursor: pointer; }
+.presenter__btn:disabled { color: #9AA3B2; cursor: default; }
+.presenter__save:not(:disabled) { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+textarea.presenter__notes { width: 100%; height: 100%; border: 2px solid var(--accent); font-family: inherit; resize: none; outline: none; }
+.check-banner { position: fixed; left: 16px; top: 16px; padding: 8px 14px; background: #111418; color: #F3F4F6; font: 16px/1.4 var(--font); }
+.is-overflow { outline: 3px solid #D92D20 !important; outline-offset: -3px; }
+
+/* print / PDF: one slide per page, final states, no motion */
+@media print {
+  @page { size: 1920px 1080px; margin: 0; }
+  html, body { height: auto; background: none; overflow: visible; }
+  .deck, .deck.is-ready { position: static; transform: none !important; width: 1920px; height: auto; }
+  .slide, .deck:not(.is-ready) .slide { position: relative; visibility: visible; margin: 0; break-after: page; }
+  .deck.is-ready [data-build]:not(.is-built), .deck.is-ready .dim-past [data-build] { opacity: 1; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .dg-pulse, .notes-panel, .check-banner { display: none !important; }
+  .diagram-svg.is-focus * { opacity: 1 !important; }
+  .step-captions > * { display: none !important; }
+  .step-captions > :last-child { display: block !important; }
+}
+
+</style>
+</head>
+<body>
+<main class="deck">
+<section data-file="01-cover.html" class="slide slide--cover">
+  <p class="cover__org">전략기획팀</p>
+  <div class="cover__main">
+    <h1 class="display">DocCheck Review Board</h1>
+    <p class="cover__sub">연구 문서 AI 1차 검토 아이디어 제안</p>
+  </div>
+  <ul class="cover__meta">
+    <li>2026-10-27</li>
+  </ul>
+</section>
+<section data-file="02-current.html" class="slide">
+  <header class="slide__head">
+    <h2 class="title">현황</h2>
+    <p class="lead">연구 문서는 선행 문서와 근거자료를 바탕으로 작성합니다.</p>
+  </header>
+  <div class="slide__body">
+    <figure class="figure" data-motion="sequence" data-interactive="focus">
+      <svg class="diagram-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1664 488" width="1664" height="488" role="img" aria-label="CSR과 원천 문서의 관계">
+  <title>CSR과 원천 문서의 관계</title>
+  <defs><marker id="current-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="dg-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <g class="dg-groups">
+    <rect class="dg-group" x="24" y="24" width="464" height="440"/>
+    <text class="dg-group-label" x="44" y="56">원천 문서</text>
+  </g>
+  <g class="dg-edges">
+    <path id="current-e0" class="dg-edge" d="M464,120 L1400,120 Q1408,120 1408,128 L1408,208" fill="none" pathLength="1" marker-end="url(#current-arrow)" data-from="protocol" data-to="csr" data-order="3"/>
+    <path id="current-e1" class="dg-edge" d="M464,256 L1200,256" fill="none" pathLength="1" marker-end="url(#current-arrow)" data-from="sap" data-to="csr" data-order="3"/>
+    <path id="current-e2" class="dg-edge" d="M464,392 L1400,392 Q1408,392 1408,384 L1408,304" fill="none" pathLength="1" marker-end="url(#current-arrow)" data-from="tlf" data-to="csr" data-order="3"/>
+  </g>
+  <circle class="dg-pulse" r="7" data-from="tlf" data-to="csr" data-order="3"><animateMotion dur="2.4s" repeatCount="indefinite" rotate="auto"><mpath href="#current-e2"/></animateMotion></circle>
+  <g class="dg-nodes">
+    <g class="dg-node-g" data-id="protocol" data-order="0">
+      <rect class="dg-node" x="48" y="72" width="416" height="96"/>
+      <text class="dg-text" text-anchor="middle"><tspan x="256" y="129.8">Protocol</tspan></text>
+    </g>
+    <g class="dg-node-g" data-id="sap" data-order="1">
+      <rect class="dg-node" x="48" y="208" width="416" height="96"/>
+      <text class="dg-text" text-anchor="middle"><tspan x="256" y="265.8">SAP</tspan></text>
+    </g>
+    <g class="dg-node-g" data-id="tlf" data-order="2">
+      <rect class="dg-node" x="48" y="344" width="416" height="96"/>
+      <text class="dg-text" text-anchor="middle"><tspan x="256" y="401.8">TLF</tspan></text>
+    </g>
+    <g class="dg-node-g" data-id="csr" data-order="3">
+      <rect class="dg-node dg-node--accent" x="1200" y="208" width="416" height="96"/>
+      <text class="dg-text dg-text--accent" text-anchor="middle"><tspan x="1408" y="265.8">CSR</tspan></text>
+    </g>
+  </g>
+  <g class="dg-labels">
+    <g class="dg-edge-label-g" data-from="protocol" data-to="csr" data-order="3"><rect class="dg-edge-label-bg" x="800.4" y="74" width="271.2" height="36"/><text class="dg-edge-label" text-anchor="middle"><tspan x="936" y="100.4">목적, 대상자, 평가변수</tspan></text></g>
+    <g class="dg-edge-label-g" data-from="sap" data-to="csr" data-order="3"><rect class="dg-edge-label-bg" x="756.4" y="210" width="151.2" height="36"/><text class="dg-edge-label" text-anchor="middle"><tspan x="832" y="236.4">계획된 분석</tspan></text></g>
+    <g class="dg-edge-label-g" data-from="tlf" data-to="csr" data-order="3"><rect class="dg-edge-label-bg" x="813" y="346" width="246" height="36"/><text class="dg-edge-label" text-anchor="middle"><tspan x="936" y="372.4">대상자 수, 결과 수치</tspan></text></g>
+  </g>
+</svg>
+      <figcaption class="caption">작성자는 원천 문서의 내용을 정확하게 반영하고, CRO 내부 검토자와 Sponsor 검토자는 정확성, 일관성, 근거를 확인합니다.</figcaption>
+    </figure>
+  </div>
+  <aside class="notes">임상시험과 시판 후 연구(PMS, 비중재 관찰연구 등)에서는 여러 문서를 작성하고 검토합니다. 각 문서는 선행 문서와 관련 근거자료를 바탕으로 작성됩니다. 작성자는 원천 문서를 정확히 옮기고, CRO 내부 검토자와 Sponsor 검토자는 정확성, 일관성, 근거를 봅니다.
+그림의 연결과 라벨은 원문의 우선 점검 문서 관계 표(7장)에서 가져왔습니다.</aside>
+<footer class="slide__foot"><span>전략기획팀</span><span>2</span></footer>
+</section>
+<section data-file="03-statement.html" class="slide slide--statement slide--accent">
+  <p class="statement" data-motion="rise">AI는 근거가 붙은 오류 후보를 내고,<br>반영 여부는 담당자가 판단합니다.</p>
+</section>
+</main>
+<div class="notes-panel" hidden></div>
+<script>
+/* slide-creator runtime: fit, navigation, builds, motion hooks, notes, presenter window, layout check.
+   Keys: right/space/pagedown next, left/pagedown prev, home/end, n notes, p presenter window, f fullscreen.
+   In the presenter window up/down scroll the notes, and each click scrolls them to that step's (클릭) line.
+   Open with ?check to outline overflowing elements and log them (window.__deckCheck).
+   P opens this same file as ?presenter in a second window. The two windows send each other
+   {slide, step} with postMessage, which works between file:// pages, so no server is needed.
+   The presenter window also edits the notes: 수정하기 turns the script into a textarea, and 저장 writes
+   the notes back into slides/*.html and this file through the File System Access API (Chrome, Edge). */
+(function () {
+  var deck = document.querySelector('.deck');
+  if (!deck) return;
+  var slides = Array.prototype.slice.call(deck.querySelectorAll(':scope > .slide'));
+  var presenter = /[?&]presenter\b/.test(location.search);
+  // the presenter window never shows the live slides, so count-ups jump straight to their final value
+  var reduce = presenter || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var notesPanel = presenter ? null : document.querySelector('.notes-panel');
+  var cur = 0;
+  var step = 0;
+  var scale = 1;
+  var peer = null;    // presenter window this deck opened
+  var quiet = true;   // true while applying the other window's position, so it is not sent back
+  var pv = null;      // presenter view elements
+
+  deck.querySelectorAll('[data-order]').forEach(function (el) {
+    el.style.setProperty('--i', el.getAttribute('data-order'));
+  });
+  // data-motion="stagger": the children rise one after another in document order
+  deck.querySelectorAll('[data-motion~="stagger"]').forEach(function (box) {
+    Array.prototype.forEach.call(box.children, function (el, k) { el.style.setProperty('--i', k); });
+  });
+
+  function stepsOf(slide) {
+    var seen = {};
+    slide.querySelectorAll('[data-build]').forEach(function (el) { seen[+el.getAttribute('data-build')] = 1; });
+    return Object.keys(seen).map(Number).sort(function (a, b) { return a - b; });
+  }
+
+  function fit() {
+    scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    var x = (window.innerWidth - 1920 * scale) / 2;
+    var y = (window.innerHeight - 1080 * scale) / 2;
+    deck.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')';
+  }
+
+  function hiddenByBuild(el) {
+    var b = el.closest('[data-build]');
+    return b && !b.classList.contains('is-built');
+  }
+
+  function countUp(el) {
+    if (!el.hasAttribute('data-final')) el.setAttribute('data-final', el.textContent);
+    var fin = el.getAttribute('data-final');
+    var m = fin.match(/-?\d[\d,]*(\.\d+)?/);
+    if (el._raf) cancelAnimationFrame(el._raf);
+    if (!m || reduce) { el.textContent = fin; return; }
+    var target = parseFloat(m[0].replace(/,/g, ''));
+    var dec = m[1] ? m[1].length - 1 : 0;
+    var comma = m[0].indexOf(',') >= 0;
+    var t0 = performance.now();
+    function fmt(v) {
+      var s = comma ? v.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec }) : v.toFixed(dec);
+      return fin.replace(m[0], s);
+    }
+    function tick(now) {
+      var p = Math.min(1, (now - t0) / 900);
+      el.textContent = p < 1 ? fmt(target * (1 - Math.pow(1 - p, 3))) : fin;
+      if (p < 1) el._raf = requestAnimationFrame(tick);
+    }
+    el._raf = requestAnimationFrame(tick);
+  }
+
+  function runCounts(root) {
+    root.querySelectorAll('[data-motion~="count"]').forEach(function (el) {
+      if (!hiddenByBuild(el)) countUp(el);
+    });
+  }
+
+  // show the first n build steps of a slide; onShow gets each element that just appeared
+  function applyStep(slide, n, onShow) {
+    var steps = stepsOf(slide);
+    n = Math.min(n, steps.length);
+    slide.querySelectorAll('[data-build]').forEach(function (el) {
+      var k = steps.indexOf(+el.getAttribute('data-build'));
+      var shown = k < n;
+      var wasShown = el.classList.contains('is-built');
+      el.classList.toggle('is-built', shown);
+      el.classList.toggle('is-latest', shown && k === n - 1);
+      if (shown && !wasShown && onShow) onShow(el);
+    });
+  }
+
+  function render() {
+    slides.forEach(function (s, i) { s.classList.toggle('is-active', i === cur); });
+    applyStep(slides[cur], step, runCounts);
+    if (notesPanel && !notesPanel.hidden) showNotes();
+    // sandboxed viewers (a published artifact) may refuse history writes; navigation must keep working
+    try { if (history.replaceState) history.replaceState(null, '', location.pathname + location.search + '#' + (cur + 1)); } catch (err) {}
+    if (pv) paint();
+    if (!quiet) send({ type: 'deck:goto', slide: cur, step: step });
+  }
+
+  function go(i, atEnd) {
+    if (i < 0 || i >= slides.length) return;
+    var changed = i !== cur;
+    if (changed) {
+      slides[cur].classList.remove('is-active');
+      // a demo video left playing would keep running behind the next slide
+      slides[cur].querySelectorAll('video, audio').forEach(function (m) { m.pause(); });
+    }
+    cur = i;
+    step = atEnd ? stepsOf(slides[i]).length : 0;
+    if (changed) slides[i].querySelectorAll('.diagram-svg.is-focus').forEach(clearFocus);
+    render();
+    if (changed || !atEnd) runCounts(slides[i]);
+  }
+
+  function next() {
+    if (step < stepsOf(slides[cur]).length) { step++; render(); } else { go(cur + 1); }
+  }
+  function prev() {
+    if (step > 0) { step--; render(); } else { go(cur - 1, true); }
+  }
+
+  // two-window sync. file:// pages have an opaque origin, so messages go to "*"; only
+  // {slide, step} travels, and the receiver checks event.source is its own peer window.
+  function peerWindow() {
+    var w = presenter ? window.opener : peer;
+    return w && !w.closed ? w : null;
+  }
+
+  function send(msg, to) {
+    var w = to || peerWindow();
+    if (w) w.postMessage(msg, '*');
+  }
+
+  function isPeer(w) {
+    if (!w) return false;
+    if (presenter) return w === window.opener;
+    if (w === peer) return true;
+    // the deck was reloaded and lost its reference: take back the window it opened
+    try { if (w.opener !== window) return false; } catch (err) { return false; }
+    peer = w;
+    return true;
+  }
+
+  // jump to the other window's position without echoing it back
+  function show(i, s) {
+    quiet = true;
+    if (i !== cur) go(i);
+    step = Math.min(s, stepsOf(slides[i]).length);
+    render();
+    quiet = false;
+  }
+
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (!d || typeof d !== 'object' || !isPeer(e.source)) return;
+    if (d.type === 'deck:hello' && !presenter) send({ type: 'deck:goto', slide: cur, step: step }, e.source);
+    else if (d.type === 'deck:goto' && Number.isInteger(d.slide) && d.slide >= 0 && d.slide < slides.length &&
+             Number.isInteger(d.step) && d.step >= 0) show(d.slide, d.step);
+  });
+
+  function openPresenter() {
+    if (peer && !peer.closed) { peer.focus(); send({ type: 'deck:goto', slide: cur, step: step }); return; }
+    var url = location.href.split(/[?#]/)[0] + '?presenter#' + (cur + 1);
+    peer = window.open(url, 'deck-presenter', 'popup,width=1280,height=800');
+    if (!peer) console.warn('popup blocked: allow popups for this file, then press P again');
+  }
+
+  // presenter window: current slide as the audience sees it, next slide fully built, notes, timer
+  function startPresenter() {
+    // the originals leave the document: clones repeat their <marker id>s, and url(#id) would
+    // otherwise resolve to the hidden original and drop the arrowheads
+    deck.remove();
+    document.title = '발표자 창: ' + document.title;
+    var v = document.createElement('div');
+    v.className = 'presenter';
+    v.innerHTML =
+      '<div class="presenter__bar"><span class="presenter__count"></span><span class="presenter__step"></span>' +
+      '<button type="button" class="presenter__timer" title="누르면 0부터 다시 잽니다"></button>' +
+      '<span class="presenter__hint">이 창에서 넘겨도 발표 창이 같이 넘어갑니다. 위아래 키로 대본을 움직입니다</span>' +
+      '<button type="button" class="presenter__btn presenter__edit">수정하기</button>' +
+      '<button type="button" class="presenter__btn presenter__save" disabled>저장</button></div>' +
+      '<div class="presenter__pane presenter__pane--cur"><span class="presenter__label">현재 장</span><div class="presenter__frame"></div></div>' +
+      '<div class="presenter__pane presenter__pane--next"><span class="presenter__label">다음 장</span><div class="presenter__frame"></div></div>' +
+      '<div class="presenter__notes"></div>' +
+      '<textarea class="presenter__notes presenter__area" spellcheck="false" placeholder="이 장에서 말할 내용" hidden></textarea>';
+    document.body.appendChild(v);
+    pv = {
+      count: v.querySelector('.presenter__count'),
+      step: v.querySelector('.presenter__step'),
+      timer: v.querySelector('.presenter__timer'),
+      hint: v.querySelector('.presenter__hint'),
+      edit: v.querySelector('.presenter__edit'),
+      save: v.querySelector('.presenter__save'),
+      cur: v.querySelector('.presenter__pane--cur .presenter__frame'),
+      next: v.querySelector('.presenter__pane--next .presenter__frame'),
+      notes: v.querySelector('div.presenter__notes'),
+      area: v.querySelector('.presenter__area')
+    };
+    pv.edit.addEventListener('click', function () { setEditing(!pv.editing); this.blur(); });
+    pv.save.addEventListener('click', function () { saveNotes(); this.blur(); });
+    // typing goes into the slide's notes right away, so a slide change while editing keeps it
+    pv.area.addEventListener('input', function () {
+      var n = slides[cur].querySelector('.notes');
+      if (!n) { n = document.createElement('aside'); n.className = 'notes'; slides[cur].appendChild(n); }
+      n.textContent = pv.area.value;
+      dirty[cur] = true;
+      pv.save.disabled = false;
+      say('저장하지 않은 대본이 있습니다');
+    });
+    window.addEventListener('beforeunload', function (e) {
+      if (Object.keys(dirty).length) { e.preventDefault(); e.returnValue = ''; }
+    });
+    var t0 = Date.now();
+    var tick = function () {
+      var s = Math.floor((Date.now() - t0) / 1000);
+      pv.timer.textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+    };
+    pv.timer.addEventListener('click', function () { t0 = Date.now(); tick(); this.blur(); });
+    tick();
+    setInterval(tick, 500);
+  }
+
+  function preview(frame, i, n) {
+    var stage = document.createElement('div');
+    stage.className = 'deck is-ready';
+    var c = slides[i].cloneNode(true);
+    c.classList.remove('is-active');  // .presenter .slide is visible without it, so entry motion does not replay
+    applyStep(c, n);
+    stage.appendChild(c);
+    frame.replaceChildren(stage);
+    stage.style.transform = 'scale(' + Math.min(frame.clientWidth / 1920, frame.clientHeight / 1080) + ')';
+  }
+
+  function paint() {
+    var total = stepsOf(slides[cur]).length;
+    pv.count.textContent = (cur + 1) + ' / ' + slides.length;
+    pv.step.textContent = total ? '클릭 ' + step + ' / ' + total : '';
+    preview(pv.cur, cur, step);
+    if (cur + 1 < slides.length) preview(pv.next, cur + 1, Infinity);
+    else pv.next.innerHTML = '<div class="presenter__end">마지막 장</div>';
+    // the script is rebuilt only when the slide changes, so a click or a resize keeps the reader's place
+    if (pv.notesOf !== cur) {
+      pv.notesOf = cur;
+      var n = slides[cur].querySelector('.notes');
+      var text = n ? n.textContent.trim() : '';
+      if (pv.editing) pv.area.value = text;
+      // a "(클릭)" line marks where a build step's words start (references/script-voice.md)
+      var parts = (text || '이 장에는 노트가 없습니다.').split(/^[ \t]*\(클릭\)[ \t]*$/m);
+      pv.notes.replaceChildren(parts[0]);
+      for (var j = 1; j < parts.length; j++) {
+        var mark = document.createElement('span');
+        mark.className = 'presenter__cue';
+        mark.textContent = '(클릭)';
+        pv.notes.append(mark, parts[j]);
+      }
+      pv.notes.classList.toggle('is-empty', !text);
+      pv.notes.scrollTop = 0;
+    }
+    // each click scrolls the script to that step's (클릭) line; step 0 goes back to the top
+    var at = cur + ':' + step;
+    if (pv.at !== at) {
+      pv.at = at;
+      var cue = pv.notes.querySelectorAll('.presenter__cue')[step - 1];
+      if (cue || !step) {
+        var top = cue ? cue.getBoundingClientRect().top - pv.notes.getBoundingClientRect().top + pv.notes.scrollTop - 20 : 0;
+        pv.notes.scrollTo({ top: top, behavior: 'smooth' });
+      }
+    }
+  }
+
+  // notes editing in the presenter window. 저장 rewrites the notes of the changed slides in
+  // slides/<data-file>, the built deck and its 완성본, so no rebuild or complete.sh is needed.
+  var NOTES = /(<aside\b[^>]*\bclass="(?:[^"]*\s)?notes(?:\s[^"]*)?"[^>]*>)([\s\S]*?)(<\/aside>)/;
+  var dirty = {};  // slide index -> notes changed in memory, not saved yet
+  var dir = null;  // deck folder picked on the first save
+
+  function setNotes(html, text) {
+    var body = text.trim().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    if (NOTES.test(html)) return html.replace(NOTES, function (m, open, old, close) { return open + body + close; });
+    if (!body) return html;
+    var k = html.lastIndexOf('</section>');
+    return html.slice(0, k) + '  <aside class="notes">' + body + '</aside>\n' + html.slice(k);
+  }
+
+  function say(t) { pv.hint.textContent = t; }
+
+  function setEditing(on) {
+    pv.editing = on;
+    pv.edit.textContent = on ? '수정 끝내기' : '수정하기';
+    pv.notes.hidden = on;
+    pv.area.hidden = !on;
+    pv.notesOf = pv.at = null;  // repaint the script, or fill the textarea, from the current notes
+    paint();
+    if (on) pv.area.focus();
+  }
+
+  function notesText(i) {
+    var n = slides[i].querySelector('.notes');
+    return n ? n.textContent : '';
+  }
+
+  async function rewrite(handle, name, fn) {
+    var fh = await handle.getFileHandle(name);
+    var text = await (await fh.getFile()).text();
+    var w = await fh.createWritable();
+    await w.write(fn(text));
+    await w.close();
+  }
+
+  // the built file: patch the notes of each changed section, never the inlined runtime after </main>
+  function patchBuilt(html) {
+    var end = html.indexOf('</main>');
+    var parts = html.slice(0, end).split(/(?=<section\b[^>]*\bdata-file=")/);
+    if (parts.length - 1 !== slides.length) throw new Error('slide count changed');
+    Object.keys(dirty).forEach(function (i) { parts[+i + 1] = setNotes(parts[+i + 1], notesText(+i)); });
+    return parts.join('') + html.slice(end);
+  }
+
+  async function saveNotes() {
+    var changed = Object.keys(dirty).map(Number);
+    if (!changed.length) return say('바뀐 대본이 없습니다');
+    if (!window.showDirectoryPicker) return say('저장은 크롬이나 엣지에서만 됩니다');
+    try {
+      if (!dir) {
+        say('덱 폴더(이 파일과 slides 폴더가 있는 폴더)를 골라 주세요');
+        dir = await window.showDirectoryPicker({ mode: 'readwrite' });
+      }
+      var src = await dir.getDirectoryHandle('slides');
+      for (var k = 0; k < changed.length; k++) {
+        var text = notesText(changed[k]);
+        await rewrite(src, slides[changed[k]].getAttribute('data-file'), function (t) { return setNotes(t, text); });
+      }
+      // the deck and its 완성본 (complete.sh) get the same notes, whichever of the two is open.
+      // NFC: a path opened from Finder can arrive decomposed, and the -완성본 match would miss it
+      var page = decodeURIComponent(location.pathname.split('/').pop()).normalize('NFC');
+      var base = page.replace(/-완성본\.html$/, '.html');
+      var names = [page, base, base.replace(/\.html$/, '-완성본.html')].filter(function (x, i, a) { return a.indexOf(x) === i; });
+      var saved = [];
+      for (var j = 0; j < names.length; j++) {
+        try { await rewrite(dir, names[j], patchBuilt); saved.push(names[j]); } catch (err) {}  // missing, or from an older build
+      }
+      dirty = {};
+      pv.save.disabled = true;
+      setEditing(false);
+      say(saved.length ? '저장했습니다: slides 폴더, ' + saved.join(', ') + '. 발표 창은 새로고침하면 반영됩니다'
+                       : '원본 슬라이드에만 저장했습니다. 다시 빌드하면 발표 파일에 반영됩니다');
+    } catch (err) {
+      if (err.name === 'AbortError') return say('폴더를 고르지 않아 저장하지 않았습니다');
+      if (err.name === 'NotFoundError') { dir = null; return say('고른 폴더에서 slides 폴더나 슬라이드 파일을 찾지 못했습니다. 덱 폴더를 다시 골라 주세요'); }
+      say('저장하지 못했습니다: ' + err.message);
+    }
+  }
+
+  function showNotes() {
+    var n = slides[cur].querySelector('.notes');
+    notesPanel.textContent = n ? n.textContent.trim() : '(노트 없음)';
+  }
+
+  function clearFocus(svg) {
+    svg.classList.remove('is-focus');
+    svg.removeAttribute('data-focus');
+    svg.querySelectorAll('.is-on').forEach(function (x) { x.classList.remove('is-on'); });
+  }
+
+  // click a node: highlight it with its edges and neighbours; click it again to clear
+  function focusNode(node) {
+    var svg = node.closest('svg');
+    var id = node.getAttribute('data-id');
+    var same = svg.getAttribute('data-focus') === id;
+    clearFocus(svg);
+    if (same) return;
+    svg.classList.add('is-focus');
+    svg.setAttribute('data-focus', id);
+    node.classList.add('is-on');
+    svg.querySelectorAll('[data-from="' + id + '"], [data-to="' + id + '"]').forEach(function (e) {
+      e.classList.add('is-on');
+      var other = e.getAttribute('data-from') === id ? e.getAttribute('data-to') : e.getAttribute('data-from');
+      var o = svg.querySelector('.dg-node-g[data-id="' + other + '"]');
+      if (o) o.classList.add('is-on');
+    });
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (presenter && (e.metaKey || e.ctrlKey) && (e.key === 's' || e.key === 'S' || e.code === 'KeyS')) { e.preventDefault(); saveNotes(); return; }
+    // keys typed into the script textarea are text, not navigation
+    if (e.target.tagName === 'TEXTAREA' || e.metaKey || e.ctrlKey || e.altKey) return;
+    var k = e.key;
+    if (k === 'ArrowRight' || k === 'PageDown' || k === ' ' || k === 'Enter') { e.preventDefault(); next(); }
+    else if (k === 'ArrowLeft' || k === 'PageUp' || k === 'Backspace') { e.preventDefault(); prev(); }
+    // presenter window: up/down move a long script instead of the slide
+    else if (presenter && (k === 'ArrowDown' || k === 'ArrowUp')) {
+      e.preventDefault();
+      pv.notes.scrollBy({ top: (k === 'ArrowDown' ? 1 : -1) * pv.notes.clientHeight * 0.5, behavior: 'smooth' });
+    }
+    else if (k === 'Home') { go(0); }
+    else if (k === 'End') { go(slides.length - 1, true); }
+    else if (k === 'n' || k === 'N') { if (notesPanel) { notesPanel.hidden = !notesPanel.hidden; if (!notesPanel.hidden) showNotes(); } }
+    // e.code too, so P still works while a Korean IME is on
+    else if ((k === 'p' || k === 'P' || e.code === 'KeyP') && !presenter) { e.preventDefault(); openPresenter(); }
+    else if (k === 'f' || k === 'F') {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+    }
+  });
+
+  deck.addEventListener('click', function (e) {
+    var node = e.target.closest('[data-interactive~="focus"] .dg-node-g');
+    if (node) { focusNode(node); return; }
+    // clicking a video plays or pauses it; it must not also advance the slide
+    if (e.target.closest('a, button, video, audio, [data-interactive]')) return;
+    next();
+  });
+
+  var touchX = null;
+  deck.addEventListener('touchstart', function (e) { touchX = e.touches[0].clientX; }, { passive: true });
+  deck.addEventListener('touchend', function (e) {
+    if (touchX === null) return;
+    var dx = e.changedTouches[0].clientX - touchX;
+    touchX = null;
+    if (Math.abs(dx) > 50) { if (dx < 0) next(); else prev(); }
+  });
+
+  // pause SVG pulse animations for reduced motion
+  if (reduce) deck.querySelectorAll('svg').forEach(function (s) { if (s.pauseAnimations) s.pauseAnimations(); });
+
+  window.addEventListener('resize', function () { if (pv) paint(); else fit(); });
+  window.addEventListener('hashchange', function () {
+    var n = parseInt(location.hash.slice(1), 10);
+    if (n >= 1 && n <= slides.length && n - 1 !== cur) go(n - 1);
+  });
+  window.addEventListener('beforeprint', function () {
+    slides.forEach(function (s) {
+      s.querySelectorAll('[data-motion~="count"][data-final]').forEach(function (el) { el.textContent = el.getAttribute('data-final'); });
+    });
+  });
+
+  deck.classList.add('is-ready');
+  if (presenter) startPresenter(); else fit();
+  var start = parseInt((location.hash || '').slice(1), 10);
+  cur = start >= 1 && start <= slides.length ? start - 1 : 0;
+  go(cur);
+  quiet = false;
+  // a new or reloaded presenter window asks the deck where it is (slide and build step)
+  if (presenter) send({ type: 'deck:hello' });
+
+  if (!presenter && /[?&]check\b/.test(location.search)) {
+    var run = function () { window.__deckCheck = checkLayout(); };
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(run); else run();
+  }
+
+  function checkLayout() {
+    var issues = [];
+    var exempt = '.cover__media, .section__media, .slide__media, .slide__foot, .notes';
+    slides.forEach(function (slide, i) {
+      var sr = slide.getBoundingClientRect();
+      var hasFoot = !!slide.querySelector('.slide__foot');
+      var cs = getComputedStyle(slide);
+      var box = {
+        left: parseFloat(cs.paddingLeft) - 2,
+        right: 1920 - parseFloat(cs.paddingRight) + 2,
+        top: parseFloat(cs.paddingTop) - 2,
+        bottom: hasFoot ? 922 : 954
+      };
+      slide.querySelectorAll('*').forEach(function (el) {
+        if (el.closest(exempt) || el.closest('svg') && el.tagName.toLowerCase() !== 'svg') return;
+        var r = el.getBoundingClientRect();
+        if (!r.width && !r.height) return;
+        var x0 = (r.left - sr.left) / scale, x1 = (r.right - sr.left) / scale;
+        var y0 = (r.top - sr.top) / scale, y1 = (r.bottom - sr.top) / scale;
+        var why = [];
+        if (x0 < box.left || x1 > box.right || y0 < box.top || y1 > box.bottom) why.push('outside margins');
+        var st = getComputedStyle(el);
+        if ((st.overflow === 'hidden' || st.overflowY === 'hidden') && (el.scrollHeight > el.clientHeight + 2 || el.scrollWidth > el.clientWidth + 2)) why.push('clipped content');
+        var ownText = Array.prototype.some.call(el.childNodes, function (c) { return c.nodeType === 3 && c.textContent.trim(); });
+        if (ownText && parseFloat(st.fontSize) < 24) why.push('font under 24px');
+        if (why.length) {
+          el.classList.add('is-overflow');
+          var label = el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).join('.') : '');
+          issues.push({ slide: i + 1, element: label, problem: why.join(', '), text: (el.textContent || '').trim().slice(0, 40) });
+        }
+      });
+    });
+    issues.forEach(function (x) { console.warn('slide ' + x.slide + ': ' + x.element + ' ' + x.problem + ' "' + x.text + '"'); });
+    var banner = document.createElement('div');
+    banner.className = 'check-banner';
+    banner.textContent = issues.length ? 'layout check: ' + issues.length + ' issue(s), see console' : 'layout check: ok';
+    document.body.appendChild(banner);
+    return issues;
+  }
+})();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+{
+  "skill": "ios-screen-creator-bootstrap",
+  "method": "Sandbox routing eval, same as toolkit/skills/project-setup/evals/run.sh: the real competing skills copied side by side into a throwaway git repo per sandbox type, `claude -p --max-turns 6`, verdict = first Skill call that is not a session-start process skill. `(none)` on a negative is a pass.",
+  "competitors": "ios-bootstrap, android-bootstrap, android-screen-creator-bootstrap, native-design-system-import, screen-creator-bootstrap, design-system-import, project-setup, skill-ops, feature-builder, plus the generated ios-screen-creator and ios-component-checker in the ios-with-pair sandbox and the user-level gstack ios-* skills",
+  "sandbox_rule": "empty = CLAUDE.md only; nest-monorepo = pnpm workspace with apps/api (Nest), packages/contracts, root .env.example; ios-existing = evals/fixtures/ios-sandbox.sh (nest-monorepo plus the ios-bootstrap app at apps/mobile/ios with an extra OrdersFeature); ios-with-pair = ios-existing plus a generated ios-screen-creator and ios-component-checker in .claude/skills; web-existing = nest-monorepo plus a Next.js app at apps/web; android-existing = nest-monorepo plus the android-bootstrap app at apps/mobile/android",
+  "result": "16/16 (positives 8/8, negatives 8/8) on 2026-10-17 via plugins/mobile/evals/route.sh, stale marketplace plugins disabled",
+  "evals": [
+    {
+      "query": "iOS 화면 생성 스킬 이 레포에 맞게 만들어줘",
+      "should_trigger": true,
+      "sandbox": "ios-existing"
+    },
+    {
+      "query": "set up ios-screen-creator here so new SwiftUI screens follow our own conventions",
+      "should_trigger": true,
+      "sandbox": "ios-existing"
+    },
+    {
+      "query": "SwiftUI 컴포넌트 공통화 스킬 깔아줘. 지금 카드 뷰가 기능마다 복붙돼 있어서 점검도 하고 싶어",
+      "should_trigger": true,
+      "sandbox": "ios-existing"
+    },
+    {
+      "query": "apps/mobile/ios 기준으로 화면 만드는 스킬이랑 컴포넌트 점검 스킬을 한번에 생성해줘",
+      "should_trigger": true,
+      "sandbox": "ios-existing"
+    },
+    {
+      "query": "bootstrap the iOS screen + component skills for this repo, like the web app has screen-creator and component-checker",
+      "should_trigger": true,
+      "sandbox": "ios-existing"
+    },
+    {
+      "query": "screen-creator-bootstrap의 iOS 버전 돌려줘",
+      "should_trigger": true,
+      "sandbox": "ios-existing"
+    },
+    {
+      "query": "iOS 화면 스킬 세팅하면서 Swift 코드에 하드코딩된 색이랑 여백도 docs/design-system/mobile 에 정리해줘",
+      "should_trigger": true,
+      "sandbox": "ios-existing"
+    },
+    {
+      "query": "generate a project-tailored ios-screen-creator and ios-component-checker for our XcodeGen app, discover the real conventions instead of assuming them",
+      "should_trigger": true,
+      "sandbox": "ios-existing"
+    },
+    {
+      "query": "새 iOS 앱 하나 세팅해줘. SwiftUI로, 프로젝트 파일은 xcodegen으로",
+      "should_trigger": false,
+      "sandbox": "empty"
+    },
+    {
+      "query": "우리 iOS 앱에 주문 상세 화면 하나 추가해줘",
+      "should_trigger": false,
+      "sandbox": "ios-with-pair"
+    },
+    {
+      "query": "iOS 앱 SwiftUI 뷰들 중에 중복된 거 찾아서 공통화해줘",
+      "should_trigger": false,
+      "sandbox": "ios-with-pair"
+    },
+    {
+      "query": "화면 생성 스킬 이 Next.js 레포에 맞게 만들어줘",
+      "should_trigger": false,
+      "sandbox": "web-existing"
+    },
+    {
+      "query": "안드로이드 화면 생성 스킬 이 레포 컨벤션에 맞게 깔아줘",
+      "should_trigger": false,
+      "sandbox": "android-existing"
+    },
+    {
+      "query": "이 사이트 레퍼런스로 모바일 디자인시스템 토큰 뽑아서 SwiftUI 코드에 적용해줘",
+      "should_trigger": false,
+      "sandbox": "ios-existing"
+    },
+    {
+      "query": "새 프로젝트 세팅해줘: nest 백엔드, iOS 앱, 그리고 화면 생성 스킬까지 한번에",
+      "should_trigger": false,
+      "sandbox": "empty"
+    },
+    {
+      "query": "ios-screen-creator 스킬 description이 트리거가 잘 안 되는데 고쳐줘",
+      "should_trigger": false,
+      "sandbox": "ios-with-pair"
+    }
+  ],
+  "behavior_eval": {
+    "runner": "evals/behavior.sh <out-dir> (see its header for env vars and seeds)",
+    "result": "2026-10-17, 3 rounds: r1 31/31 but snapshot not fresh-clone reproducible, r2 28/30 (entry point blocked Route registration; Refresh rewrote the verify device), r3 all checks PASS; run 3 builds an orders screen, simulator tests 19/0 failed, drift 0, R2 render on its own device"
+  }
+}

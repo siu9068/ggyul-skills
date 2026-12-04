@@ -1,0 +1,13 @@
+# sha256 of every released <name>-migration/SKILL.md (with the documented edit applied) from before
+# copies carried a marker line. A marker-less copy whose hash is listed here is an untouched release,
+# so sync-migration-sibling.sh may replace it. Frozen: copies made since carry their own marker.
+6b1a680ade2b953319a382f51ff71b567865df2d7d169081cfe6256311458ab6 nestjs-migration 1e4a847
+25eb5d6878dcf463d3f7c464f2d0fe49915ed23425529aa22c504a0d40081956 nestjs-migration d282a92
+20492f369543e0b55f455a24bc3b1ebb8ea705889185deda17ba5d578ec01d1c nestjs-migration d5a9bf9
+d55dc168b4d24c28fb36b49f09f2b7a66fe3606885f91395025410f5601a629b nestjs-migration 27edd94
+d43a5cb3a5ace8caba2a31533e058603df65192ddfb668819ed81e601197455a nestjs-migration 94a6cb2
+1fe9ecf8d7b4be793e76403a8f99c40ad0c4ba34b2692c3727d203dc3841be9b fastapi-migration d282a92
+a908d1f95a79ec8b71ac362eb99fea35c6077890813b5723b030a6214965c4af fastapi-migration d5a9bf9
+ecde4eb64d7e792b6903ee102d225c96689857a3e66e555f125089b9003f6b92 fastapi-migration 27edd94
+143eddbf6dc4c6fa15c66896d02ae37329105dae6bdf77e48279e33933e5de81 fastapi-migration 94a6cb2
+abcd0de3f1ed12d83af36f75bfe4be5a5e4db638bfc4aaaa600ce4f46945e36f axum-migration f6f6e8f

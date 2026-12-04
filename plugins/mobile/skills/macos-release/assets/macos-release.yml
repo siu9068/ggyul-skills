@@ -1,0 +1,114 @@
+# Mac release candidates (mobile:macos-release): the Mac App Store build to TestFlight for macOS, and the
+# Developer ID build as a notarized .dmg on a GitHub Release. Runs on a {{TAG_PREFIX}}* tag, or by hand.
+# Secrets and the one-time setup: {{MACOS_PREFIX}}RELEASE.md.
+name: macos-release
+
+on:
+  push:
+    tags: ["{{TAG_PREFIX}}*"]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: What to build
+        type: choice
+        options: [both, testflight, developer-id, check]
+        default: both
+  # >>> nightly
+  schedule:
+    - cron: "{{CRON}}"
+      timezone: "{{TIMEZONE}}"
+  # <<< nightly
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  LC_ALL: en_US.UTF-8
+  LANG: en_US.UTF-8
+  DEVELOPER_DIR: /Applications/{{XCODE_APP}}/Contents/Developer
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  FASTLANE_SKIP_UPDATE_CHECK: "1"
+  FASTLANE_HIDE_CHANGELOG: "1"
+  FASTLANE_OPT_OUT_USAGE: "1"
+  FASTLANE_HIDE_GITHUB_ISSUES: "1"
+
+jobs:
+  # A build and test with no account: Debug signs ad hoc, so the sandbox entitlements are real.
+  check:
+    if: github.event_name == 'schedule' || inputs.target == 'check'
+    runs-on: macos-26
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: {{MACOS_DIR}}
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - run: >-
+          xcodebuild -project {{PROJECT}} -scheme {{SCHEME}} -configuration Debug
+          -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath .macos-release/derived-data test
+
+  testflight:
+    if: github.event_name == 'push' || inputs.target == 'both' || inputs.target == 'testflight'
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: {{MACOS_DIR}}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          working-directory: {{MACOS_DIR}}
+          bundler-cache: true
+      - run: brew install xcodegen
+      - run: bundle exec fastlane mac testflight
+        env:
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+
+  developer-id:
+    if: github.event_name == 'push' || inputs.target == 'both' || inputs.target == 'developer-id'
+    runs-on: macos-26
+    timeout-minutes: 60
+    permissions:
+      contents: write # gh release create / upload
+    defaults:
+      run:
+        working-directory: {{MACOS_DIR}}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          working-directory: {{MACOS_DIR}}
+          bundler-cache: true
+      - run: brew install xcodegen
+      - run: bundle exec fastlane mac developer_id
+        env:
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+      - name: Attach the dmg to the GitHub Release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # The dmg is named after CFBundleShortVersionString; a tag that disagrees means MARKETING_VERSION was not bumped.
+          want="${TAG#{{TAG_PREFIX}}}"; ls .macos-release/build/*-"$want".dmg > /dev/null 2>&1 \
+            || { echo "::error::tag $TAG but the dmg is $(ls .macos-release/build/*.dmg): bump MARKETING_VERSION or retag"; exit 1; }
+          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --verify-tag --generate-notes --title "$TAG"
+          gh release upload "$TAG" .macos-release/build/*.dmg --clobber
+      - name: No release for a manual run
+        if: github.event_name != 'push'
+        run: echo "::notice::Built and notarized; push a {{TAG_PREFIX}}* tag to publish the dmg on a GitHub Release"

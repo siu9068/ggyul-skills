@@ -1,0 +1,153 @@
+{
+  "id": "arch",
+  "title": "문서 관리 시스템 구성",
+  "gap": [
+    160,
+    88
+  ],
+  "nodes": [
+    {
+      "id": "web",
+      "label": "웹 화면",
+      "pos": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "app",
+      "label": "모바일 앱",
+      "pos": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "api",
+      "label": "API 서버",
+      "pos": [
+        1,
+        0
+      ]
+    },
+    {
+      "id": "worker",
+      "label": "변환 작업기",
+      "pos": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "search",
+      "label": "검색 엔진",
+      "pos": [
+        2,
+        0
+      ],
+      "accent": true
+    },
+    {
+      "id": "store",
+      "label": "문서 저장소",
+      "pos": [
+        2,
+        1
+      ]
+    },
+    {
+      "id": "sso",
+      "label": "사내 인증",
+      "pos": [
+        3,
+        0
+      ],
+      "muted": true
+    },
+    {
+      "id": "mail",
+      "label": "메일 발송",
+      "pos": [
+        3,
+        1
+      ],
+      "muted": true
+    }
+  ],
+  "edges": [
+    {
+      "from": "web",
+      "to": "api",
+      "label": "검색어",
+      "flow": true
+    },
+    {
+      "from": "app",
+      "to": "api",
+      "label": "업로드"
+    },
+    {
+      "from": "api",
+      "to": "search",
+      "label": "질의",
+      "flow": true
+    },
+    {
+      "from": "api",
+      "to": "worker",
+      "label": "원본"
+    },
+    {
+      "from": "worker",
+      "to": "store",
+      "label": "변환본"
+    },
+    {
+      "from": "search",
+      "to": "sso",
+      "label": "권한 확인",
+      "both": true
+    },
+    {
+      "from": "store",
+      "to": "mail",
+      "label": "공유 알림"
+    }
+  ],
+  "groups": [
+    {
+      "label": "사용자 화면",
+      "from": [
+        0,
+        0
+      ],
+      "to": [
+        0,
+        1
+      ]
+    },
+    {
+      "label": "사내 시스템",
+      "from": [
+        1,
+        0
+      ],
+      "to": [
+        2,
+        1
+      ]
+    },
+    {
+      "label": "외부 서비스",
+      "from": [
+        3,
+        0
+      ],
+      "to": [
+        3,
+        1
+      ]
+    }
+  ],
+  "cellHeight": 136
+}

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: portrait-cta-bottom-9x16
+expected_outcome: |
+  Both the top header and the bottom buttons of the recording stay visible: the footage box keeps the clip's aspect ratio inside the canvas instead of a full-bleed cover crop.

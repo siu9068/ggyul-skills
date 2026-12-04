@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: storyboard-seams-3d-reference
+expected_outcome: |
+  The reference film is measured and written down before the look is chosen, every cut in the storyboard has a seam with footage cuts matched or covered, and the app video plans exactly one Blender device hero that match-cuts into a recording scene.

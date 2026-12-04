@@ -1,0 +1,8 @@
+1266a3ec4831289c4d893d42dd5102723658039a
+https://github.com/Vincentwei1021/video-shotcraft references/shots, references/*.md, assets/scripts/sfx-source.py
+
+8c8ec0f2a6f6c9a0da15cd24f7b1298ab298368c
+https://github.com/Tejashmakwana/motionmaxxing scripts/precedent.py, library/moments.jsonl (both removed 2026-11-12; licence files kept)
+
+fecb9a1e3cc23ef84de30b272059457a427f16f8
+https://github.com/OpenMontageInc/OpenMontage lib/variation_checker.py, lib/slideshow_risk.py (ideas only, AGPL, no code copied)

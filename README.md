@@ -1,0 +1,235 @@
+# ggyul-skills
+
+반복되는 개발 작업을 맡기는 Claude Code 스킬 모음입니다. 플러그인 마켓플레이스로 배포합니다.
+
+- 플러그인 단위로 설치합니다. 서로 호출하는 스킬은 같은 플러그인에 있어 함께 설치됩니다.
+- 설치한 스킬은 `backend:nestjs-bootstrap`처럼 `플러그인:스킬` 이름으로 보입니다.
+
+## 설치
+
+필요한 것: [Claude Code](https://docs.anthropic.com/en/docs/claude-code), Git
+
+```bash
+# 마켓플레이스 등록 (최초 1회)
+claude plugin marketplace add siu9068/ggyul-skills
+
+# 필요한 플러그인만 설치
+claude plugin install backend@ggyul-skills --scope project
+claude plugin install frontend@ggyul-skills --scope project
+claude plugin install mobile@ggyul-skills --scope project
+claude plugin install toolkit@ggyul-skills --scope project
+
+# 이 레포가 바뀐 뒤 반영
+claude plugin update backend
+```
+
+- `--scope project`는 그 프로젝트의 `.claude/settings.json`에만 기록합니다. 프로젝트마다 조합을 다르게 쓸 수 있습니다.
+
+### Codex CLI
+
+```bash
+codex plugin marketplace add siu9068/ggyul-skills
+codex plugin add backend@ggyul-skills
+```
+
+- 같은 `marketplace.json`을 읽고 같은 이름으로 스킬이 보입니다.
+- Codex는 프로젝트 스킬을 `.codex/skills/`에서 찾습니다. 스킬을 생성하는 부트스트랩 스킬은 `codex`가 PATH에 있으면 `.codex/skills`를 `.claude/skills`로 링크해 한 벌로 양쪽을 맞춥니다.
+
+## 플러그인
+
+| 플러그인 | 범위 | 스킬 수 |
+|---|---|---|
+| `backend` | NestJS, FastAPI, Rust axum 스캐폴딩과 API 생성 | 11 |
+| `frontend` | Next.js 스캐폴딩, 화면 생성, 디자인시스템, 모션 | 9 |
+| `mobile` | Android, iOS, macOS 앱 스캐폴딩, 화면 생성, 배포 | 10 |
+| `toolkit` | 스택 무관 작업: 기획, 구현, 테스트, 문서, 영상, 마케팅 | 49 |
+
+## backend
+
+NestJS, FastAPI, axum마다 `bootstrap`, `domain-module`, `migration` 세 스킬이 한 세트입니다. 서로 직접 호출하므로 따로 떼어 쓸 수 없습니다.
+
+| 스킬 | 하는 일 | 예시 요청 |
+|---|---|---|
+| `nestjs-bootstrap` | NestJS, Fastify, TypeORM 백엔드 새로 만들기 | `nestjs 프로젝트 세팅해줘` |
+| `nestjs-domain-module` | Admin, Client 도메인 모듈 추가 | `새 도메인 추가` |
+| `nestjs-migration` | TypeORM 마이그레이션 생성과 파괴적 DDL 검토 | `마이그레이션 만들어` |
+| `fastapi-bootstrap` | FastAPI, SQLAlchemy async, Alembic 백엔드 새로 만들기 | `fastapi 프로젝트 세팅해줘` |
+| `fastapi-domain-module` | `app/domains/`에 도메인 패키지 추가 | `user 도메인 추가해줘` |
+| `fastapi-migration` | Alembic 리비전 생성과 데이터 손실 검토 | `마이그레이션 만들어줘` |
+| `axum-bootstrap` | axum, SeaORM, PostgreSQL 백엔드 새로 만들기 | `러스트 백엔드 새로 세팅해줘` |
+| `axum-domain-module` | `src/domains/`에 도메인 추가, 라우터 등록 | `axum 프로젝트에 coupon 도메인 추가해줘` |
+| `axum-migration` | SeaORM 마이그레이션 작성과 파괴적 DDL 검토 | `마이그레이션 롤백해줘` |
+| `api-creator-bootstrap` | 레포 맞춤 `api-creator`, `test-checker` 스킬 생성 | `api-creator 세팅해줘` |
+| `fe-guide-bootstrap` | 백엔드 diff로 FE 가이드를 뽑는 `fe-guide` 스킬 생성 | `프론트 가이드 뽑는 스킬 만들어줘` |
+
+## frontend
+
+Next.js 프로젝트를 만들고, 화면 생성 스킬과 디자인시스템, 모션을 붙입니다.
+
+| 스킬 | 하는 일 | 예시 요청 |
+|---|---|---|
+| `nextjs-bootstrap` | Next.js, Tailwind, shadcn 프론트 새로 만들기 | `프론트 초기 세팅해줘` |
+| `screen-creator-bootstrap` | 레포 맞춤 `screen-creator`, `component-checker` 생성 | `화면 생성 스킬 이 레포에 맞게 만들어줘` |
+| `design-system-import` | 레퍼런스를 측정해 shadcn 토큰과 문서로 변환 | `이 사이트처럼 만들어줘` |
+| `impeccable` | UI 디자인 critique, audit, polish 등 | `/impeccable audit` |
+| `motion-apply` | 모션 요청의 범위를 보고 아래 스킬로 연결 | `애니메이션 입혀줘` |
+| `motion-tokens` | 모션 토큰과 reduced-motion 정책 설치 | `모션 토큰 세팅해줘` |
+| `motion-screen` | 화면 하나에 맞는 모션을 골라 적용 | `이 화면에 애니메이션 입혀줘` |
+| `motion-sweep` | 레포 전체 모션을 토큰과 공용 코드로 정리 | `앱 전반 모션 통일해줘` |
+| `motion-audit` | 모션 문제 진단만, 코드는 고치지 않음 | `모션 감사해줘` |
+
+- `impeccable`은 [pbakaus/impeccable](https://github.com/pbakaus/impeccable)을 들여온 것입니다(Apache-2.0).
+- 엔진은 `engine/impeccable/install.sh`로 빌드하고, 보조 에이전트 4개는 `plugins/frontend/agents/`에 있습니다.
+
+## mobile
+
+Android(Kotlin, Compose), iOS(Swift, SwiftUI), macOS(SwiftUI) 네이티브 앱을 만들고 배포까지 붙입니다.
+
+| 스킬 | 하는 일 | 예시 요청 |
+|---|---|---|
+| `android-bootstrap` | Kotlin, Compose 앱 새로 만들기 | `안드로이드 앱 세팅해줘` |
+| `ios-bootstrap` | Swift, SwiftUI, XcodeGen iOS 앱 새로 만들기 | `iOS 앱 세팅해줘` |
+| `macos-bootstrap` | SwiftUI 맥 앱 새로 만들기 | `맥 앱 세팅해줘` |
+| `android-screen-creator-bootstrap` | 레포 맞춤 `android-screen-creator` 생성 | `안드로이드 화면 생성 스킬 이 레포에 맞게 만들어줘` |
+| `ios-screen-creator-bootstrap` | 레포 맞춤 `ios-screen-creator` 생성 | `iOS 화면 생성 스킬 이 레포에 맞게 만들어줘` |
+| `macos-screen-creator-bootstrap` | 레포 맞춤 `macos-screen-creator` 생성 | `맥 앱 화면 생성 스킬 이 레포에 맞게 만들어줘` |
+| `native-design-system-import` | 레퍼런스를 Compose 테마와 SwiftUI 토큰으로 변환 | `이 앱 스크린샷처럼 안드로이드 iOS 테마 맞춰줘` |
+| `mobile-release` | Firebase, TestFlight, Play 내부 테스트 배포 구성 | `모바일 배포 세팅해줘` |
+| `macos-release` | Mac App Store, Developer ID 공증 배포 구성 | `맥 앱 배포 세팅해줘` |
+| `mobile-release-connect` | 배포 계정과 시크릿 연결을 대신 진행 | `배포 계정 연결해줘` |
+
+- 앱 위치는 standalone 또는 모노레포의 `apps/mobile/android`, `apps/mobile/ios`, `apps/desktop/macos`입니다.
+- `mobile-release`는 기존 Gradle, Xcode 앱에도 깔립니다. 레이아웃은 스스로 찾습니다.
+- 배포 스킬은 계정 없이 먼저 깔고, 계정은 나중에 `mobile-release-connect`로 연결합니다.
+- `mobile-release-connect`는 약관, 결제, 되돌릴 수 없는 결정 앞에서 멈춥니다.
+
+## toolkit
+
+스택과 상관없이 쓰는 스킬입니다. 용도별로 나눴습니다.
+
+### 기획과 구현
+
+| 스킬 | 하는 일 | 예시 요청 |
+|---|---|---|
+| `project-setup` | 질문 한 번으로 부트스트랩 체인 전체 실행 | `새 프로젝트 세팅해줘` |
+| `feature-builder` | 한 줄 요청을 구체화해 바로 구현 | `쿠폰 발급 기능 붙여줘` |
+| `spec-creator` | 인터뷰로 스펙 문서와 작업 표 작성 | `/toolkit:spec-creator` |
+| `spec-review` | 기획서, PRD를 백엔드 관점으로 리뷰 | `기획 리뷰해줘` |
+| `spec-implementer` | 스펙 작업 표를 웨이브 단위로 병렬 구현 | `T4부터 이어서 개발해줘` |
+| `backlog-creator` | 기획 문서를 에픽, 유저스토리 파일로 분리 | `기획 문서로 에픽 스토리 나눠줘` |
+| `jira-with-feature-builder` | Jira 스토리대로 구현하고 티켓 갱신 | `PROJ-123 스토리대로 개발해줘` |
+| `jira-with-feature-builder-parallel` | Jira 스토리 여러 개를 worktree로 병렬 구현 | `에픽 PROJ-40 스토리 전부 병렬로 구현해줘` |
+| `goal` | 모호한 작업을 검증 가능한 목표로 정의하고 실행 | `/goal` |
+
+- `spec-creator`는 자동으로 켜지지 않습니다. 직접 호출합니다.
+- `feature-builder`와 `spec-implementer`는 백엔드를 `api-creator`에, 화면을 각 플랫폼의 `screen-creator`에 맡깁니다.
+- `project-setup`에서 `MOBILE`, `DESKTOP`을 고르면 앱 스캐폴딩과 화면 생성 스킬까지 같은 체인에서 깔립니다.
+
+### 디자인 링크로 앱 만들기
+
+| 스킬 | 하는 일 | 예시 요청 |
+|---|---|---|
+| `artifact-build` | 디자인 링크 하나로 앱을 완성까지 | `이 아티팩트 링크대로 앱 끝까지 만들어줘` |
+| `artifact-build-ingest` | 디자인 소스의 모든 페이지를 스펙으로 추출 | `이 아티팩트 스펙으로 뽑아줘` |
+| `artifact-build-verify` | 구현이 디자인을 충족하는지 요구사항별 판정 | `아티팩트대로 다 됐는지 검증해줘` |
+| `artifact-sync` | 내려받은 캔버스를 새 세션에서 고치고 재게시 | `PRD 캔버스 이어서 고치자` |
+| `artifact-sync-init` | 캔버스 URL을 레포에 연결 | `이 캔버스 레포에 연결해줘` |
+| `artifact-sync-status` | 로컬 사본과 캔버스의 동기화 상태 진단 | `아티팩트 동기화 상태 봐줘` |
+| `artifact-sync-pull` | 캔버스에서 바뀐 보드만 받기 | `캔버스 변경 내려받아줘` |
+| `artifact-sync-push` | 로컬에서 고친 보드만 게시 | `로컬 수정 캔버스에 올려줘` |
+| `artifact-sync-export` | 캔버스를 HTML zip, 페이지별 PDF로 받기 | `캔버스 PDF 다시 뽑아줘` |
+
+- 디자인 소스: Claude 아티팩트, Claude Design 캔버스, Claude Docs, Figma, Open Design
+- `artifact-sync-*`는 Claude Design 캔버스 전용입니다.
+
+### 테스트와 점검
+
+| 스킬 | 하는 일 | 예시 요청 |
+|---|---|---|
+| `test-generator` | 유닛, 통합 테스트와 목데이터 생성 | `테스트 작성해줘` |
+| `e2e-generator` | 컨트롤러를 분석해 E2E 스토리 테스트 생성 | `E2E 테스트 만들어줘` |
+| `convention-audit` | 컨벤션 파일 기준 위반 검사, 승인 후 수정 | `컨벤션 검사해줘` |
+| `project-memory-init` | AGENTS.md, docs 구조, IMPACT_MAP, 훅 설치 | `프로젝트 기억 세팅해줘` |
+
+### 문서와 시각화
+
+| 스킬 | 하는 일 | 예시 요청 |
+|---|---|---|
+| `onboarding-atlas` | 레포 전체를 온보딩용 HTML 한 장으로 | `프로젝트 온보딩 문서 HTML로` |
+| `infographic-doc` | 개념, 코드를 인포그래픽 HTML 문서로 | `HTML 학습 문서 만들어줘` |
+| `excalidraw-diagram` | Excalidraw 다이어그램 파일 생성 | `다이어그램 그려줘` |
+| `slide-creator` | 고정 디자인 위에 16:9 HTML 슬라이드 생성 | `발표 자료 만들어줘` |
+| `docling-parse` | 문서를 표, 그림 속 숫자까지 Markdown으로 | `PDF를 마크다운으로` |
+| `deslop` | 디스크에 있는 문서에서 AI 티 제거 | `AI 티 제거해줘` |
+| `deslop-style` | 새로 쓰는 글을 AI 티 없이 작성 | `사람이 쓴 것처럼 써줘` |
+
+### 영상
+
+`video-studio`가 전체를 맡고, 단계마다 아래 워커를 부릅니다. 워커는 단독으로도 씁니다.
+
+| 스킬 | 하는 일 | 예시 요청 |
+|---|---|---|
+| `video-studio` | 프로젝트나 주제 영상을 끝까지 제작 | `프로젝트 소개 영상 만들어줘` |
+| `video-studio-setup` | 영상 툴체인 설치와 업데이트 | `영상 툴 세팅해줘` |
+| `video-studio-concept` | 리서치, 콘셉트 3안, 각도와 룩 결정 | `블랙홀 설명 영상 컨셉 3개 뽑아줘` |
+| `video-studio-shotcraft` | 장면별 샷, 에너지 흐름, 단조로움 검사 | `스토리보드 장면마다 샷 붙여줘` |
+| `video-studio-record` | 실행 중인 앱 사용 장면 녹화 | `회원가입 플로우 녹화본 떠줘` |
+| `video-studio-narrate` | 내 목소리로 비트별 내레이션 합성 | `나레이션 만들어줘` |
+| `video-studio-motion` | 표현 기법을 HyperFrames 장면으로 구현 | `잉크 번지는 제목` |
+| `video-studio-blender` | Blender로 기기 목업, 3D 타이틀 렌더 | `노트북 목업 샷 렌더해줘` |
+| `video-studio-3dscene` | three.js 주제 설명 3D 장면 | `태양계 궤도를 3D로 보여줘` |
+| `video-studio-isometric` | 개념을 움직이는 아이소메트릭 기계로 | `캐시 키가 어떻게 동작하는지 기계로 보여줘` |
+| `video-studio-stock` | 무료 스톡 영상, 사진 검색과 배치 | `아폴로 착륙 자료화면 필요해` |
+| `video-studio-judge` | 렌더 결과 자동 검수, 장면별 점수 | `렌더 결과 자동으로 검수해줘` |
+
+- 내레이션은 DeepInfra TTS를 씁니다. 키는 환경 변수로 넣습니다.
+
+### 마케팅
+
+| 스킬 | 하는 일 | 예시 요청 |
+|---|---|---|
+| `marketer` | SNS 캠페인 전체: 각도, 글, 영상 흐름, 검수 | `SNS 홍보 세트 만들어줘` |
+| `marketer-angle` | 홍보 주제 각도 후보 선정 | `이번 주 SNS에 뭐 올리지` |
+| `marketer-copy` | 채널별 홍보 글 작성 | `스레드에 올릴 글 써줘` |
+| `marketer-video-flow` | 홍보 영상 비트 시트 설계 | `홍보 영상 구성 짜줘` |
+| `marketer-review` | 게시 전 검수, PASS, FIX, BLOCK 판정 | `이 글 올려도 돼?` |
+
+- 게시는 하지 않습니다. 검수 PASS가 아닌 글은 내놓지 않습니다.
+
+### 그 밖
+
+| 스킬 | 하는 일 | 예시 요청 |
+|---|---|---|
+| `skill-ops` | 스킬 생성, 수정의 단일 진입점 | `스킬 만들어줘` |
+| `persona-generator` | 인터뷰로 전문가 페르소나 프롬프트 생성 | `페르소나 만들어줘` |
+| `auto-commit-push` | 작업 브랜치, 한글 커밋 메시지, 푸시와 PR | `커밋해줘` |
+
+- `skill-ops`는 스킬 하나를 만들거나 고치는 일을 이 레포 밖의 `anthropic-skills:skill-creator`에 넘깁니다. 오케스트레이터와 워커 세트는 직접 만듭니다.
+
+## 레포 구조
+
+```
+ggyul-skills/
+├── .claude-plugin/marketplace.json   # 플러그인 4개를 등록하는 유일한 매니페스트
+├── plugins/
+│   ├── backend/skills/
+│   ├── frontend/skills/, agents/
+│   ├── mobile/skills/
+│   └── toolkit/skills/
+│       └── <skill-name>/
+│           ├── SKILL.md              # 필수
+│           ├── references/           # 필요할 때
+│           ├── scripts/              # 필요할 때
+│           └── assets/               # 필요할 때
+├── engine/impeccable/                # impeccable 엔진 소스
+├── .githooks/, .github/workflows/    # 스킬 검사
+├── README.md
+└── CONTRIBUTING.md
+```
+
+- 플러그인별 `plugin.json`은 두지 않습니다. 메타데이터는 `marketplace.json`에 있고 `claude plugin validate .`로 검증합니다.
+- 커밋 메시지와 문서는 한국어로 씁니다. 스킬 본문은 영어와 한국어가 섞여 있습니다.
+
+## 기여
+
+[CONTRIBUTING.md](CONTRIBUTING.md)를 참고해 주세요.

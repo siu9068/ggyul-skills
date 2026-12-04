@@ -1,0 +1,105 @@
+{
+  "skill": "macos-release",
+  "method": "Sandbox routing eval via plugins/mobile/evals/route.sh: the real competing repo skills copied side by side into a throwaway git repo per sandbox type, `claude -p --max-turns 6`, verdict = first Skill call that is not a session-start process skill. `(none)` on a negative is a pass.",
+  "competitors": "mobile-release, mobile-release-connect, macos-bootstrap, ios-bootstrap, project-setup, plus the user-level gstack setup-deploy, land-and-deploy, ship and ios-* skills",
+  "result": "17/17 on 2026-10-19 via plugins/mobile/evals/route.sh (positives 9/9, negatives 8/8)",
+  "sandbox_rule": "macos-existing = nest-monorepo plus a macos-bootstrap app at apps/desktop/macos (MACOS_SEED); macos-released = macos-existing plus macos-release's render (CONFIG TODO); macos-with-mobile = mobile-released plus the macos-existing app; mobile-apps, mobile-released and empty as in mobile-release's trigger-eval.json",
+  "evals": [
+    {
+      "query": "맥 앱 배포 세팅해줘. Mac App Store 빌드는 테스트플라이트로 올리고, 홈페이지 배포용은 Developer ID로 공증해서 dmg로 깃허브 릴리즈에 올려줘",
+      "should_trigger": true,
+      "sandbox": "macos-existing",
+      "note": "positive control: restates the skill's scope"
+    },
+    {
+      "query": "맥 앱 공증까지 자동으로 되게 CI 만들어줘",
+      "should_trigger": true,
+      "sandbox": "macos-existing"
+    },
+    {
+      "query": "notarize my mac app in CI and attach the dmg to a GitHub release when I push a tag",
+      "should_trigger": true,
+      "sandbox": "macos-existing"
+    },
+    {
+      "query": "Mac App Store 업로드 자동화해줘. 태그 밀면 테스트플라이트에 올라가게",
+      "should_trigger": true,
+      "sandbox": "macos-existing"
+    },
+    {
+      "query": "apps/desktop/macos 맥 앱 배포 파이프라인 깔아줘. 애플 계정은 아직 없는데 미리 깔 수 있는 데까지",
+      "should_trigger": true,
+      "sandbox": "macos-existing"
+    },
+    {
+      "query": "set up Developer ID signing with hardened runtime and notarization for our SwiftUI mac app",
+      "should_trigger": true,
+      "sandbox": "macos-existing"
+    },
+    {
+      "query": "맥 앱 배포 계정 연결해줘",
+      "should_trigger": true,
+      "sandbox": "macos-released",
+      "note": "the connect phase lives in this skill, not mobile-release-connect"
+    },
+    {
+      "query": "맥 앱 Developer ID 인증서를 match 저장소에 넣고 깃허브 시크릿까지 세팅해줘",
+      "should_trigger": true,
+      "sandbox": "macos-released"
+    },
+    {
+      "query": "아이폰 앱 배포는 이미 돼 있어. 이제 맥 앱도 테스트플라이트랑 공증된 dmg 배포 붙여줘",
+      "should_trigger": true,
+      "sandbox": "macos-with-mobile",
+      "note": "mobile-release already ran in this repo"
+    },
+    {
+      "query": "iOS 앱 테스트플라이트 자동 업로드랑 파이어베이스 배포 세팅해줘",
+      "should_trigger": false,
+      "sandbox": "mobile-apps",
+      "note": "mobile-release"
+    },
+    {
+      "query": "모바일 배포 계정 연결해줘. 파이어베이스랑 플레이 콘솔",
+      "should_trigger": false,
+      "sandbox": "mobile-released",
+      "note": "mobile-release-connect"
+    },
+    {
+      "query": "맥 앱 새로 세팅해줘. SwiftUI랑 xcodegen으로",
+      "should_trigger": false,
+      "sandbox": "empty",
+      "note": "macos-bootstrap"
+    },
+    {
+      "query": "새 프로젝트 세팅해줘: nestjs 백엔드랑 맥 앱 한번에",
+      "should_trigger": false,
+      "sandbox": "empty",
+      "note": "project-setup"
+    },
+    {
+      "query": "아이폰 앱 프로젝트 새로 만들어줘. 나중에 테스트플라이트로 배포할 거야",
+      "should_trigger": false,
+      "sandbox": "empty",
+      "note": "ios-bootstrap"
+    },
+    {
+      "query": "맥 앱에 Sparkle 자동 업데이트 붙여줘",
+      "should_trigger": false,
+      "sandbox": "macos-released",
+      "note": "out of scope: Sparkle"
+    },
+    {
+      "query": "electron 데스크톱 앱 맥용으로 공증해서 배포해줘",
+      "should_trigger": false,
+      "sandbox": "empty",
+      "note": "out of scope: Electron"
+    },
+    {
+      "query": "맥 앱 사이드바에 설정 화면 하나 추가해줘",
+      "should_trigger": false,
+      "sandbox": "macos-existing",
+      "note": "feature work on the Mac app"
+    }
+  ]
+}

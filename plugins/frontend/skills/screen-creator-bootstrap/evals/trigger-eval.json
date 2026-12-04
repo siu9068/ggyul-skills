@@ -1,0 +1,29 @@
+[
+  { "query": "우리 web 레포에도 화면 만드는 스킬 세팅해줘. 컨벤션은 코드 보고 맞춰서.", "should_trigger": true },
+  { "query": "port the screen-creator and component-checker skills into this next.js app so they follow our conventions", "should_trigger": true },
+  { "query": "bootstrap the frontend screen + component skills for apps/web the way the backend has api-creator", "should_trigger": true },
+  { "query": "이 프로젝트 컨벤션에 맞는 화면 생성 스킬이랑 컴포넌트 공통화 점검 스킬 한 번에 만들어줘", "should_trigger": true },
+  { "query": "make me a project-tailored screen-creator for this repo — we use app router, tanstack query and css modules, so don't assume tailwind", "should_trigger": true },
+  { "query": "프론트 화면 찍어내는 스킬을 이 레포 디자인시스템이랑 컴포넌트 폴더 구조에 맞춰서 만들어줘", "should_trigger": true },
+  { "query": "generate a reusable skill that builds screens the way this repo does, plus one that finds duplicate components", "should_trigger": true },
+  { "query": "api-creator-bootstrap 프론트 버전 만들어줘", "should_trigger": true },
+
+  { "query": "generate the project-tailored screen-creator and component-checker skill pair for this Next.js repo, discovering our real conventions instead of assuming them", "should_trigger": true },
+  { "query": "화면 스킬 이 레포에 세팅하면서, 지금 컴포넌트마다 하드코딩돼 있는 색이랑 여백도 공통 디자인시스템으로 뽑아줘", "should_trigger": true },
+  { "query": "set up the screen builder skills here. heads up — we already have a consistent look, it's just hardcoded in every component, tailwind.config.js only has 2 colors in it. would be great if you pulled that into an actual design system as part of the setup", "should_trigger": true },
+  { "query": "이 레포 디자인이 이미 잡혀있긴 한데 디자인시스템 문서가 없어. 화면생성 스킬 깔면서 그것도 같이 정리해줄 수 있어?", "should_trigger": true },
+
+  { "query": "주문 목록 화면 만들어줘 — 필터랑 페이지네이션 있는 테이블로", "should_trigger": false },
+  { "query": "run component-checker on src/components and consolidate the duplicated badges", "should_trigger": false },
+  { "query": "새 Next.js 프로젝트 하나 셋업해줘. tailwind랑 shadcn 쓰고 pnpm으로.", "should_trigger": false },
+  { "query": "set up api-creator and test-checker for our nestjs backend in apps/api", "should_trigger": false },
+  { "query": "백엔드 브랜치 diff 떠서 프론트 가이드 뽑는 스킬 이 레포에 깔아줘", "should_trigger": false },
+  { "query": "screen-creator 스킬 description이 트리거가 잘 안 되는데 좀 고쳐줘", "should_trigger": false },
+  { "query": "우리 디자인시스템 토큰을 figma에서 css 변수로 뽑아오는 스크립트 짜줘", "should_trigger": false },
+  { "query": "이 컴포넌트가 500줄 넘는데 역할별로 쪼개줘", "should_trigger": false },
+
+  { "query": "docs/design-system/migration.md 에 쌓여있는 토큰화 백로그 적용해줘. 승인한 것만.", "should_trigger": false },
+  { "query": "src/components 전체에서 하드코딩된 hex 색상 찾아서 var(--color-*) 로 바꿔줘", "should_trigger": false },
+  { "query": "우리 앱 primary 색이 좀 촌스러운데 팔레트 다시 골라주고 다크모드도 같이 잡아줘", "should_trigger": false },
+  { "query": "tailwind.config.js 에 토큰 몇 개 추가하고 globals.css 의 :root 변수랑 이름 맞춰줘", "should_trigger": false }
+]

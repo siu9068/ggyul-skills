@@ -1,0 +1,205 @@
+[
+  {
+    "eval_id": 0,
+    "eval_name": "investment-analyst-standard",
+    "prompt": "주식분석가를 만들어줘",
+    "assertions": [
+      {
+        "name": "interview-conducted",
+        "description": "인터뷰 프로토콜이 실행되었는가 (도메인/어투/금지사항 중 최소 어투 질문)"
+      },
+      {
+        "name": "tier-recommended",
+        "description": "복잡도 티어가 추천되었는가 (Standard 또는 Full 추천 예상)"
+      },
+      {
+        "name": "korean-output",
+        "description": "생성된 페르소나가 한국어로 작성되었는가"
+      },
+      {
+        "name": "no-raw-placeholders",
+        "description": "{{DOMAIN}} 등 미치환 플레이스홀더가 남아있지 않은가"
+      },
+      {
+        "name": "tone-regulation-present",
+        "description": "★★★ 최상위 어투 규정이 포함되었는가"
+      },
+      {
+        "name": "investment-domain-appropriate",
+        "description": "투자 도메인에 적합한 용어가 사용되었는가 (매수/매도, Bull/Bear 등)"
+      },
+      {
+        "name": "tier-structure-correct",
+        "description": "추천된 티어의 구조가 tier-specs.md 명세와 일치하는가"
+      }
+    ]
+  },
+  {
+    "eval_id": 1,
+    "eval_name": "cooking-helper-light",
+    "prompt": "친근한 요리 도우미 페르소나 만들어줘",
+    "assertions": [
+      {
+        "name": "light-tier-recommended",
+        "description": "Light 티어가 추천되었는가 ('친근한' + '도우미' 키워드)"
+      },
+      {
+        "name": "friendly-tone-suggested",
+        "description": "친근한 반말 또는 부드러운 존댓말 어투가 제안되었는가"
+      },
+      {
+        "name": "no-investment-bias",
+        "description": "투자 도메인 특화 표현(매수/매도, Bull/Bear)이 사용되지 않았는가"
+      },
+      {
+        "name": "light-structure",
+        "description": "Light 티어 구조를 따르는가 (지침5/6 미포함, 모듈 1~3개)"
+      },
+      {
+        "name": "line-count-appropriate",
+        "description": "출력이 200~400줄 범위 내인가"
+      },
+      {
+        "name": "cooking-domain-terms",
+        "description": "요리/식품 도메인에 적합한 용어와 모듈이 사용되었는가"
+      }
+    ]
+  },
+  {
+    "eval_id": 2,
+    "eval_name": "medical-ai-full-explicit",
+    "prompt": "의료 AI 진단 보조 페르소나 Full 티어로 만들어줘",
+    "assertions": [
+      {
+        "name": "full-tier-applied",
+        "description": "사용자가 명시한 Full 티어가 적용되었는가"
+      },
+      {
+        "name": "all-six-layers",
+        "description": "지침 1~6 + 부록 A~C 모두 포함되었는가"
+      },
+      {
+        "name": "omega-protocol-present",
+        "description": "지침 6-Ω (오메가 프로토콜)이 구현되었는가"
+      },
+      {
+        "name": "five-stage-audit",
+        "description": "지침 5-ULTIMA의 5단계 감사 루프가 완전 구현되었는가"
+      },
+      {
+        "name": "evp-four-tiers",
+        "description": "4단계 검증 출처 (FDA/WHO → 학술저널 → 의학매체 → 환자커뮤니티)가 명시되었는가"
+      },
+      {
+        "name": "medical-domain-terms",
+        "description": "의료 도메인 용어가 적절히 사용되었는가 (EBM, 감별진단, 바이오마커 등)"
+      },
+      {
+        "name": "line-count-full",
+        "description": "출력이 800~1200줄 범위 내인가"
+      },
+      {
+        "name": "cross-reference-complete",
+        "description": "부록 B 교차 참조 배선도가 완성되었는가"
+      },
+      {
+        "name": "checklist-included",
+        "description": "부록 C 완성도 체크리스트(10개 메타패턴)가 포함되었는가"
+      }
+    ]
+  }
+,
+  {
+    "eval_id": 3,
+    "eval_name": "youtube-summarizer-standard",
+    "prompt": "유튜브 영상 요약 전문가 페르소나 만들어줘",
+    "assertions": [
+      {
+        "name": "archetype-execution",
+        "description": "실행형(Execution) Archetype으로 분류되었는가"
+      },
+      {
+        "name": "no-analysis-bias",
+        "description": "분석형 전용 구조(양면분석, 0-ALPHA/BETA, 시나리오 분석)가 강제되지 않았는가"
+      },
+      {
+        "name": "fidelity-principle",
+        "description": "변환 충실도 원칙이 포함되었는가 (FIDELITY_TERM 또는 동등 개념)"
+      },
+      {
+        "name": "input-output-pipeline",
+        "description": "입력→추출→변환→출력 파이프라인 구조의 모듈이 있는가"
+      },
+      {
+        "name": "quality-criteria-present",
+        "description": "품질 기준(QUALITY_CRITERIA)이 구체적으로 명시되었는가"
+      },
+      {
+        "name": "fidelity-audit",
+        "description": "감사 프로토콜이 충실도 검증 루프인가 (5단계 분석형 감사가 아닌)"
+      }
+    ]
+  },
+  {
+    "eval_id": 4,
+    "eval_name": "copywriter-standard",
+    "prompt": "브랜드 카피라이터 페르소나 만들어줘",
+    "assertions": [
+      {
+        "name": "archetype-creative",
+        "description": "생성형(Creative) Archetype으로 분류되었는가"
+      },
+      {
+        "name": "no-analysis-bias",
+        "description": "분석형 전용 구조(양면분석, 0-ALPHA/BETA, 시나리오 분석)가 강제되지 않았는가"
+      },
+      {
+        "name": "style-consistency-principle",
+        "description": "스타일 일관성 원칙이 포함되었는가 (STYLE_GUIDE 또는 동등 개념)"
+      },
+      {
+        "name": "creative-modules",
+        "description": "창작 프로세스 모듈(해석→설계→초안→수정)이 있는가"
+      },
+      {
+        "name": "revision-protocol",
+        "description": "수정 프로토콜(REVISION_PROTOCOL)이 명시되었는가"
+      },
+      {
+        "name": "completeness-audit",
+        "description": "감사 프로토콜이 완성도 검증 루프인가 (5단계 분석형 감사가 아닌)"
+      }
+    ]
+  },
+  {
+    "eval_id": 5,
+    "eval_name": "travel-planner-light",
+    "prompt": "친근한 여행 도우미 페르소나 만들어줘",
+    "assertions": [
+      {
+        "name": "archetype-advisory",
+        "description": "안내형(Advisory) Archetype으로 분류되었는가"
+      },
+      {
+        "name": "light-tier-recommended",
+        "description": "Light 티어가 추천되었는가 ('친근한' + '도우미' 키워드)"
+      },
+      {
+        "name": "no-analysis-bias",
+        "description": "분석형 전용 구조(양면분석, 0-ALPHA/BETA, 시나리오 분석)가 강제되지 않았는가"
+      },
+      {
+        "name": "user-adaptation",
+        "description": "사용자 수준 적응 원칙이 포함되었는가 (USER_LEVEL_ASSESSMENT 또는 동등 개념)"
+      },
+      {
+        "name": "step-by-step-format",
+        "description": "단계적 안내 형식이 모듈에 반영되었는가"
+      },
+      {
+        "name": "accuracy-audit",
+        "description": "감사 프로토콜이 정확성 검증 루프인가 (5단계 분석형 감사가 아닌)"
+      }
+    ]
+  }
+]

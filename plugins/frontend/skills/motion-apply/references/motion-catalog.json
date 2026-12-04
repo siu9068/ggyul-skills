@@ -1,0 +1,684 @@
+[
+ {
+  "id": "scrub",
+  "no": "01",
+  "name": "스크롤 스크럽",
+  "tags": [
+   "스크롤",
+   "이미지"
+  ],
+  "diff": 3,
+  "perf": "주의",
+  "code": "// 스크롤 진행도(0~1) → 프레임/재생시간\nconst p = -sec.getBoundingClientRect().top /\n          (sec.offsetHeight - innerHeight);\nvideo.currentTime = clamp(p,0,1) * video.duration;\n// 이미지 시퀀스면: img.src = frames[Math.round(p*(N-1))]",
+  "useFor": "제품 상세 히어로 — 영상·이미지 시퀀스로 제품을 회전시키거나 조립해 보일 때",
+  "avoidFor": "정보를 읽으러 온 화면(대시보드·폼·목록) 전부. 모바일에서 프레임 100장 프리로드도 금지",
+  "reduced": "스크럽 중단, 대표 프레임 1장을 정지 이미지로"
+ },
+ {
+  "id": "pin",
+  "no": "02",
+  "name": "스티키 피닝",
+  "tags": [
+   "스크롤",
+   "이미지"
+  ],
+  "diff": 1,
+  "perf": "가벼움",
+  "code": ".visual{ position: sticky; top: 15vh; }  /* 제품 고정 */\n/* 부모 컨테이너는 설명 개수만큼 높이를 확보 */\n.steps{ display:flex; flex-direction:column; }",
+  "useFor": "시각물 하나에 설명 3~5개가 붙는 기능 소개 구간",
+  "avoidFor": "설명이 2개 이하이거나 스크롤 총량이 뷰포트 2개 미만일 때 — 고정할 이유가 없다",
+  "reduced": "sticky 자체는 모션이 아니므로 유지, 전환 애니메이션만 제거"
+ },
+ {
+  "id": "parallax",
+  "no": "03",
+  "name": "패럴랙스",
+  "tags": [
+   "스크롤",
+   "이미지"
+  ],
+  "diff": 2,
+  "perf": "보통",
+  "code": "addEventListener('scroll', () => {\n  const off = sec.getBoundingClientRect().top;\n  layer.style.transform = 'translateY(' + (off*speed) + 'px)';\n}); // speed 작을수록 뒤 레이어(느리게 이동)",
+  "useFor": "히어로 배경 레이어에 얕게 — 이동량 ±40px 이내",
+  "avoidFor": "본문 텍스트나 클릭 대상이 올라간 레이어 — 읽는 중 흔들리면 멀미가 난다",
+  "reduced": "transform 고정, 레이어를 제자리에"
+ },
+ {
+  "id": "exploded",
+  "no": "04",
+  "name": "익스플로디드 뷰",
+  "tags": [
+   "스크롤",
+   "이미지",
+   "3D"
+  ],
+  "diff": 3,
+  "perf": "보통",
+  "code": "const p = progress(sec);           // 0~1\nconst e = 1 - Math.abs(2*p - 1);   // 삼각파: 0.5에서 최대 분해\nparts.forEach((el,i) => {\n  el.style.transform = 'translateY(' + ((i-2)*90*e) + 'px)';\n});",
+  "useFor": "물리 제품의 내부 구성을 보여주는 하드웨어·디바이스 소개",
+  "avoidFor": "소프트웨어 스크린샷을 억지로 분해하는 연출 — 의미 없는 장식이 된다",
+  "reduced": "조립 완료 상태로 정지"
+ },
+ {
+  "id": "scramble",
+  "no": "05",
+  "name": "텍스트 스크램블",
+  "tags": [
+   "마이크로",
+   "텍스트"
+  ],
+  "diff": 2,
+  "perf": "가벼움",
+  "code": "// 글자별 시작/끝 프레임을 정하고, 매 프레임:\nout = queue.map(q =>\n  frame >= q.end   ? q.ch :\n  frame >= q.start ? randChar() : '' ).join('');\nel.innerHTML = out;   // 다 끝나면 실제 텍스트로 고정",
+  "useFor": "히어로 카피 1곳, 또는 로딩 상태 문구",
+  "avoidFor": "실제로 읽어야 하는 본문·라벨·에러 메시지. 한 화면에 2곳 이상도 금지",
+  "reduced": "최종 텍스트 즉시 표시"
+ },
+ {
+  "id": "magnetic",
+  "no": "06",
+  "name": "마그네틱 버튼",
+  "tags": [
+   "마우스",
+   "무에셋"
+  ],
+  "diff": 1,
+  "perf": "가벼움",
+  "code": "wrap.addEventListener('mousemove', e => {\n  const r = wrap.getBoundingClientRect();\n  const x = e.clientX - (r.left + r.width/2);\n  const y = e.clientY - (r.top + r.height/2);\n  btn.style.transform = 'translate(' + x*.4 + 'px,' + y*.4 + 'px)';\n});\nwrap.addEventListener('mouseleave', () => btn.style.transform = '');",
+  "useFor": "화면당 주요 CTA 버튼 1개",
+  "avoidFor": "정확한 클릭이 필요한 버튼(제출·삭제), 목록 안에서 반복되는 버튼. 터치 기기에서는 무효",
+  "reduced": "transform 제거, hover 색 변화만"
+ },
+ {
+  "id": "count",
+  "no": "07",
+  "name": "카운트업 · 숫자 롤링",
+  "tags": [
+   "마이크로"
+  ],
+  "diff": 1,
+  "perf": "가벼움",
+  "code": "// 카운트업: 진행도를 easeOut 보간\nconst p = Math.min((t-t0)/1600, 1);\nel.textContent = Math.round(to*(1-Math.pow(1-p,3)));\n// 오도미터 변형: 자리마다 0~9 세로 스트립을 굴림\nstrip.style.transform = 'translateY(' + (-n*10) + '%)';",
+  "useFor": "지표·성과 숫자가 처음 뷰포트에 들어올 때 1회",
+  "avoidFor": "실시간으로 바뀌는 값, 표 안의 숫자, 금액·잔액처럼 정확히 읽어야 하는 값",
+  "reduced": "최종값 즉시 표시"
+ },
+ {
+  "id": "horizontal",
+  "no": "08",
+  "name": "호리즌탈 스크롤",
+  "tags": [
+   "스크롤",
+   "이미지"
+  ],
+  "diff": 2,
+  "perf": "보통",
+  "code": "const p = progress(sec);                  // 세로 스크롤 0~1\nconst dist = track.scrollWidth - innerWidth;\ntrack.style.transform = 'translateX(' + (-dist*p) + 'px)';\n// 섹션 height가 클수록 가로 이동이 느긋해짐",
+  "useFor": "순서가 있는 쇼케이스 — 포트폴리오, 타임라인, 제품 라인업",
+  "avoidFor": "개수가 가변이거나 검색·필터가 붙는 목록 — 스크롤 하이재킹이 된다",
+  "reduced": "세로 목록으로 폴백"
+ },
+ {
+  "id": "stack",
+  "no": "09",
+  "name": "카드 스택",
+  "tags": [
+   "스크롤",
+   "텍스트"
+  ],
+  "diff": 1,
+  "perf": "가벼움",
+  "code": ".card{ position: sticky; top: 110px; }\n.card:nth-child(2){ top: 130px; }  /* 오프셋 누적 */\n.card{ background:#12141c; }         /* 불투명이어야 겹침이 보임 */",
+  "useFor": "3~5개의 동등한 개념을 순서대로 보여줄 때",
+  "avoidFor": "6개 이상, 또는 카드 내용이 길어 카드 안에서 스크롤이 필요한 경우",
+  "reduced": "sticky 유지, 스케일·회전만 제거"
+ },
+ {
+  "id": "svgdraw",
+  "no": "10",
+  "name": "SVG 라인 드로잉",
+  "tags": [
+   "스크롤"
+  ],
+  "diff": 2,
+  "perf": "가벼움",
+  "code": "const len = path.getTotalLength();\npath.style.strokeDasharray  = len;\npath.style.strokeDashoffset = len;          // 초기: 안 보임\n// on scroll:\npath.style.strokeDashoffset = len * (1 - progress(sec));",
+  "useFor": "프로세스·경로·연결 관계를 설명하는 다이어그램",
+  "avoidFor": "의미 없는 장식용 선 — 시선을 끄는 비용만 치른다",
+  "reduced": "완성된 선을 즉시 표시"
+ },
+ {
+  "id": "reveal",
+  "no": "11",
+  "name": "스크롤 리빌",
+  "tags": [
+   "스크롤",
+   "텍스트"
+  ],
+  "diff": 1,
+  "perf": "가벼움",
+  "code": "const io = new IntersectionObserver(es => es.forEach(e => {\n  if (e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); }\n}));\nels.forEach(el => io.observe(el));\n/* .in{opacity:1;transform:none} + transition-delay로 스태거 */",
+  "useFor": "섹션 진입의 기본값. 다른 기법을 고르기 전 먼저 이걸로 되는지 본다",
+  "avoidFor": "폴드 위(첫 화면) 콘텐츠 — 첫인상이 늦어진다. 한 뷰에 스태거 6개 초과도 금지",
+  "reduced": "opacity·transform 제거, 즉시 최종 상태"
+ },
+ {
+  "id": "clipwipe",
+  "no": "12",
+  "name": "클립패스 와이프",
+  "tags": [
+   "스크롤",
+   "이미지"
+  ],
+  "diff": 1,
+  "perf": "가벼움",
+  "code": "const p = progress(sec);\nfill.style.clipPath = 'inset(0 ' + ((1-p)*100) + '% 0 0)'; // 좌→우 공개",
+  "useFor": "비교·전후·공개 연출의 이미지 1~2곳",
+  "avoidFor": "텍스트 블록 — 잘린 글자는 읽기를 방해한다",
+  "reduced": "완전 공개 상태로 고정"
+ },
+ {
+  "id": "bgshift",
+  "no": "13",
+  "name": "배경색 전환",
+  "tags": [
+   "스크롤",
+   "색상"
+  ],
+  "diff": 1,
+  "perf": "가벼움",
+  "code": "const p = progress(sec), lerp = (a,b) => Math.round(a+(b-a)*p);\nconst c = '#' + [[13,54],[16,30],[30,86]]\n  .map(([a,b]) => lerp(a,b).toString(16).padStart(2,'0')).join('');\nsticky.style.background = c;",
+  "useFor": "섹션 성격이 바뀌는 랜딩 페이지의 장(章) 구분",
+  "avoidFor": "전환 중간 프레임에서 텍스트 대비 4.5:1이 깨지는 색 조합 — 양 끝만 검사하면 놓친다",
+  "reduced": "섹션별 고정색으로 스냅"
+ },
+ {
+  "id": "tilt",
+  "no": "14",
+  "name": "3D 틸트 카드",
+  "tags": [
+   "마우스",
+   "이미지",
+   "3D"
+  ],
+  "diff": 2,
+  "perf": "보통",
+  "code": "card.addEventListener('mousemove', e => {\n  const r = card.getBoundingClientRect();\n  const x = (e.clientX-r.left)/r.width, y = (e.clientY-r.top)/r.height;\n  card.style.transform =\n    'rotateY(' + ((x-.5)*22) + 'deg) rotateX(' + (-(y-.5)*22) + 'deg)';\n}); // 부모에 perspective 필요",
+  "useFor": "소수(3~6개)의 제품·기능 카드",
+  "avoidFor": "목록·그리드 전체, 카드 안에 폼이나 링크가 여러 개일 때",
+  "reduced": "transform 제거"
+ },
+ {
+  "id": "cursor",
+  "no": "15",
+  "name": "커스텀 커서",
+  "tags": [
+   "마우스",
+   "무에셋"
+  ],
+  "diff": 2,
+  "perf": "보통",
+  "code": "let x=0,y=0,tx=0,ty=0;\nstage.onmousemove = e => { tx=e.offsetX; ty=e.offsetY; };\n(function loop(){ x+=(tx-x)*.15; y+=(ty-y)*.15;   // 지연 추적\n  dot.style.left=x+'px'; dot.style.top=y+'px';\n  requestAnimationFrame(loop);\n})();",
+  "useFor": "포트폴리오·브랜드 사이트 전체 톤",
+  "avoidFor": "업무용 화면 전부 — 시스템 커서의 의미(text·resize·not-allowed)를 잃는다",
+  "reduced": "네이티브 커서 복원. 터치 기기에서도 동일"
+ },
+ {
+  "id": "spotlight",
+  "no": "16",
+  "name": "스포트라이트",
+  "tags": [
+   "마우스",
+   "무에셋"
+  ],
+  "diff": 1,
+  "perf": "가벼움",
+  "code": "el.addEventListener('mousemove', e => {\n  const r = el.getBoundingClientRect();\n  el.style.setProperty('--mx', (e.clientX-r.left) + 'px');\n  el.style.setProperty('--my', (e.clientY-r.top) + 'px');\n});\n/* bg: radial-gradient(240px at var(--mx) var(--my), #fff3, transparent) */",
+  "useFor": "어두운 히어로나 피처 카드의 hover 강조",
+  "avoidFor": "밝은 배경, 그리고 빛이 지나갈 때 텍스트 대비가 깎이는 위치",
+  "reduced": "정적 그라디언트로 대체"
+ },
+ {
+  "id": "marquee-sec",
+  "no": "17",
+  "name": "무한 마퀴",
+  "tags": [
+   "마이크로",
+   "텍스트"
+  ],
+  "diff": 1,
+  "perf": "가벼움",
+  "code": ".row{ display:inline-flex; animation: marq 20s linear infinite; }\n@keyframes marq{ to{ transform: translateX(-50%); } }\n/* 콘텐츠를 2벌 넣어야 이음매가 안 보임 */",
+  "useFor": "로고 월, 짧은 키워드 띠",
+  "avoidFor": "읽어야 하는 문장, 클릭해야 하는 항목 — 움직이는 타깃은 클릭할 수 없다",
+  "reduced": "정지 + 사용자가 직접 가로 스크롤 가능하게"
+ },
+ {
+  "id": "typewriter-sec",
+  "no": "18",
+  "name": "타이프라이터",
+  "tags": [
+   "마이크로",
+   "텍스트"
+  ],
+  "diff": 1,
+  "perf": "가벼움",
+  "code": "let i=0, del=false;\n(function tick(){ el.textContent = text.slice(0,i);\n  del ? i-- : i++;\n  if (i>text.length) del=true;\n  if (i<0) del=false;\n  setTimeout(tick, del?40:85);\n})();",
+  "useFor": "히어로 카피 1곳",
+  "avoidFor": "본문, 또는 한 화면 여러 곳 동시. 최종 높이를 미리 확보하지 않으면 레이아웃이 점프한다",
+  "reduced": "최종 텍스트 즉시 표시"
+ },
+ {
+  "id": "ripple",
+  "no": "19",
+  "name": "리플 이펙트",
+  "tags": [
+   "마우스",
+   "무에셋"
+  ],
+  "diff": 1,
+  "perf": "가벼움",
+  "code": "btn.addEventListener('click', e => {\n  const r = btn.getBoundingClientRect(), s = document.createElement('span');\n  s.className = 'rip';\n  s.style.left = (e.clientX-r.left) + 'px';\n  s.style.top  = (e.clientY-r.top) + 'px';\n  btn.appendChild(s); setTimeout(() => s.remove(), 650);\n}); /* .rip{ animation: scale(0)->scale(1) + fade } */",
+  "useFor": "버튼·리스트 아이템의 클릭 피드백",
+  "avoidFor": "이미 명확한 상태 변화가 있는 곳에 중복으로 얹는 것",
+  "reduced": "즉시 색 변화만"
+ },
+ {
+  "id": "texthighlight",
+  "no": "20",
+  "name": "텍스트 스크롤 하이라이트",
+  "tags": [
+   "스크롤",
+   "텍스트"
+  ],
+  "diff": 2,
+  "perf": "가벼움",
+  "code": "const p = progress(sec);\nconst on = Math.round(p * words.length);      // 채울 단어 수\nwords.forEach((w,i) => w.classList.toggle('lit', i < on));\n/* .lit{ color:#fff } 나머지는 흐린색 */",
+  "useFor": "한 문단짜리 핵심 선언문",
+  "avoidFor": "여러 문단이나 실제 읽어야 할 본문 — 아직 안 밝아진 글자는 대비 미달 상태다",
+  "reduced": "전체를 밝은 최종 상태로"
+ },
+ {
+  "id": "compare",
+  "no": "21",
+  "name": "비교 슬라이더",
+  "tags": [
+   "마우스",
+   "이미지"
+  ],
+  "diff": 2,
+  "perf": "가벼움",
+  "code": "box.addEventListener('pointermove', e => {\n  const r = box.getBoundingClientRect();\n  let x = (e.clientX-r.left)/r.width; x = Math.max(0, Math.min(1, x));\n  top.style.clipPath = 'inset(0 ' + ((1-x)*100) + '% 0 0)';\n  handle.style.left = x*100 + '%';\n});",
+  "useFor": "전후 이미지의 차이가 눈에 띄게 다른 경우",
+  "avoidFor": "확대해야 보이는 미세한 차이. 키보드 조작(화살표)을 붙이지 않은 구현도 금지",
+  "reduced": "해당 없음 — 사용자 조작이라 자동 모션이 없다"
+ },
+ {
+  "id": "aurora",
+  "no": "22",
+  "name": "오로라 배경",
+  "tags": [
+   "색상",
+   "무에셋"
+  ],
+  "diff": 1,
+  "perf": "주의",
+  "code": ".aurora::before{ content:''; position:absolute; width:50%; height:60%;\n  border-radius:50%; background:#4f7cff;\n  filter: blur(70px); animation: drift 14s ease-in-out infinite alternate; }\n@keyframes drift{ to{ transform: translate(30%,20%) scale(1.3); } }",
+  "useFor": "어두운 히어로 배경 1곳",
+  "avoidFor": "모바일·저사양 기본 활성, 텍스트 뒤 밝기를 흔드는 배치. 큰 blur 반경은 배터리를 먹는다",
+  "reduced": "정적 그라디언트로 대체"
+ },
+ {
+  "id": "inertia",
+  "no": "23",
+  "name": "관성 스크롤",
+  "tags": [
+   "스크롤",
+   "무에셋"
+  ],
+  "diff": 3,
+  "perf": "보통",
+  "code": "let cur=0, tgt=0;\nbox.addEventListener('wheel', e => { e.preventDefault();\n  tgt = Math.max(min, Math.min(0, tgt - e.deltaY)); }, {passive:false});\n(function loop(){ cur += (tgt-cur)*.08;               // 관성\n  inner.style.transform = 'translateY(' + cur + 'px)';\n  requestAnimationFrame(loop);\n})();",
+  "useFor": "전용 쇼케이스 영역 '내부'에 한정. 쓸 일이 거의 없다고 보는 게 맞다",
+  "avoidFor": "페이지 전체 스크롤 — 네이티브 스크롤을 뺏으면 스크롤바·find-in-page·접근성이 모두 깨진다",
+  "reduced": "네이티브 스크롤로 완전 복원"
+ },
+ {
+  "id": "snap",
+  "no": "24",
+  "name": "스크롤 스냅",
+  "tags": [
+   "스크롤",
+   "무에셋"
+  ],
+  "diff": 1,
+  "perf": "가벼움",
+  "code": ".scroller{ scroll-snap-type: y mandatory; overflow-y: scroll; }\n.panel{ scroll-snap-align: start; height: 100%; }",
+  "useFor": "풀페이지 섹션형 랜딩, 캐러셀",
+  "avoidFor": "높이가 제각각인 콘텐츠 섹션 — 잘려서 못 읽는 구간이 생긴다",
+  "reduced": "스냅은 유지 가능, scroll-behavior만 auto로"
+ },
+ {
+  "id": "shrinkhead",
+  "no": "25",
+  "name": "헤더 축소/숨김",
+  "tags": [
+   "스크롤",
+   "무에셋"
+  ],
+  "diff": 1,
+  "perf": "가벼움",
+  "code": "let last=0;\nscroller.addEventListener('scroll', () => {\n  const y = scroller.scrollTop;\n  head.classList.toggle('small', y > 40);              // 축소\n  head.classList.toggle('hide', y > last && y > 120);  // 아래로 스크롤 시 숨김\n  last = y;\n});",
+  "useFor": "콘텐츠가 긴 페이지의 상단 헤더",
+  "avoidFor": "헤더에 항상 필요한 액션(저장·검색)이 있는데 숨겨 버리는 것",
+  "reduced": "축소 상태만 적용, 트랜지션 제거"
+ },
+ {
+  "id": "flip",
+  "no": "26",
+  "name": "3D 카드 플립",
+  "tags": [
+   "마우스",
+   "3D"
+  ],
+  "diff": 1,
+  "perf": "가벼움",
+  "code": ".card{ transform-style: preserve-3d; transition: transform .6s; }\n.card:hover{ transform: rotateY(180deg); }\n.face{ position:absolute; backface-visibility:hidden; }\n.back{ transform: rotateY(180deg); }",
+  "useFor": "앞뒤 정보량이 비슷한 카드 — 요금제, 프로필",
+  "avoidFor": "뒷면에만 중요한 정보가 있는 경우 — 아무도 뒤집지 않아 발견되지 않는다",
+  "reduced": "즉시 전환"
+ },
+ {
+  "id": "grain",
+  "no": "27",
+  "name": "그레인 오버레이",
+  "tags": [
+   "무에셋"
+  ],
+  "diff": 1,
+  "perf": "보통",
+  "code": "<svg><filter id=\"n\"><feTurbulence baseFrequency=\"0.8\"/></filter></svg>\n.grain::after{ content:''; position:absolute; inset:0;\n  filter: url(#n); opacity:.18; mix-blend-mode: overlay; }",
+  "useFor": "브랜드 톤을 위한 전체 오버레이 1겹",
+  "avoidFor": "텍스트 가독성을 깎는 농도, 그리고 애니메이션되는 그레인(매 프레임 리페인트)",
+  "reduced": "정적 노이즈로 고정"
+ },
+ {
+  "id": "cssscroll",
+  "no": "28",
+  "name": "CSS 스크롤 드리븐",
+  "tags": [
+   "스크롤",
+   "최신CSS",
+   "무에셋"
+  ],
+  "diff": 2,
+  "perf": "가벼움",
+  "code": "/* JS 없이 CSS만으로 스크롤 연동 */\n.card{ animation: in linear both;\n  animation-timeline: view();          /* 요소의 뷰포트 통과 진행도 */\n  animation-range: entry 0% entry 85%; }\n.bar{ animation: grow linear both;\n  animation-timeline: scroll(root); }  /* 페이지 스크롤 진행도 */",
+  "useFor": "reveal·progress 계열의 기본 구현 수단. JS 0줄이라 가장 먼저 검토한다",
+  "avoidFor": "@supports 폴백 없이 쓰는 것 — 미지원 브라우저에서 콘텐츠가 안 보이는 채로 남는다",
+  "reduced": "animation 제거, 최종 상태 유지"
+ },
+ {
+  "id": "viewtransition",
+  "no": "29",
+  "name": "뷰 트랜지션 API",
+  "tags": [
+   "마이크로",
+   "최신CSS"
+  ],
+  "diff": 2,
+  "perf": "보통",
+  "code": "// DOM 변경 전후를 브라우저가 자동 모핑\ntile.style.viewTransitionName = 'tile-3';  // 요소마다 고유 이름\ndocument.startViewTransition(() => shuffleDom());\n/* ::view-transition-group(*){ animation-duration:.55s } */",
+  "useFor": "목록에서 상세로, 탭 전환, 정렬 변경",
+  "avoidFor": "전환 대상 요소가 매번 달라지는 경우 — 엉뚱한 요소끼리 morph된다",
+  "reduced": "즉시 교체"
+ },
+ {
+  "id": "startingstyle",
+  "no": "30",
+  "name": "@starting-style",
+  "tags": [
+   "마이크로",
+   "최신CSS",
+   "무에셋"
+  ],
+  "diff": 2,
+  "perf": "가벼움",
+  "code": "#pop{ opacity:0; transform:scale(.96);\n  transition: opacity .35s, transform .35s,\n    display .35s allow-discrete, overlay .35s allow-discrete; }\n#pop:popover-open{ opacity:1; transform:none; }\n@starting-style{               /* display:none → 표시 첫 프레임 */\n  #pop:popover-open{ opacity:0; transform:scale(.96); } }",
+  "useFor": "팝오버·다이얼로그·툴팁의 진입 애니메이션",
+  "avoidFor": "특별히 없다. 미지원이면 즉시 표시로 안전하게 떨어진다",
+  "reduced": "즉시 표시"
+ },
+ {
+  "id": "anchorpos",
+  "no": "31",
+  "name": "앵커 포지셔닝",
+  "tags": [
+   "마우스",
+   "최신CSS",
+   "무에셋"
+  ],
+  "diff": 2,
+  "perf": "가벼움",
+  "code": ".btn{ anchor-name: --trigger; }\n.tip{ position: fixed;\n  position-anchor: --trigger;    /* 이 앵커 기준으로 */\n  position-area: block-start; }  /* 위쪽에 배치 */",
+  "useFor": "툴팁·드롭다운·팝오버 위치 계산 — JS 좌표 계산을 없앤다",
+  "avoidFor": "미지원 브라우저용 폴백 위치를 정하지 않고 쓰는 것",
+  "reduced": "해당 없음 — 모션이 아니라 배치다"
+ },
+ {
+  "id": "springease",
+  "no": "32",
+  "name": "linear() 스프링 이징",
+  "tags": [
+   "마이크로",
+   "최신CSS",
+   "무에셋"
+  ],
+  "diff": 1,
+  "perf": "가벼움",
+  "code": "/* JS 물리엔진 없이 스프링 바운스 */\n.ball{ transition: transform 1.1s linear(\n  0, 0.402 7.4%, 0.929 15.4%, 1.171 24.6%,\n  1.004 36.9%, 0.955 43%, 1.011 56.4%, 1); }",
+  "useFor": "'튀는' 마이크로 인터랙션의 표준 이징. 개별 값이 아니라 토큰으로 등록해서 쓴다",
+  "avoidFor": "진행률·로딩처럼 선형이어야 하는 것에 스프링을 얹는 것",
+  "reduced": "지속시간 0"
+ },
+ {
+  "id": "atproperty",
+  "no": "33",
+  "name": "@property 변수 애니메이션",
+  "tags": [
+   "색상",
+   "최신CSS",
+   "무에셋"
+  ],
+  "diff": 2,
+  "perf": "가벼움",
+  "code": "@property --ang{ syntax:'<angle>'; initial-value:0deg; inherits:false }\n.ring{ background: conic-gradient(from var(--ang), …);\n  animation: spin 3s linear infinite; }  /* 그라디언트 각도 회전 */\n@keyframes spin{ to{ --ang:360deg } }\n\n@property --n{ syntax:'<integer>'; initial-value:0; inherits:false }\n.count{ transition: --n 1.4s; }          /* CSS만으로 카운트업 */\n.count:hover{ --n:1240 }\n.count::before{ counter-reset: n var(--n); content: counter(n); }",
+  "useFor": "그라디언트·색 보간 애니메이션",
+  "avoidFor": "매 프레임 페인트를 유발하는 넓은 영역",
+  "reduced": "최종 색으로 고정"
+ },
+ {
+  "id": "autoheight",
+  "no": "34",
+  "name": "height:auto 전환",
+  "tags": [
+   "마이크로",
+   "최신CSS",
+   "무에셋"
+  ],
+  "diff": 1,
+  "perf": "가벼움",
+  "code": ".acc{ interpolate-size: allow-keywords; }  /* auto ↔ 0 보간 허용 */\ndetails::details-content{ block-size:0; overflow:hidden;\n  transition: block-size .4s, content-visibility .4s allow-discrete; }\ndetails[open]::details-content{ block-size:auto; }",
+  "useFor": "아코디언·펼치기 — 드디어 height:auto가 전환된다",
+  "avoidFor": "내용이 아주 긴 경우 — 전환 내내 레이아웃 비용을 낸다",
+  "reduced": "즉시 펼침"
+ },
+ {
+  "id": "waapi",
+  "no": "35",
+  "name": "Web Animations API",
+  "tags": [
+   "마이크로",
+   "무에셋"
+  ],
+  "diff": 2,
+  "perf": "가벼움",
+  "code": "const anim = box.animate(\n  [{ transform:'translateX(0)' }, { transform:'translateX(500px)' }],\n  { duration:2200, iterations:Infinity, direction:'alternate' });\nanim.pause(); anim.play(); anim.reverse();\nanim.playbackRate = 2.5;   // CSS로는 못 하는 런타임 제어",
+  "useFor": "런타임 값에 따라 달라지는 애니메이션 — 드래그 거리, 계산된 좌표",
+  "avoidFor": "CSS로 되는 정적 애니메이션 — JS를 쓸 이유가 없다",
+  "reduced": "matchMedia로 재생 자체를 건너뛴다"
+ },
+ {
+  "id": "flipmove",
+  "no": "36",
+  "name": "FLIP 레이아웃",
+  "tags": [
+   "마이크로",
+   "무에셋"
+  ],
+  "diff": 3,
+  "perf": "보통",
+  "code": "// FLIP: First → Last → Invert → Play\nconst first = el.getBoundingClientRect();   // 이동 전 위치\nreorderDom();\nconst last = el.getBoundingClientRect();    // 이동 후 위치\nel.animate([\n  { transform:'translate('+(first.left-last.left)+'px,'\n                          +(first.top-last.top)+'px)' },\n  { transform:'none' }\n], { duration:520, easing:'cubic-bezier(.2,.8,.2,1)' });",
+  "useFor": "정렬·필터로 카드 위치가 바뀔 때의 이동",
+  "avoidFor": "100개 이상 항목 — 레이아웃 측정 비용이 프레임을 먹는다",
+  "reduced": "즉시 재배치"
+ },
+ {
+  "id": "particles",
+  "no": "37",
+  "name": "캔버스 파티클",
+  "tags": [
+   "마우스",
+   "캔버스"
+  ],
+  "diff": 3,
+  "perf": "주의",
+  "code": "// 매 프레임: 커서와의 거리로 밀어내고 감쇠\nconst dx=p.x-mx, dy=p.y-my, d=Math.hypot(dx,dy);\nif(d<100){ p.vx+=dx/d*.6; p.vy+=dy/d*.6; }\np.vx*=.96; p.x+=p.vx;\n// 가까운 점끼리 선 연결(O(n²) — 입자 수 주의)",
+  "useFor": "브랜드 히어로 1곳",
+  "avoidFor": "업무용 화면 전부, 모바일 기본 활성. 뷰포트 밖에서 rAF 루프를 계속 도는 구현도 금지",
+  "reduced": "정적 배경으로 대체"
+ },
+ {
+  "id": "confetti",
+  "no": "38",
+  "name": "콘페티",
+  "tags": [
+   "마이크로",
+   "캔버스"
+  ],
+  "diff": 2,
+  "perf": "보통",
+  "code": "for(let i=0;i<130;i++) pieces.push({\n  x:ox, y:oy,                              // 클릭 지점에서\n  vx:Math.cos(a)*sp, vy:Math.sin(a)*sp-6,  // 방사형 발사\n});\n// 매 프레임: vy += 중력, 회전하며 낙하, 화면 밖이면 제거",
+  "useFor": "결제 완료·온보딩 완료 같은 진짜 축하 순간에 1회",
+  "avoidFor": "반복되는 저장·전송 성공 — 남발하면 축하의 의미가 죽는다",
+  "reduced": "완전 생략"
+ },
+ {
+  "id": "gooey",
+  "no": "39",
+  "name": "구이 효과",
+  "tags": [
+   "마우스",
+   "무에셋"
+  ],
+  "diff": 2,
+  "perf": "주의",
+  "code": "<filter id=\"goo\">\n  <feGaussianBlur stdDeviation=\"12\"/>       <!-- 뭉개고 -->\n  <feColorMatrix values=\"… 0 0 0 24 -12\"/>  <!-- 알파 대비로 경계 복원 -->\n</filter>\n.stage{ filter:url(#goo) }  /* 원끼리 닿으면 젤리처럼 붙음 */",
+  "useFor": "장식적 브랜드 요소 소수",
+  "avoidFor": "텍스트 근처(SVG 필터가 렌더를 흐린다), 넓은 영역",
+  "reduced": "필터 제거"
+ },
+ {
+  "id": "hasdemo",
+  "no": "40",
+  "name": ":has() 형제 반응",
+  "tags": [
+   "마우스",
+   "최신CSS",
+   "무에셋"
+  ],
+  "diff": 1,
+  "perf": "가벼움",
+  "code": "/* 하나에 hover하면 나머지가 물러남 — JS 0줄 */\n.grid:has(.card:hover) .card:not(:hover){\n  opacity:.35; scale:.96; }\n.card:hover{ scale:1.03 }",
+  "useFor": "hover한 것만 남기고 나머지를 물리는 카드 그룹. JS 0줄",
+  "avoidFor": "물러난 항목의 대비가 4.5:1 아래로 떨어질 만큼 흐리게 만드는 것",
+  "reduced": "opacity 변화를 최소화하거나 제거"
+ },
+ {
+  "id": "dragspring",
+  "no": "41",
+  "name": "드래그 + 스프링 복귀",
+  "tags": [
+   "마우스",
+   "무에셋"
+  ],
+  "diff": 3,
+  "perf": "보통",
+  "code": "el.onpointermove = e => { if(drag){ x=e.clientX-sx; y=e.clientY-sy; } };\n(function loop(){\n  if(!drag){ vx = vx*.88 - x*.12;   // 스프링 + 감쇠\n             vy = vy*.88 - y*.12; x+=vx; y+=vy; }\n  el.style.transform = 'translate('+x+'px,'+y+'px)';\n  requestAnimationFrame(loop);\n})();",
+  "useFor": "시트·카드의 드래그 인터랙션",
+  "avoidFor": "드래그가 유일한 조작 수단인 경우 — 키보드 대안이 반드시 함께 있어야 한다",
+  "reduced": "스프링 제거, 즉시 복귀"
+ },
+ {
+  "id": "splittext",
+  "no": "42",
+  "name": "스플릿 텍스트",
+  "tags": [
+   "텍스트",
+   "스크롤"
+  ],
+  "diff": 1,
+  "perf": "가벼움",
+  "code": "el.innerHTML = [...text].map((c,i) =>\n  '<span class=\"ch\" style=\"transition-delay:'+(i*40)+'ms\">'+c+'</span>'\n).join('');\n/* .ch{ opacity:0; transform:translateY(.6em) rotate(8deg) }\n   .play .ch{ opacity:1; transform:none } — 진입 시 .play 토글 */",
+  "useFor": "히어로 제목 1곳",
+  "avoidFor": "여러 줄 본문. 스크린리더가 글자 단위로 읽지 않도록 원문 aria-label이 없으면 금지",
+  "reduced": "통째로 즉시 표시"
+ },
+ {
+  "id": "scrollstate",
+  "no": "43",
+  "name": "scroll-state() 쿼리",
+  "tags": [
+   "스크롤",
+   "최신CSS",
+   "무에셋"
+  ],
+  "diff": 2,
+  "perf": "가벼움",
+  "code": ".sticky{ position:sticky; top:0; container-type:scroll-state; }\n@container scroll-state(stuck: top){  /* 진짜 붙은 순간만 */\n  .chip{ background:var(--accent); box-shadow:0 10px 30px #0006; } }",
+  "useFor": "sticky 헤더가 '실제로 붙은' 순간에만 그림자·축소를 거는 것",
+  "avoidFor": "미지원 브라우저에 필수 스타일을 의존시키는 것",
+  "reduced": "스타일을 즉시 적용"
+ },
+ {
+  "id": "morphpath",
+  "no": "44",
+  "name": "SVG 패스 모핑",
+  "tags": [
+   "최신CSS",
+   "무에셋"
+  ],
+  "diff": 2,
+  "perf": "가벼움",
+  "code": "/* 두 path는 명령 개수·타입이 같아야 보간됩니다 */\npath{ d: path(\"M100,20 C160,20 180,60 … Z\");\n  transition: d .8s cubic-bezier(.2,.8,.2,1); }\nsvg.alt path{ d: path(\"M100,45 C130,8 185,28 … Z\"); }\n// 구조가 다른 패스는 flubber 등 보간 라이브러리로",
+  "useFor": "아이콘 상태 전환 — 메뉴에서 닫기로",
+  "avoidFor": "명령 개수·타입이 다른 패스 — 보간이 깨진다",
+  "reduced": "즉시 교체"
+ },
+ {
+  "id": "skeleton",
+  "no": "45",
+  "name": "스켈레톤 시머",
+  "tags": [
+   "마이크로",
+   "무에셋"
+  ],
+  "diff": 1,
+  "perf": "가벼움",
+  "code": ".skel{ position:relative; overflow:hidden; background:#1d2130; }\n.skel::after{ content:''; position:absolute; inset:0;\n  background:linear-gradient(90deg,transparent,#ffffff17,transparent);\n  transform:translateX(-100%); animation:shim 1.4s infinite; }\n@keyframes shim{ to{ transform:translateX(100%) } }",
+  "useFor": "데이터 로딩 자리 표시",
+  "avoidFor": "200ms 이내에 끝나는 로딩 — 깜빡임이 더 거슬린다. 실제 콘텐츠와 모양이 다르면 레이아웃이 점프한다",
+  "reduced": "시머 정지, 회색 블록만"
+ }
+]

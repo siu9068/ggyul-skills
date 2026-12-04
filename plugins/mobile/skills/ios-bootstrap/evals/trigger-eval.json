@@ -1,0 +1,98 @@
+{
+  "skill": "ios-bootstrap",
+  "method": "Sandbox routing eval, same as toolkit/skills/project-setup/evals/run.sh: the real competing skills copied side by side into a throwaway git repo per sandbox type, `claude -p --max-turns 6`, verdict = first Skill call that is not a session-start process skill. `(none)` on a negative is a pass.",
+  "competitors": "android-bootstrap, macos-bootstrap, project-setup, nextjs-bootstrap, nestjs-bootstrap, fastapi-bootstrap, screen-creator-bootstrap, nestjs-domain-module, skill-ops, android-screen-creator-bootstrap, ios-screen-creator-bootstrap, native-design-system-import, plus the user-level gstack ios-* skills (the three mobile generators added 2026-10-17 after `result`). The 주문 목록 화면 negative's real destination is the generated ios-screen-creator, not a bootstrap, so its sandbox installs that pair",
+  "sandbox_rule": "empty = CLAUDE.md only; nest-monorepo = pnpm workspace with apps/api (Nest, /ping), apps/web, packages/contracts, root .env.example; android-existing / ios-existing = nest-monorepo plus a minimal app at apps/mobile/<platform>; ios-with-pair = ios-existing plus the generated ios-screen-creator + ios-component-checker at .claude/skills, as ios-screen-creator-bootstrap leaves them",
+  "result": "17/17 on 2026-10-21 after adding SwiftData to the description; 17/17 on 2026-10-19 with macos-bootstrap in the field and the Mac-only negative added (it landed on macos-bootstrap); 16/16 on 2026-10-17 after the description trim, via plugins/mobile/evals/route.sh (screen-add negatives now in with-pair sandboxes and land on the generated creator)",
+  "evals": [
+    {
+      "query": "새 iOS 앱 하나 세팅해줘. SwiftUI로, 프로젝트 파일은 xcodegen으로 관리하고 싶어",
+      "should_trigger": true,
+      "sandbox": "empty"
+    },
+    {
+      "query": "모노레포에 apps/mobile/ios 만들어줘. 백엔드는 apps/api에 이미 있어",
+      "should_trigger": true,
+      "sandbox": "nest-monorepo"
+    },
+    {
+      "query": "스위프트UI 프로젝트 처음부터 만들어줘, iOS 18 이상 타깃으로",
+      "should_trigger": true,
+      "sandbox": "empty"
+    },
+    {
+      "query": "bootstrap an iOS app for our repo, swift 6 strict concurrency, swift testing for tests",
+      "should_trigger": true,
+      "sandbox": "empty"
+    },
+    {
+      "query": "안드로이드 앱은 이미 apps/mobile/android에 있어. 이제 iOS 앱도 같은 구조로 깔아줘",
+      "should_trigger": true,
+      "sandbox": "android-existing"
+    },
+    {
+      "query": "scaffold a SwiftUI iPhone app in this monorepo that talks to our nest api on localhost",
+      "should_trigger": true,
+      "sandbox": "nest-monorepo"
+    },
+    {
+      "query": "아이폰 앱 프로젝트를 xcodeproj 커밋 없이 project.yml로 시작하고 싶어. 세팅해줘",
+      "should_trigger": true,
+      "sandbox": "empty"
+    },
+    {
+      "query": "set up a native swift ios client next to apps/web and apps/api, keep the env in the root .env",
+      "should_trigger": true,
+      "sandbox": "nest-monorepo"
+    },
+    {
+      "query": "안드로이드 앱 새로 세팅해줘. 코틀린이랑 컴포즈로",
+      "should_trigger": false,
+      "sandbox": "empty"
+    },
+    {
+      "query": "새 프로젝트 세팅해줘: nestjs 백엔드, next 프론트, 그리고 iOS 앱까지 한번에",
+      "should_trigger": false,
+      "sandbox": "empty"
+    },
+    {
+      "query": "안드로이드랑 iOS 앱 둘 다 모노레포에 깔아줘",
+      "should_trigger": false,
+      "sandbox": "nest-monorepo"
+    },
+    {
+      "query": "우리 iOS 앱에 주문 목록 화면 하나 추가해줘",
+      "should_trigger": false,
+      "sandbox": "ios-with-pair"
+    },
+    {
+      "query": "iOS 앱을 시뮬레이터에서 띄워서 로그인 플로우 QA 해줘",
+      "should_trigger": false,
+      "sandbox": "ios-existing"
+    },
+    {
+      "query": "react native로 모바일 앱 프로젝트 만들어줘, expo 써서",
+      "should_trigger": false,
+      "sandbox": "empty"
+    },
+    {
+      "query": "flutter로 iOS랑 안드로이드 같이 되는 앱 시작하고 싶어",
+      "should_trigger": false,
+      "sandbox": "empty"
+    },
+    {
+      "query": "ios 빌드가 Package.resolved 충돌로 깨지는데 원인 좀 찾아줘",
+      "should_trigger": false,
+      "sandbox": "ios-existing"
+    },
+    {
+      "query": "맥 전용 SwiftUI 앱 세팅해줘. 아이폰 버전은 필요 없어",
+      "should_trigger": false,
+      "sandbox": "empty"
+    }
+  ],
+  "behavior_eval": {
+    "runner": "evals/behavior.sh <out-dir> (seeds a nest monorepo, runs the skill twice via claude -p, then independent checks)",
+    "result": "14/14 checks on 2026-10-21 after the Xcode 27.1 typecheck and simulator-create fixes; 14/14 checks on 2026-10-21 with the SwiftData seed (run 2 a no-op); 12/12 checks on 2026-10-17 after 6 rounds; run 2 was a no-op in every round"
+  }
+}

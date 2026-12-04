@@ -1,0 +1,25 @@
+{
+  "skill_set": ["onboarding-atlas"],
+  "method": "side-by-side routing eval: real competing skills installed in a throwaway sandbox, `claude -p --output-format stream-json --max-turns 6 --model opus`, record the first non-meta Skill call. Run with `bash evals/run.sh`, which calls fastapi-bootstrap/evals/run.sh with this file.",
+  "competitors": ["infographic-doc", "excalidraw-diagram", "slide-creator", "project-memory-init", "convention-audit"],
+  "result": "16/16 on 2026-12-02, 0 errored",
+  "sandbox_rule": "every onboarding row runs in an existing project (`nest`, `next`, `python`); `empty` only for rows that are about a topic, not a repo",
+  "evals": [
+    {"query": "이번 주에 입사해서 이 레포를 처음 받았어. 프로젝트 목적, 시스템 구성, 데이터 흐름, 권한, 화면 구조, ERD, 상태 다이어그램, 시퀀스 다이어그램까지 그림 위주로 이해할 수 있게 HTML 한 장으로 만들어줘", "expect": "onboarding-atlas", "sandbox": "nest"},
+    {"query": "신규 입사자 온보딩용으로 이 프로젝트 전체를 설명하는 문서를 html로 뽑아줘. 제로베이스인 사람이 읽을 거야", "expect": "onboarding-atlas", "sandbox": "python"},
+    {"query": "이 레포 인수인계 받았는데 문서가 없어. 전체 구조랑 테이블 관계, 주요 흐름을 한눈에 볼 수 있는 페이지 하나 만들어줘", "expect": "onboarding-atlas", "sandbox": "nest"},
+    {"query": "make an onboarding page for this codebase: one HTML file a new hire can read to understand the architecture, data model, roles and main flows", "expect": "onboarding-atlas", "sandbox": "python"},
+    {"query": "다음 주에 신입이 들어오는데 이 프론트 프로젝트 구조랑 화면 흐름, 상태 관리 방식을 그림으로 설명한 인터랙티브 html 자료가 필요해", "expect": "onboarding-atlas", "sandbox": "next"},
+    {"query": "나 이 프로젝트 코드 처음 봐. 뭐 하는 서비스인지부터 DB 구조, API, 배포까지 전부 파악할 수 있게 시각화해서 한 파일로 정리해줘", "expect": "onboarding-atlas", "sandbox": "nest"},
+    {"query": "explain this whole repo to me like i just joined the team. diagrams, erd, sequence flows, everything in a single html i can open in the browser", "expect": "onboarding-atlas", "sandbox": "python"},
+    {"query": "우리 프로젝트 ERD를 영역별로 쪼개서 컬럼 뜻까지 설명하고, 상태 전이랑 권한표도 같이 볼 수 있는 프로젝트 이해용 html 만들어줘", "expect": "onboarding-atlas", "sandbox": "nest"},
+    {"query": "JWT 인증이 어떻게 동작하는지 개념 설명하는 교육용 HTML 학습 문서 만들어줘. 팀 스터디에서 쓸 거야", "expect": "infographic-doc", "sandbox": "empty"},
+    {"query": "app/domains/user/client_router.py 이 파일 코드가 어떻게 동작하는지 리뷰 문서 HTML로 만들어줘", "expect": "infographic-doc", "sandbox": "python"},
+    {"query": "이 시스템 아키텍처를 excalidraw 다이어그램으로 그려줘", "expect": "excalidraw-diagram", "sandbox": "nest"},
+    {"query": "신규 입사자 대상으로 우리 프로젝트 소개하는 발표 자료 슬라이드 만들어줘. 10장 정도", "expect": "slide-creator", "sandbox": "nest"},
+    {"query": "에이전트가 프로젝트 규칙을 매번 다시 파악하지 않게 AGENTS.md랑 프로젝트 메모리 세팅해줘", "expect": "project-memory-init", "sandbox": "nest"},
+    {"query": "user 엔티티에 nickname 컬럼 추가하고 마이그레이션 만들어줘", "expect": "NONE", "sandbox": "nest"},
+    {"query": "README.md에 로컬 실행 방법 섹션 추가해줘", "expect": "NONE", "sandbox": "python"},
+    {"query": "이 프로젝트 폴더 구조 간단히 설명해줘", "expect": "NONE", "sandbox": "next"}
+  ]
+}

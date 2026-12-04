@@ -1,0 +1,22 @@
+{
+  "skill_set": ["nextjs-bootstrap"],
+  "method": "side-by-side routing eval: real competing skills installed in a throwaway sandbox, `claude -p --output-format stream-json --max-turns 6 --model opus`, record the first non-meta Skill call. Run with `bash evals/run.sh`, which calls fastapi-bootstrap/evals/run.sh with this file.",
+  "competitors": ["screen-creator-bootstrap", "design-system-import", "nestjs-bootstrap", "fastapi-bootstrap", "axum-bootstrap", "project-setup", "android-bootstrap", "api-creator-bootstrap"],
+  "result": "13/13 on 2026-12-02",
+  "sandbox_rule": "greenfield rows run in `empty`, rows that join an existing backend in `nest`, rows about an app that already exists in `next`",
+  "evals": [
+    {"query": "next.js 프론트엔드 새로 세팅해줘. app router에 tailwind, shadcn 쓰고 tanstack query로 api 붙일거야", "expect": "nextjs-bootstrap", "sandbox": "empty"},
+    {"query": "이 모노레포에 apps/web으로 넥스트 프론트 하나 붙여줘. 백엔드랑 contracts 타입 같이 쓰게", "expect": "nextjs-bootstrap", "sandbox": "nest"},
+    {"query": "bootstrap a Next.js 16 frontend following our house convention, standalone, with docker", "expect": "nextjs-bootstrap", "sandbox": "empty"},
+    {"query": "프론트엔드 프로젝트 처음부터 깔아줘 nextjs로. 로그인 화면 셸까지만 있으면 돼", "expect": "nextjs-bootstrap", "sandbox": "empty"},
+    {"query": "set up the web app next to apps/api: Next.js, zustand, zod, our usual structure", "expect": "nextjs-bootstrap", "sandbox": "nest"},
+    {"query": "우리 nextjs 컨벤션대로 프론트 초기화해줘. pnpm 쓰고 vitest랑 eslint까지", "expect": "nextjs-bootstrap", "sandbox": "empty"},
+    {"query": "이 next 앱에 화면 만드는 스킬 우리 컨벤션대로 뽑아서 깔아줘", "expect": "screen-creator-bootstrap", "sandbox": "next"},
+    {"query": "디자인 토큰이랑 컴포넌트 스펙 받은 걸 이 프론트 프로젝트 디자인 시스템으로 가져와줘", "expect": "design-system-import", "sandbox": "next"},
+    {"query": "새 nestjs 백엔드 세팅해줘. fastify랑 typeorm 쓸거야", "expect": "nestjs-bootstrap", "sandbox": "empty"},
+    {"query": "백엔드랑 프론트 한번에 다 세팅해줘. nest + next 모노레포로, creator 스킬까지 깔아줘", "expect": "project-setup", "sandbox": "empty"},
+    {"query": "next 15에서 16으로 올렸더니 빌드가 깨졌어. 에러 좀 봐줘", "expect": "NONE", "sandbox": "next"},
+    {"query": "vite랑 react로 관리자 대시보드 프로젝트 하나 만들어줘", "expect": "NONE", "sandbox": "empty"},
+    {"query": "안드로이드 앱 프로젝트 새로 세팅해줘. compose로", "expect": "android-bootstrap", "sandbox": "empty"}
+  ]
+}

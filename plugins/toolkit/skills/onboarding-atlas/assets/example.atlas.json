@@ -1,0 +1,1374 @@
+{
+  "meta": {
+    "project": "북루프",
+    "oneLiner": "사내 책장을 **빌리고 돌려받는 일**을 대신 챙겨 주는 도서 대출 서비스",
+    "lang": "ko",
+    "repo": "acme/bookloop",
+    "commit": "a1b2c3d",
+    "generatedAt": "2026-12-02",
+    "stack": [
+      "Next.js 16",
+      "NestJS 12",
+      "PostgreSQL",
+      "Redis",
+      "Slack API"
+    ]
+  },
+  "takeaways": [
+    {
+      "title": "대출은 **상태 5개**로 움직인다",
+      "body": "신청, 대출 중, 연체, 반납, 분실. 화면과 알림이 전부 이 상태를 보고 동작한다.",
+      "section": "states"
+    },
+    {
+      "title": "연체 판정은 **매일 09시 배치**가 한다",
+      "body": "사용자가 화면을 열 때 계산하지 않는다. 배치가 멈추면 연체 알림도 멈춘다.",
+      "section": "pitfalls"
+    },
+    {
+      "title": "사서만 책을 등록하고 분실 처리한다",
+      "body": "일반 직원은 빌리고 반납만 한다. 권한은 JWT 안의 role 값 하나로 갈린다.",
+      "section": "roles"
+    }
+  ],
+  "purpose": {
+    "key": "누가 어떤 책을 갖고 있는지 **엑셀 대신 시스템이 기억**하게 만든 서비스다.",
+    "problem": "사내 책장에서 책을 빌려 가면 누가 갖고 있는지 아무도 몰랐다. 사서가 엑셀로 적었지만 반납일을 놓치는 일이 잦았다. 북루프는 대출 기록과 **반납 알림**을 자동으로 처리한다.",
+    "users": [
+      {
+        "name": "직원",
+        "goal": "읽고 싶은 책을 찾아 빌리고, 반납일을 알림으로 받는다."
+      },
+      {
+        "name": "사서",
+        "goal": "책을 등록하고, 연체와 분실을 처리한다."
+      }
+    ],
+    "story": [
+      {
+        "who": "직원 한지우",
+        "does": "'클린 코드'를 검색해 대출 버튼을 누른다.",
+        "result": "대출 기록이 생기고 반납일이 14일 뒤로 잡힌다."
+      },
+      {
+        "who": "배치",
+        "does": "14일이 지난 아침 09시에 반납 안 된 대출을 찾는다.",
+        "result": "상태가 연체로 바뀌고 슬랙 DM이 간다."
+      },
+      {
+        "who": "사서 오민재",
+        "does": "돌려받은 책의 바코드를 찍는다.",
+        "result": "상태가 반납으로 바뀌고 책이 다시 검색에 뜬다."
+      }
+    ],
+    "inferred": true,
+    "points": [
+      "사내 책장 대출을 엑셀 대신 시스템이 기록",
+      "직원은 빌리고 반납, 사서는 등록과 분실 처리"
+    ]
+  },
+  "system": {
+    "key": "브라우저는 **API 서버 하나**하고만 말한다. DB, 캐시, 슬랙은 전부 API 뒤에 있다.",
+    "lead": "왼쪽에서 오른쪽으로 요청이 흐른다. 선에 글자가 없으면 상자 이름 그대로의 연결이다.",
+    "lanes": [
+      "사용자",
+      "프론트",
+      "백엔드",
+      "데이터와 외부"
+    ],
+    "nodes": [
+      {
+        "id": "browser",
+        "lane": "사용자",
+        "label": "브라우저",
+        "tech": "직원, 사서",
+        "desc": "직원과 사서가 같은 웹 화면에 접속한다. 역할에 따라 메뉴가 달라진다.",
+        "inferred": true
+      },
+      {
+        "id": "web",
+        "lane": "프론트",
+        "label": "웹 화면",
+        "tech": "Next.js",
+        "desc": "화면을 그리고 API를 호출한다. 자체 DB는 없다.",
+        "evidence": [
+          "apps/web/package.json"
+        ]
+      },
+      {
+        "id": "api",
+        "lane": "백엔드",
+        "label": "API 서버",
+        "tech": "NestJS",
+        "desc": "대출 규칙이 전부 여기 있다. 권한 검사, 대출 가능 여부, 상태 변경을 처리한다.",
+        "key": true,
+        "evidence": [
+          "apps/api/src/main.ts"
+        ]
+      },
+      {
+        "id": "batch",
+        "lane": "백엔드",
+        "label": "연체 배치",
+        "tech": "cron 09:00",
+        "desc": "매일 아침 반납일이 지난 대출을 연체로 바꾸고 알림을 보낸다.",
+        "key": true,
+        "evidence": [
+          "apps/api/src/loan/overdue.cron.ts:8"
+        ]
+      },
+      {
+        "id": "db",
+        "lane": "데이터와 외부",
+        "label": "PostgreSQL",
+        "tech": "주 저장소",
+        "desc": "책, 회원, 대출 기록을 저장한다.",
+        "evidence": [
+          "apps/api/src/loan/loan.entity.ts"
+        ]
+      },
+      {
+        "id": "redis",
+        "lane": "데이터와 외부",
+        "label": "Redis",
+        "tech": "잠금",
+        "desc": "같은 책을 두 사람이 동시에 빌리지 못하게 10초짜리 잠금을 건다.",
+        "evidence": [
+          "apps/api/src/loan/loan.service.ts:22"
+        ]
+      },
+      {
+        "id": "slack",
+        "lane": "데이터와 외부",
+        "label": "슬랙",
+        "tech": "DM 알림",
+        "desc": "반납 3일 전과 연체 시점에 DM을 보낸다.",
+        "evidence": [
+          "apps/api/src/loan/overdue.cron.ts:20"
+        ]
+      }
+    ],
+    "edges": [
+      {
+        "from": "browser",
+        "to": "web"
+      },
+      {
+        "from": "web",
+        "to": "api",
+        "label": "REST"
+      },
+      {
+        "from": "api",
+        "to": "db"
+      },
+      {
+        "from": "api",
+        "to": "redis",
+        "label": "잠금"
+      },
+      {
+        "from": "batch",
+        "to": "db"
+      },
+      {
+        "from": "batch",
+        "to": "slack",
+        "label": "DM"
+      }
+    ],
+    "points": [
+      "브라우저는 API 서버만 호출",
+      "연체 판정은 매일 09시 배치 한 곳"
+    ]
+  },
+  "flows": {
+    "key": "쓰기 요청은 항상 **잠금, 검사, 저장** 순서로 지나간다.",
+    "items": [
+      {
+        "id": "borrow",
+        "title": "책 빌리기",
+        "example": "한지우 님이 '클린 코드'(book 42)를 빌린다",
+        "steps": [
+          {
+            "from": "EMPLOYEE",
+            "to": "web",
+            "label": "대출 버튼 클릭",
+            "detail": "책 상세 화면에서 버튼을 누른다.",
+            "evidence": [
+              "apps/web/package.json"
+            ]
+          },
+          {
+            "from": "web",
+            "to": "api",
+            "label": "책 번호로 대출 신청",
+            "detail": "`POST /loans`로 책 번호만 보낸다. 누가 빌리는지는 **토큰에서** 읽는다.",
+            "payload": {
+              "bookId": 42
+            },
+            "evidence": [
+              "apps/api/src/loan/loan.controller.ts:14"
+            ]
+          },
+          {
+            "from": "api",
+            "to": "redis",
+            "label": "책 잠금",
+            "detail": "lock:book:42 키를 10초 동안 잡는다. 이미 잡혀 있으면 409를 돌려준다.",
+            "evidence": [
+              "apps/api/src/loan/loan.service.ts:22"
+            ]
+          },
+          {
+            "from": "api",
+            "to": "api",
+            "label": "대출 가능 검사",
+            "detail": "책이 대출 중이 아닌지, 이 직원이 이미 3권을 빌리지 않았는지 확인한다.",
+            "evidence": [
+              "apps/api/src/loan/loan.service.ts:30"
+            ]
+          },
+          {
+            "from": "api",
+            "to": "db",
+            "label": "대출 기록 저장",
+            "detail": "loans에 한 줄을 넣는다. 반납일은 오늘부터 14일 뒤다.",
+            "payload": {
+              "book_id": 42,
+              "member_id": 7,
+              "status": "BORROWED",
+              "due_at": "2026-12-16"
+            },
+            "evidence": [
+              "apps/api/src/loan/loan.service.ts:41"
+            ]
+          },
+          {
+            "from": "api",
+            "to": "web",
+            "label": "대출 정보와 반납일",
+            "detail": "`201`과 함께 반납일이 담긴 대출 정보를 돌려준다.",
+            "evidence": [
+              "apps/api/src/loan/loan.controller.ts:14"
+            ],
+            "reply": true
+          }
+        ]
+      },
+      {
+        "id": "overdue",
+        "title": "연체 알림",
+        "example": "12월 16일까지 반납 안 된 대출을 17일 09시 배치가 처리한다",
+        "steps": [
+          {
+            "from": "batch",
+            "to": "db",
+            "label": "연체 대상 조회",
+            "detail": "status가 BORROWED이고 due_at이 지난 대출을 찾는다.",
+            "evidence": [
+              "apps/api/src/loan/overdue.cron.ts:8"
+            ]
+          },
+          {
+            "from": "batch",
+            "to": "db",
+            "label": "OVERDUE로 변경",
+            "detail": "찾은 대출의 상태를 한 번에 바꾼다.",
+            "evidence": [
+              "apps/api/src/loan/overdue.cron.ts:14"
+            ]
+          },
+          {
+            "from": "batch",
+            "to": "slack",
+            "label": "DM 발송",
+            "detail": "회원의 슬랙 ID로 반납 요청 메시지를 보낸다.",
+            "payload": "한지우 님, '클린 코드' 반납일이 1일 지났습니다.",
+            "evidence": [
+              "apps/api/src/loan/overdue.cron.ts:20"
+            ]
+          }
+        ]
+      }
+    ],
+    "points": [
+      "쓰기 요청은 잠금, 검사, 저장",
+      "알림은 배치가 슬랙 DM으로"
+    ]
+  },
+  "screens": {
+    "key": "화면은 **직원용 3개, 사서용 2개**가 전부다.",
+    "items": [
+      {
+        "id": "home",
+        "label": "책 검색",
+        "path": "/",
+        "desc": "제목과 저자로 책을 찾는다. 대출 가능 여부가 목록에 바로 보인다.",
+        "blocks": [
+          "검색창",
+          "표지, 제목, 대출 가능 여부가 담긴 책 카드 목록"
+        ],
+        "key": true,
+        "evidence": [
+          "apps/web/package.json"
+        ]
+      },
+      {
+        "id": "book",
+        "parent": "home",
+        "label": "책 상세",
+        "path": "/books/[id]",
+        "desc": "책 정보와 대출 버튼이 있다.",
+        "blocks": [
+          "표지와 책 정보",
+          "대출 버튼",
+          "이전 대출자 후기"
+        ],
+        "inferred": true
+      },
+      {
+        "id": "my",
+        "parent": "home",
+        "label": "내 대출",
+        "path": "/my",
+        "desc": "내가 빌린 책과 반납일을 본다.",
+        "blocks": [
+          "대출 중인 책 목록",
+          "지난 대출"
+        ],
+        "inferred": true
+      },
+      {
+        "id": "admin",
+        "label": "사서 메뉴",
+        "path": "/admin",
+        "roles": [
+          "LIBRARIAN"
+        ],
+        "desc": "사서 전용 화면의 입구다.",
+        "blocks": [
+          "오늘 반납 예정",
+          "연체 건수"
+        ],
+        "inferred": true
+      },
+      {
+        "id": "admin-loans",
+        "parent": "admin",
+        "label": "대출 관리",
+        "path": "/admin/loans",
+        "roles": [
+          "LIBRARIAN"
+        ],
+        "desc": "반납 처리와 분실 처리를 한다.",
+        "blocks": [
+          "상태 필터",
+          "대출 표",
+          "반납 / 분실 버튼"
+        ],
+        "inferred": true
+      }
+    ],
+    "points": [
+      "직원 화면 3개, 사서 화면 2개",
+      "사서 메뉴는 `/admin` 아래"
+    ]
+  },
+  "process": {
+    "key": "대출 신청은 **잠금을 잡은 뒤에만** 검사와 저장으로 넘어간다.",
+    "items": [
+      {
+        "id": "borrow",
+        "title": "대출 신청",
+        "example": "한지우 님이 '클린 코드'(book 42)를 빌린다",
+        "entry": {
+          "kind": "http",
+          "at": "POST /loans",
+          "evidence": [
+            "apps/api/src/loan/loan.controller.ts:14"
+          ]
+        },
+        "via": [
+          "gate"
+        ],
+        "exits": [
+          {
+            "result": "401",
+            "where": "JWT 가드",
+            "evidence": [
+              "apps/api/src/loan/loan.controller.ts:14"
+            ]
+          },
+          {
+            "result": "403",
+            "where": "사서 역할 가드",
+            "evidence": [
+              "apps/api/src/loan/loan.controller.ts:22"
+            ]
+          },
+          {
+            "result": "409",
+            "where": "Redis 잠금 실패",
+            "evidence": [
+              "apps/api/src/loan/loan.service.ts:22"
+            ]
+          },
+          {
+            "result": "거절 안내",
+            "where": "대출 가능 판정",
+            "evidence": [
+              "apps/api/src/loan/loan.service.ts:30"
+            ]
+          },
+          {
+            "result": "대출 중",
+            "where": "저장 후 201",
+            "evidence": [
+              "apps/api/src/loan/loan.service.ts:41"
+            ]
+          }
+        ],
+        "evidence": [
+          "apps/api/src/loan/loan.service.ts:22",
+          "apps/api/src/loan/loan.service.ts:30",
+          "apps/api/src/loan/loan.service.ts:41"
+        ],
+        "nodes": [
+          {
+            "id": "start",
+            "kind": "start",
+            "label": "대출 버튼",
+            "actor": "직원"
+          },
+          {
+            "id": "lock",
+            "kind": "decision",
+            "label": "잠금 잡힘?",
+            "desc": "Redis에 `lock:book:42`를 10초 동안 잡는다.",
+            "evidence": [
+              "apps/api/src/loan/loan.service.ts:22"
+            ]
+          },
+          {
+            "id": "avail",
+            "kind": "decision",
+            "label": "대출 가능?",
+            "desc": "책이 대출 중이 아니고, 이 직원이 이미 3권을 빌리지 않았어야 한다.",
+            "evidence": [
+              "apps/api/src/loan/loan.service.ts:30"
+            ]
+          },
+          {
+            "id": "save",
+            "kind": "step",
+            "label": "대출 기록 저장",
+            "desc": "`loans`에 한 줄을 넣는다. 반납일은 14일 뒤다.",
+            "evidence": [
+              "apps/api/src/loan/loan.service.ts:41"
+            ]
+          },
+          {
+            "id": "done",
+            "kind": "end",
+            "tone": "ok",
+            "label": "대출 중"
+          },
+          {
+            "id": "busy",
+            "kind": "end",
+            "tone": "no",
+            "label": "409 잠시 뒤 다시"
+          },
+          {
+            "id": "deny",
+            "kind": "end",
+            "tone": "no",
+            "label": "거절 안내"
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "lock"
+          },
+          {
+            "from": "lock",
+            "to": "avail",
+            "label": "예"
+          },
+          {
+            "from": "lock",
+            "to": "busy",
+            "label": "아니오"
+          },
+          {
+            "from": "avail",
+            "to": "save",
+            "label": "예"
+          },
+          {
+            "from": "avail",
+            "to": "deny",
+            "label": "아니오"
+          },
+          {
+            "from": "save",
+            "to": "done"
+          }
+        ]
+      },
+      {
+        "id": "overdue",
+        "title": "연체와 알림",
+        "points": [
+          "사람이 아니라 배치가 시작",
+          "배치가 멈추면 연체도 알림도 멈춤"
+        ],
+        "entry": {
+          "kind": "job",
+          "at": "매일 09:00 크론",
+          "evidence": [
+            "apps/api/src/loan/overdue.cron.ts:8"
+          ]
+        },
+        "exits": [
+          {
+            "result": "연체 DM",
+            "where": "반납일 지남",
+            "evidence": [
+              "apps/api/src/loan/overdue.cron.ts:14"
+            ]
+          },
+          {
+            "result": "반납 예고 DM",
+            "where": "반납일 하루 전",
+            "evidence": [
+              "apps/api/src/loan/overdue.cron.ts:20"
+            ]
+          },
+          {
+            "result": "그대로 둠",
+            "where": "그 밖",
+            "evidence": [
+              "apps/api/src/loan/overdue.cron.ts:8"
+            ]
+          }
+        ],
+        "evidence": [
+          "apps/api/src/loan/overdue.cron.ts:8",
+          "apps/api/src/loan/overdue.cron.ts:14",
+          "apps/api/src/loan/overdue.cron.ts:20"
+        ],
+        "nodes": [
+          {
+            "id": "cron",
+            "kind": "start",
+            "label": "매일 09:00",
+            "actor": "연체 배치"
+          },
+          {
+            "id": "due",
+            "kind": "decision",
+            "label": "반납일 지남?"
+          },
+          {
+            "id": "soon",
+            "kind": "decision",
+            "label": "3일 남음?"
+          },
+          {
+            "id": "mark",
+            "kind": "step",
+            "label": "연체로 변경",
+            "evidence": [
+              "apps/api/src/loan/overdue.cron.ts:14"
+            ]
+          },
+          {
+            "id": "dm1",
+            "kind": "end",
+            "label": "연체 DM",
+            "evidence": [
+              "apps/api/src/loan/overdue.cron.ts:20"
+            ]
+          },
+          {
+            "id": "dm2",
+            "kind": "end",
+            "label": "반납 예고 DM"
+          },
+          {
+            "id": "skip",
+            "kind": "end",
+            "label": "그대로 둠"
+          }
+        ],
+        "edges": [
+          {
+            "from": "cron",
+            "to": "due"
+          },
+          {
+            "from": "due",
+            "to": "mark",
+            "label": "예"
+          },
+          {
+            "from": "due",
+            "to": "soon",
+            "label": "아니오"
+          },
+          {
+            "from": "mark",
+            "to": "dm1"
+          },
+          {
+            "from": "soon",
+            "to": "dm2",
+            "label": "예"
+          },
+          {
+            "from": "soon",
+            "to": "skip",
+            "label": "아니오"
+          }
+        ]
+      }
+    ],
+    "points": [
+      "대출은 잠금, 검사, 저장 순서",
+      "반납일이 지나면 배치가 연체로 바꿈"
+    ]
+  },
+  "roles": {
+    "key": "역할은 **EMPLOYEE와 LIBRARIAN 둘**뿐이고, 사서는 직원이 하는 일도 전부 할 수 있다.",
+    "roles": [
+      {
+        "id": "EMPLOYEE",
+        "label": "직원",
+        "desc": "책을 빌리고 반납한다."
+      },
+      {
+        "id": "LIBRARIAN",
+        "label": "사서",
+        "desc": "책을 등록하고 대출을 관리한다."
+      }
+    ],
+    "actions": [
+      {
+        "group": "대출",
+        "label": "책 빌리기",
+        "allow": {
+          "EMPLOYEE": "동시에 3권까지",
+          "LIBRARIAN": true
+        },
+        "evidence": [
+          "apps/api/src/loan/loan.service.ts:30"
+        ]
+      },
+      {
+        "group": "대출",
+        "label": "반납 처리",
+        "allow": {
+          "EMPLOYEE": false,
+          "LIBRARIAN": true
+        },
+        "evidence": [
+          "apps/api/src/loan/loan.controller.ts:22"
+        ]
+      },
+      {
+        "group": "책",
+        "label": "책 등록",
+        "allow": {
+          "EMPLOYEE": false,
+          "LIBRARIAN": true
+        },
+        "inferred": true
+      }
+    ],
+    "gate": {
+      "title": "대출 API 요청 하나가 거치는 검사",
+      "dir": "TD",
+      "evidence": [
+        "apps/api/src/loan/loan.controller.ts:14",
+        "apps/api/src/loan/loan.service.ts:30"
+      ],
+      "nodes": [
+        {
+          "id": "req",
+          "kind": "start",
+          "label": "API 요청"
+        },
+        {
+          "id": "tok",
+          "kind": "decision",
+          "label": "JWT 유효?",
+          "desc": "헤더의 토큰을 검증한다. 만료되었거나 서명이 틀리면 바로 401이다.",
+          "inferred": true
+        },
+        {
+          "id": "lib",
+          "kind": "decision",
+          "label": "사서 전용 기능?",
+          "desc": "반납 처리, 분실 처리, 책 등록이 사서 전용이다.",
+          "evidence": [
+            "apps/api/src/loan/loan.controller.ts:22"
+          ]
+        },
+        {
+          "id": "role",
+          "kind": "decision",
+          "label": "role이 사서?"
+        },
+        {
+          "id": "ok",
+          "kind": "end",
+          "tone": "ok",
+          "label": "처리"
+        },
+        {
+          "id": "e401",
+          "kind": "end",
+          "tone": "no",
+          "label": "401"
+        },
+        {
+          "id": "e403",
+          "kind": "end",
+          "tone": "no",
+          "label": "403"
+        }
+      ],
+      "edges": [
+        {
+          "from": "req",
+          "to": "tok"
+        },
+        {
+          "from": "tok",
+          "to": "lib",
+          "label": "예"
+        },
+        {
+          "from": "tok",
+          "to": "e401",
+          "label": "아니오"
+        },
+        {
+          "from": "lib",
+          "to": "role",
+          "label": "예"
+        },
+        {
+          "from": "lib",
+          "to": "ok",
+          "label": "아니오"
+        },
+        {
+          "from": "role",
+          "to": "ok",
+          "label": "예"
+        },
+        {
+          "from": "role",
+          "to": "e403",
+          "label": "아니오"
+        }
+      ]
+    },
+    "points": [
+      "역할은 직원, 사서 둘",
+      "판단은 JWT 안의 `role` 값 하나"
+    ]
+  },
+  "data": {
+    "key": "**loans 한 줄이 대출 한 건**이다. 책과 회원은 loans가 가리키는 대상일 뿐이다.",
+    "clusters": [
+      {
+        "id": "loan",
+        "label": "대출",
+        "desc": "누가 어떤 책을 언제까지 빌렸는지 기록하는 영역이다.",
+        "tables": [
+          {
+            "name": "loans",
+            "label": "대출 기록",
+            "desc": "책 한 권을 한 번 빌린 기록이다. 반납해도 지우지 않고 상태만 바꾼다.",
+            "key": true,
+            "evidence": [
+              "apps/api/src/loan/loan.entity.ts"
+            ],
+            "columns": [
+              {
+                "name": "id",
+                "type": "bigint",
+                "pk": true,
+                "desc": "대출 번호"
+              },
+              {
+                "name": "book_id",
+                "type": "bigint",
+                "fk": "books.id",
+                "desc": "빌린 책"
+              },
+              {
+                "name": "member_id",
+                "type": "bigint",
+                "fk": "members.id",
+                "desc": "빌린 사람"
+              },
+              {
+                "name": "status",
+                "type": "varchar",
+                "desc": "대출 상태. 값은 상태 변화 섹션의 5개 중 하나",
+                "key": true
+              },
+              {
+                "name": "due_at",
+                "type": "date",
+                "desc": "반납 예정일. 대출일 + 14일"
+              },
+              {
+                "name": "rtn_at",
+                "type": "timestamp",
+                "desc": "실제 반납 시각. rtn은 return의 줄임말로 보인다",
+                "inferred": true,
+                "evidence": [
+                  "apps/api/src/loan/loan.controller.ts:22"
+                ]
+              },
+              {
+                "name": "ext_cnt",
+                "type": "int",
+                "desc": "연장 횟수. 코드에서 1 이상이면 연장 버튼을 막는다",
+                "inferred": true
+              }
+            ],
+            "sample": {
+              "id": 1031,
+              "book_id": 42,
+              "member_id": 7,
+              "status": "BORROWED",
+              "due_at": "2026-12-16",
+              "rtn_at": null,
+              "ext_cnt": 0
+            }
+          },
+          {
+            "name": "books",
+            "label": "책",
+            "desc": "책장에 있는 실물 책 한 권이다. 같은 제목이 두 권이면 두 줄이다.",
+            "evidence": [
+              "apps/api/src/loan/loan.entity.ts"
+            ],
+            "columns": [
+              {
+                "name": "id",
+                "type": "bigint",
+                "pk": true,
+                "desc": "책 번호"
+              },
+              {
+                "name": "title",
+                "type": "varchar",
+                "desc": "제목"
+              },
+              {
+                "name": "isbn",
+                "type": "varchar",
+                "desc": "국제 표준 도서 번호"
+              },
+              {
+                "name": "shelf_cd",
+                "type": "varchar",
+                "desc": "책장 위치 코드. 예: 3F-A",
+                "inferred": true
+              }
+            ],
+            "sample": {
+              "id": 42,
+              "title": "클린 코드",
+              "isbn": "9788966260959",
+              "shelf_cd": "3F-A"
+            }
+          }
+        ]
+      },
+      {
+        "id": "member",
+        "label": "회원",
+        "desc": "로그인하는 사람과 그 역할이다.",
+        "tables": [
+          {
+            "name": "members",
+            "label": "회원",
+            "desc": "직원 한 명이다. 사서도 여기 있고 role 값만 다르다.",
+            "evidence": [
+              "apps/api/src/loan/loan.entity.ts"
+            ],
+            "columns": [
+              {
+                "name": "id",
+                "type": "bigint",
+                "pk": true,
+                "desc": "회원 번호"
+              },
+              {
+                "name": "email",
+                "type": "varchar",
+                "desc": "회사 이메일. 로그인 ID"
+              },
+              {
+                "name": "role",
+                "type": "varchar",
+                "desc": "EMPLOYEE 또는 LIBRARIAN"
+              },
+              {
+                "name": "slack_id",
+                "type": "varchar",
+                "desc": "알림 DM을 받을 슬랙 사용자 ID"
+              }
+            ],
+            "sample": {
+              "id": 7,
+              "email": "jiwoo@acme.io",
+              "role": "EMPLOYEE",
+              "slack_id": "U04ABCD"
+            }
+          }
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "from": "loans",
+        "to": "books",
+        "kind": "N:1",
+        "label": "한 책은 여러 번 대출된다"
+      },
+      {
+        "from": "loans",
+        "to": "members",
+        "kind": "N:1",
+        "label": "한 회원은 여러 번 빌린다"
+      }
+    ],
+    "points": [
+      "`loans` 한 줄이 대출 한 건",
+      "책과 회원은 `loans`가 가리키는 대상"
+    ]
+  },
+  "states": {
+    "key": "**반납(RETURNED)과 분실(LOST)이 끝 상태**다. 연체에서도 반납할 수 있다.",
+    "items": [
+      {
+        "id": "loan",
+        "entity": "loans.status",
+        "title": "대출 상태",
+        "initial": "REQUESTED",
+        "states": [
+          {
+            "id": "REQUESTED",
+            "label": "신청",
+            "desc": "대출 버튼을 눌렀고 사서가 책을 건네기 전이다."
+          },
+          {
+            "id": "BORROWED",
+            "label": "대출 중",
+            "desc": "책이 직원 손에 있다. 반납일이 잡혀 있다."
+          },
+          {
+            "id": "OVERDUE",
+            "label": "연체",
+            "desc": "반납일이 지났다. 새 대출이 막힌다."
+          },
+          {
+            "id": "RETURNED",
+            "label": "반납",
+            "desc": "책이 돌아왔다.",
+            "terminal": true
+          },
+          {
+            "id": "LOST",
+            "label": "분실",
+            "desc": "책을 찾지 못해 사서가 분실로 처리했다.",
+            "terminal": true
+          }
+        ],
+        "transitions": [
+          {
+            "from": "REQUESTED",
+            "to": "BORROWED",
+            "trigger": "책 전달",
+            "actor": "사서",
+            "evidence": [
+              "apps/api/src/loan/loan.service.ts:41"
+            ]
+          },
+          {
+            "from": "BORROWED",
+            "to": "OVERDUE",
+            "trigger": "반납일 경과",
+            "actor": "연체 배치",
+            "evidence": [
+              "apps/api/src/loan/overdue.cron.ts:14"
+            ]
+          },
+          {
+            "from": "BORROWED",
+            "to": "RETURNED",
+            "trigger": "반납",
+            "actor": "사서",
+            "evidence": [
+              "apps/api/src/loan/loan.controller.ts:22"
+            ]
+          },
+          {
+            "from": "OVERDUE",
+            "to": "RETURNED",
+            "trigger": "늦은 반납",
+            "actor": "사서",
+            "evidence": [
+              "apps/api/src/loan/loan.controller.ts:22"
+            ]
+          },
+          {
+            "from": "OVERDUE",
+            "to": "LOST",
+            "trigger": "분실 처리",
+            "actor": "사서",
+            "note": "연체 30일이 넘으면 사서 화면에 버튼이 나타난다.",
+            "inferred": true
+          }
+        ]
+      }
+    ],
+    "points": [
+      "끝 상태는 반납과 분실",
+      "연체에서도 반납 가능"
+    ]
+  },
+  "api": {
+    "items": [
+      {
+        "method": "GET",
+        "path": "/books",
+        "desc": "책 검색",
+        "evidence": [
+          "apps/api/src/loan/loan.controller.ts"
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/loans",
+        "desc": "책 빌리기",
+        "evidence": [
+          "apps/api/src/loan/loan.controller.ts:14"
+        ]
+      },
+      {
+        "method": "PATCH",
+        "path": "/loans/:id/return",
+        "desc": "반납 처리",
+        "roles": [
+          "LIBRARIAN"
+        ],
+        "evidence": [
+          "apps/api/src/loan/loan.controller.ts:22"
+        ]
+      }
+    ]
+  },
+  "codemap": {
+    "key": "대출과 관련된 건 전부 **apps/api/src/loan** 한 폴더에 있다.",
+    "tree": [
+      {
+        "path": "apps/api/src/loan",
+        "role": "대출 규칙, API, 배치가 모여 있다.",
+        "key": true
+      },
+      {
+        "path": "apps/api/src/main.ts",
+        "role": "API 서버 시작점"
+      },
+      {
+        "path": "apps/web",
+        "role": "화면 코드"
+      }
+    ],
+    "tasks": [
+      {
+        "want": "대출 가능 권수를 3권에서 5권으로 바꾸고 싶다",
+        "how": "서비스의 검사 부분에서 상한 값을 바꾼다.",
+        "open": [
+          "apps/api/src/loan/loan.service.ts"
+        ]
+      },
+      {
+        "want": "연체 알림 문구를 고치고 싶다",
+        "how": "배치 파일의 메시지 문자열을 고친다.",
+        "open": [
+          "apps/api/src/loan/overdue.cron.ts"
+        ]
+      },
+      {
+        "want": "API를 하나 추가하고 싶다",
+        "how": "컨트롤러에 경로를 추가하고 서비스에 로직을 쓴다.",
+        "open": [
+          "apps/api/src/loan/loan.controller.ts",
+          "apps/api/src/loan/loan.service.ts"
+        ]
+      }
+    ],
+    "points": [
+      "대출 코드는 `apps/api/src/loan` 한 폴더"
+    ]
+  },
+  "runbook": {
+    "key": "**docker compose up** 한 번이면 DB와 Redis가 뜨고, 그다음 pnpm dev다.",
+    "local": [
+      {
+        "cmd": "docker compose up -d",
+        "desc": "PostgreSQL과 Redis를 띄운다.",
+        "status": "unverified"
+      },
+      {
+        "cmd": "pnpm install && pnpm dev",
+        "desc": "API는 3000번, 웹은 3001번 포트로 뜬다.",
+        "status": "ran",
+        "note": "`pnpm dev` 대신 `pnpm test`로 설치가 되는지만 확인했다."
+      }
+    ],
+    "env": [
+      {
+        "name": "DATABASE_URL",
+        "desc": "PostgreSQL 접속 주소",
+        "required": true
+      },
+      {
+        "name": "SLACK_BOT_TOKEN",
+        "desc": "알림 DM을 보내는 봇 토큰. 없으면 알림만 건너뛴다.",
+        "required": "알림을 보낼 때만"
+      }
+    ],
+    "deploy": [
+      {
+        "stage": "main에 머지",
+        "desc": "PR이 머지되면 시작된다.",
+        "inferred": true
+      },
+      {
+        "stage": "테스트와 빌드",
+        "desc": "테스트가 통과하면 도커 이미지를 만든다.",
+        "inferred": true
+      },
+      {
+        "stage": "운영 반영",
+        "desc": "새 이미지로 교체한다.",
+        "inferred": true
+      }
+    ],
+    "points": [
+      "`docker compose up` 후 `pnpm dev`"
+    ]
+  },
+  "glossary": {
+    "items": [
+      {
+        "term": "대출",
+        "aka": "loan",
+        "meaning": "책 한 권을 한 번 빌린 기록.",
+        "where": "loans"
+      },
+      {
+        "term": "연체",
+        "aka": "OVERDUE",
+        "meaning": "반납일이 지났는데 책이 돌아오지 않은 상태."
+      },
+      {
+        "term": "사서",
+        "aka": "LIBRARIAN",
+        "meaning": "책장 관리 담당자. 시스템에서는 관리자 역할이다."
+      },
+      {
+        "term": "배치",
+        "aka": "cron",
+        "meaning": "사람이 누르지 않아도 정해진 시각에 도는 작업."
+      },
+      {
+        "term": "잠금",
+        "aka": "lock",
+        "meaning": "같은 책에 요청이 동시에 들어올 때 하나만 통과시키는 장치."
+      },
+      {
+        "term": "DM",
+        "meaning": "슬랙에서 한 사람에게 직접 보내는 메시지."
+      },
+      {
+        "term": "ISBN",
+        "meaning": "책마다 붙는 국제 표준 번호."
+      },
+      {
+        "term": "반납 예정일",
+        "aka": "due_at",
+        "meaning": "대출일로부터 14일 뒤 날짜."
+      }
+    ]
+  },
+  "quiz": {
+    "items": [
+      {
+        "q": "연체 상태는 언제 만들어지나?",
+        "choices": [
+          "직원이 화면을 열 때",
+          "매일 09시 배치가 돌 때",
+          "사서가 버튼을 누를 때"
+        ],
+        "answer": 1,
+        "why": "연체 배치가 매일 아침 반납일이 지난 대출을 찾아 바꾼다.",
+        "section": "pitfalls"
+      },
+      {
+        "q": "직원이 동시에 빌릴 수 있는 책은 몇 권인가?",
+        "choices": [
+          "3권",
+          "1권",
+          "제한 없음"
+        ],
+        "answer": 0,
+        "why": "대출 가능 검사에서 3권을 넘으면 막는다.",
+        "section": "roles"
+      },
+      {
+        "q": "같은 책을 두 사람이 동시에 빌리려 하면?",
+        "choices": [
+          "둘 다 빌려진다",
+          "먼저 온 한 사람만 진행되고, 다른 사람은 잠시 뒤 다시 해야 한다",
+          "사서가 한 사람을 고른다"
+        ],
+        "answer": 1,
+        "why": "책마다 잠금을 걸어 요청 하나만 통과시킨다. 못 잡은 쪽은 다시 시도하라는 안내를 받는다.",
+        "section": "system"
+      },
+      {
+        "q": "책을 반납하면 그 대출 기록은 어떻게 되나?",
+        "choices": [
+          "지워진다",
+          "남고, 상태만 반납으로 바뀐다",
+          "따로 보관함으로 옮겨진다"
+        ],
+        "answer": 1,
+        "why": "기록은 지우지 않고 상태만 바꾼다.",
+        "section": "data"
+      },
+      {
+        "q": "여기서 더 진행할 수 있는 상태는?",
+        "choices": [
+          "반납",
+          "분실",
+          "연체"
+        ],
+        "answer": 2,
+        "why": "연체에서는 반납이나 분실로 더 갈 수 있다. 반납과 분실은 끝 상태다.",
+        "section": "states"
+      },
+      {
+        "q": "분실 처리는 누가 하나?",
+        "choices": [
+          "사서",
+          "직원",
+          "배치"
+        ],
+        "answer": 0,
+        "why": "사서만 할 수 있다.",
+        "section": "roles"
+      },
+      {
+        "q": "직원이 쓰는 웹 화면이 직접 요청을 보내는 곳은?",
+        "choices": [
+          "API 서버",
+          "데이터베이스",
+          "슬랙"
+        ],
+        "answer": 0,
+        "why": "데이터베이스와 슬랙은 API 서버 뒤에 있다.",
+        "section": "system"
+      },
+      {
+        "q": "책을 늦게 돌려준 직원은 그 사실을 어떻게 알게 되나?",
+        "choices": [
+          "화면에 빨간 표시만 뜬다",
+          "슬랙 DM이 온다",
+          "사서가 직접 연락한다"
+        ],
+        "answer": 1,
+        "why": "연체 배치가 상태를 연체로 바꾸면서 슬랙 DM을 보낸다.",
+        "section": "flows"
+      },
+      {
+        "q": "어느 날 아침 연체 배치가 멈췄다. 무슨 일이 생기나?",
+        "choices": [
+          "사서에게 경고가 간다",
+          "그날은 연체 처리도 알림도 없고, 아무도 모른다",
+          "직원이 화면을 열 때 대신 계산된다"
+        ],
+        "answer": 1,
+        "why": "연체 판정은 배치만 하고, 배치 실패를 알려 주는 장치가 없다.",
+        "section": "pitfalls"
+      }
+    ]
+  },
+  "unknowns": [
+    {
+      "q": "분실한 책의 변상 규칙이 있는가?",
+      "why": "코드에는 상태만 있고 금액 처리가 없다.",
+      "ask": "사서 또는 총무팀"
+    }
+  ],
+  "coverage": {
+    "found": {
+      "tables": 3,
+      "endpoints": 3,
+      "screens": 5,
+      "roles": 2,
+      "stateMachines": 1,
+      "mechanisms": []
+    },
+    "how": "엔티티 파일의 @Entity 3개, 컨트롤러 데코레이터 3개, app 폴더의 page 5개, Role enum 값 2개, status enum 1개를 셌다. 전역 pipe, filter, interceptor와 validator, 공통 모듈을 찾았으나 컨트롤러마다 직접 처리해 따로 설명할 공통 메커니즘은 없었다.",
+    "omitted": [],
+    "audit": {
+      "by": "서브에이전트",
+      "checked": "process 2, flows 2, gate",
+      "fixed": "409 경로 누락 1건",
+      "open": []
+    }
+  },
+  "pitfalls": {
+    "key": "**연체 배치가 멈추면 아무도 모른다.** 알림도 로그 경보도 없다.",
+    "items": [
+      {
+        "title": "연체 배치 실패를 알려 주는 장치가 없다",
+        "what": "배치가 예외로 죽으면 그날 연체 처리와 슬랙 DM이 모두 빠지고, 다음 날 그냥 다시 돈다.",
+        "impact": "연체 알림이 하루 늦는다. 장애로 보이지 않아 놓치기 쉽다.",
+        "evidence": [
+          "apps/api/src/loan/overdue.cron.ts:8"
+        ],
+        "checked": "read",
+        "key": true
+      },
+      {
+        "title": "잠금은 10초 뒤 저절로 풀린다",
+        "what": "대출 가능 검사가 10초보다 오래 걸리면 두 번째 요청이 통과할 수 있다.",
+        "impact": "같은 책이 두 사람에게 대출될 수 있다.",
+        "evidence": [
+          "apps/api/src/loan/loan.service.ts:22"
+        ],
+        "checked": "read"
+      }
+    ],
+    "points": [
+      "연체 배치가 멈춰도 경보가 없음"
+    ]
+  }
+}

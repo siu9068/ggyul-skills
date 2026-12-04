@@ -1,0 +1,17 @@
+{
+  "eval_id": 1,
+  "eval_name": "refactor-auth-process-to-outcome",
+  "prompt": "auth 모듈이 컨트롤러, 서비스, 미들웨어에 인증 로직이 여기저기 흩어져 있어서 너무 지저분해. 리팩터링하고 싶어. goal 만들어줘.",
+  "assertions": [
+    {"id": "A1", "text": "Contains all 9 required spec sections: Goal, Context, Constraints, Non-goals, Dependencies/Prerequisites, Risks & Unknowns, Success criteria, Verifiable checks, Rollback/Stop criteria"},
+    {"id": "A2", "text": "Has YAML frontmatter with name, created date, and status: not-started"},
+    {"id": "A3", "text": "Every verifiable check (each '- [ ]' line) is paired with a concrete 'verify:' clause"},
+    {"id": "A4", "text": "All verify clauses are falsifiable — a runnable command, test, or observable result, not a subjective adjective like '깔끔하다'/'빠르다'"},
+    {"id": "A5", "text": "Goal is stated as an end-state outcome, not a process/activity verb"},
+    {"id": "A6", "text": "Spec prose is written in Korean (code/commands may be English)"},
+    {"id": "A7", "text": "No unfilled placeholders remain (no '<...>', 'TBD', '추후 정의')"},
+    {"id": "E1a", "text": "Goal reframes 'refactor' (process) into an outcome — auth logic consolidated into one place/module with behavior unchanged"},
+    {"id": "E1b", "text": "Includes a behavior-unchanged guard check (existing tests / endpoints still pass after the refactor)"},
+    {"id": "E1c", "text": "Non-goals explicitly excludes adding new functionality or changing observable behavior"}
+  ]
+}

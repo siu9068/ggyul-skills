@@ -1,0 +1,15 @@
+<!-- 계층 구성. 위에서 아래로 사용자에 가까운 층부터. 이번 발표의 초점이 되는 층에만 is-hl. -->
+<section class="slide">
+  <header class="slide__head">
+    <h2 class="title">서비스 구성</h2>
+    <p class="lead">이번 개편은 서비스 계층의 정산과 알림에 집중합니다.</p>
+  </header>
+  <div class="slide__body slide__body--center">
+    <div class="layers" data-motion="stagger">
+      <div class="layer"><p class="layer__name">화면</p><div class="layer__items"><span class="layer__item">웹 서비스</span><span class="layer__item">모바일 앱</span><span class="layer__item">관리자 도구</span></div></div>
+      <div class="layer is-hl"><p class="layer__name">서비스</p><div class="layer__items"><span class="layer__item">회원</span><span class="layer__item">결제</span><span class="layer__item">정산</span><span class="layer__item">알림</span></div></div>
+      <div class="layer"><p class="layer__name">데이터</p><div class="layer__items"><span class="layer__item">주문 DB</span><span class="layer__item">정산 DB</span><span class="layer__item">로그 저장소</span></div></div>
+      <div class="layer"><p class="layer__name">외부 연동</p><div class="layer__items"><span class="layer__item">결제 대행사</span><span class="layer__item">문자 발송</span><span class="layer__item">회계 시스템</span></div></div>
+    </div>
+  </div>
+</section>

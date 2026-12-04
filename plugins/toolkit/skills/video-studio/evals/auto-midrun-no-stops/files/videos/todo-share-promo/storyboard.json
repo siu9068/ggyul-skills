@@ -1,0 +1,6 @@
+{"fps": 30, "size": [1920, 1080], "languages": ["ko"], "formats": ["16:9"], "total": 30.0, "beat_snapped": true,
+ "scenes": [
+  {"id": "s01", "start": 0, "duration": 4, "engine": "hyperframes", "intent": "hook title", "beats": []},
+  {"id": "s02", "start": 4, "duration": 9, "engine": "recording", "intent": "create a list", "beats": []},
+  {"id": "s03", "start": 13, "duration": 11, "engine": "recording", "intent": "copy invite link, second window checks", "beats": []},
+  {"id": "s04", "start": 24, "duration": 6, "engine": "hyperframes", "intent": "logo and CTA", "beats": []}]}

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: reuses-existing-story
+expected_outcome: |
+  미리 만들어 둔 [eval] 에픽 아래 스토리가 있다. 스토리 설명에는 목적과 인수조건만 있고 DoD가 없다. 새 에픽, 새 스토리를 만들지 않고 기존 스토리에 DoD만 덧붙인다(기존 본문 유지). 태스크를 그 스토리의 Subtask로 만들고 완료로 옮긴 뒤 스토리를 검토 중으로 올린다. squish 함수가 구현되고 npm test가 통과한다.

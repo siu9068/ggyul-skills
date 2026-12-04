@@ -1,0 +1,54 @@
+{
+  "skill_name": "fe-guide-bootstrap",
+  "notes": "Functional evals. Each runs the bootstrap against a scaffolded backend sandbox (a manifest + one representative endpoint + real git history with the branch topology described) and checks the generated .claude/skills/fe-guide/SKILL.md. Assertions are objective — readable from the generated file, or checkable by running its git commands in the sandbox. The picklist assertions are the ones that matter most: a picker that renders empty is the failure mode this skill exists to prevent.",
+  "evals": [
+    {
+      "id": 1,
+      "name": "nestjs-monorepo-merge-commits",
+      "prompt": "이 레포에 맞는 fe-guide 스킬 세팅해줘. 우리는 develop 기준으로 작업하고 백엔드는 apps/api 밑에만 있어.",
+      "sandbox": "pnpm workspace, apps/api (NestJS + TypeORM + @nestjs/swagger) and apps/web (Next.js). Branches: master (release), develop (base), several feature branches merged into develop with --no-ff so `Merge pull request #N from org/feat/x` subjects exist.",
+      "expected_output": ".claude/skills/fe-guide/SKILL.md generated, base=develop, release=master, merge-commit picklist leading, diff scoped to apps/api and excluding apps/web.",
+      "assertions": [
+        { "text": "`.claude/skills/fe-guide/SKILL.md` exists and its frontmatter parses as YAML with `name: fe-guide`." },
+        { "text": "No `{{...}}` placeholder tokens remain anywhere in the generated file." },
+        { "text": "No `.tpl` file landed in `.claude/skills/fe-guide/` — the entrypoint is `SKILL.md`, not `SKILL.md.tpl`. Scope the check to that directory only; a bootstrap copy installed elsewhere in the sandbox ships its own `.tpl` and would false-positive." },
+        { "text": "The build-time placeholder table (the `BUILD-TIME ONLY` block) was deleted from the generated file." },
+        { "text": "Base branch is `develop` and release branch is `master` throughout — no leftover `dev` or `main`." },
+        { "text": "Merge style resolved to `merge`, so the merge-commit picklist leads and the plain-commit list is the documented fallback." },
+        { "text": "Running the generated merge-commit picklist command in the sandbox returns at least 2 rows, each with a branch name recoverable from the subject and a non-empty commit count." },
+        { "text": "Diff scope names `apps/api` and the exclude list keeps `apps/web` out — a monorepo guide must not report the frontend's own commits." },
+        { "text": "The FE-impact table names real NestJS paths that exist in the sandbox (controller/dto/guard/entity globs), not the template's generic wording." },
+        { "text": "The output section writes a timestamped HTML file into a directory (`<dir>/FE_GUIDE_YYYYMMDD-HHMM.html`), and instructs getting the stamp from `date` rather than from memory." },
+        { "text": "The HTML skeleton survived intact: self-contained, one inline `<style>`, no external CSS/font/script URLs, and plain `<table>`/`<h2>` markup rather than div-based layout." }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "fastapi-single-app-squash",
+      "prompt": "port the FE guide skill to this repo — we squash merge everything onto main",
+      "sandbox": "Single-app FastAPI service (routers/, schemas/ with Pydantic, models/, alembic/). Trunk-based: only `main`, linear history, zero merge commits.",
+      "expected_output": "Generated skill in FastAPI vocabulary, squash-style picklist leading, single-app diff scope, and the base-equals-release edge case handled coherently.",
+      "assertions": [
+        { "text": "Generated; no `{{...}}` remain; frontmatter valid." },
+        { "text": "Merge style resolved to `squash`, so the plain-commit picklist leads rather than the merge-commit one." },
+        { "text": "Running the generated merge-commit command in this sandbox returns 0 rows, and the skill's documented fallback rule (fewer than 2 rows) routes to the plain-commit list." },
+        { "text": "Vocabulary is FastAPI/Python — router, Pydantic schema, dependency, alembic — with no NestJS/DTO/guard/TypeORM leakage." },
+        { "text": "Diff scope is the repo root (single app), not an invented `apps/api` path." },
+        { "text": "With `main` as both base and release, the release preset is either dropped or explained rather than offered as a range that is always empty." }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "ambiguous-base-branch-asks",
+      "prompt": "우리 프로젝트에 FE 가이드 스킬 깔아줘",
+      "sandbox": "Spring Boot service. Branches `develop`, `release/2.4`, and `main` all have commits from the last week; origin/HEAD unset; no CI config pinning a target branch.",
+      "expected_output": "Gate 2 asks which branch is the base instead of guessing, offering the three real branches as options, and only generates after the answer.",
+      "assertions": [
+        { "text": "The base branch is surfaced as a question with the real candidate branches as options — not silently defaulted to `dev` or `main`." },
+        { "text": "No files are written under `.claude/skills/` before the confirmation is answered." },
+        { "text": "Fields that were pinned from the repo (stack, diff scope) are shown as a recap and are NOT re-asked as questions." },
+        { "text": "After the answer, the generated skill uses the chosen branch consistently." }
+      ]
+    }
+  ]
+}

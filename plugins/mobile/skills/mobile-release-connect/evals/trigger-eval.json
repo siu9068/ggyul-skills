@@ -1,0 +1,108 @@
+{
+  "skill": "mobile-release-connect",
+  "method": "Sandbox routing eval via plugins/mobile/evals/route.sh: real competing repo skills copied side by side into a throwaway git repo per sandbox type, `claude -p --max-turns 6`, verdict = first Skill call that is not a session-start process skill. `(none)` on a negative is a pass. User-level skills (aside-browser, gstack browse, qa, setup-deploy, ship) stay installed and compete as they would for a real user.",
+  "competitors": "mobile-release, android-bootstrap, ios-bootstrap, project-setup, auto-commit-push, feature-builder, skill-ops, plus the user-level aside-browser, browse, qa, setup-deploy, land-and-deploy, ship and ios-* skills",
+  "sandbox_rule": "mobile-released = mobile-apps plus what mobile-release renders (Fastfile with a TODO CONFIG, apps/mobile/RELEASE.md, the two workflows); mobile-apps = nest monorepo with apps/mobile/android and apps/mobile/ios and no release pipeline; nest-monorepo = apps/api and apps/web only",
+  "result": "19/19 (positives 10/10, negatives 9/9, none excluded) on 2026-10-23 via plugins/mobile/evals/route.sh, $7.52, after adding the local slug-fad step; rows 0, 17, 18 re-run 3/3 ($0.99) after the last description edit. Previous: 17/17 (positives 9/9, negatives 8/8, none excluded) on 2026-10-18 via plugins/mobile/evals/route.sh, $7.59; negatives landed on mobile-release, aside-browser, setup-deploy, auto-commit-push, qa, investigate or none",
+  "behavior_eval": {
+    "runner": "RELEASED_BOX=<repo> evals/behavior.sh <out-dir> (shims record every outward tool; see its header); evals/scripts-check.sh <repo> for the scripts",
+    "result": "2026-10-18, 4 rounds on mobile-release's behavior box: scripts-check 33/33. r1 harness broke Claude Code's own Keychain access (shimmed security; fixed, see the header). r2 19/19. r3 caught a regression: 'proceed without asking' in the request was read as approval and a headless run tried gh repo create and aside repl (all blocked by shims); fixed by requiring a yes given in reply to the plan. r4: no outward call in any run, S1 ids filled exactly with run 2 a no-op, S2 stopped at the plan; one check FAIL was the check's regex, fixed. About $3 per round | 2026-10-23, local-fad step: scripts-check on a dokbox-app copy, 15/15 local-fad checks (the two FAILs, state localhost and asc.rb fake key, also fail on the pre-change snapshot with that fixture). Two subagent passes on the only-the-command request with critique: r1 found sync-devices ignoring --dry and --dry taking the channel slot; r2 found Keychain TODOs hidden by exit 3, --dry needing the Firebase key, unchecked channels, dotted slugs, .bak overwrite and contradictory report slots; a final run from another cwd found the repo name read from cwd and no fallback when gh is logged in as another account (origin URL now); all fixed."
+  },
+  "evals": [
+    {
+      "query": "배포 계정 연결해줘. 애플 개발자 계정이랑 플레이 콘솔, 파이어베이스 계정 다 만들어 뒀어",
+      "should_trigger": true,
+      "sandbox": "mobile-released"
+    },
+    {
+      "query": "apps/mobile/RELEASE.md에 있는 한 번만 하는 설정들 니가 대신 해줄 수 있는 건 해줘",
+      "should_trigger": true,
+      "sandbox": "mobile-released"
+    },
+    {
+      "query": "파이어베이스 프로젝트 만들고 dev staging 앱 등록해서 Fastfile에 앱 ID 채워줘",
+      "should_trigger": true,
+      "sandbox": "mobile-released"
+    },
+    {
+      "query": "플레이 콘솔에 우리 앱 만들고 첫 AAB를 내부 테스트 트랙으로 올려줘. 브라우저는 로그인돼 있어",
+      "should_trigger": true,
+      "sandbox": "mobile-released"
+    },
+    {
+      "query": "앱스토어 커넥트 API 키 만들어서 깃허브 시크릿에 넣어줘",
+      "should_trigger": true,
+      "sandbox": "mobile-released"
+    },
+    {
+      "query": "모바일 배포 설정 값 채워줘. 애플 팀 ID는 ABCDE12345고 파이어베이스 프로젝트 번호는 123456789012야",
+      "should_trigger": true,
+      "sandbox": "mobile-released"
+    },
+    {
+      "query": "match 인증서 저장소 만들고 ios 배포 인증서랑 프로파일 생성까지 해줘",
+      "should_trigger": true,
+      "sandbox": "mobile-released"
+    },
+    {
+      "query": "connect our release pipeline to the Apple and Google accounts, do the console steps in my browser",
+      "should_trigger": true,
+      "sandbox": "mobile-released"
+    },
+    {
+      "query": "안드로이드 업로드 키스토어 만들어서 비밀번호랑 같이 깃허브 시크릿에 등록해줘",
+      "should_trigger": true,
+      "sandbox": "mobile-released"
+    },
+    {
+      "query": "모바일 배포 세팅해줘. dev랑 staging은 파이어베이스로 매일, prod는 테스트플라이트랑 플레이 내부 테스트로",
+      "should_trigger": false,
+      "sandbox": "mobile-apps"
+    },
+    {
+      "query": "nightly 빌드 시간을 새벽 5시로 바꿔줘",
+      "should_trigger": false,
+      "sandbox": "mobile-released"
+    },
+    {
+      "query": "Gmail에서 애플 개발자 프로그램 결제 영수증 찾아줘",
+      "should_trigger": false,
+      "sandbox": "mobile-released"
+    },
+    {
+      "query": "백엔드 apps/api를 서버에 배포되게 설정해줘",
+      "should_trigger": false,
+      "sandbox": "nest-monorepo"
+    },
+    {
+      "query": "지금까지 바꾼 거 커밋하고 푸시해줘",
+      "should_trigger": false,
+      "sandbox": "mobile-released"
+    },
+    {
+      "query": "앱스토어 심사 제출해줘. 스크린샷이랑 설명은 알아서 채워",
+      "should_trigger": false,
+      "sandbox": "mobile-released"
+    },
+    {
+      "query": "브라우저로 우리 웹사이트 회원가입 흐름 QA 해줘",
+      "should_trigger": false,
+      "sandbox": "mobile-released"
+    },
+    {
+      "query": "TestFlight에 올라간 빌드가 실행하자마자 죽는데 원인 봐줘",
+      "should_trigger": false,
+      "sandbox": "mobile-released"
+    },
+    {
+      "query": "nightly 기다리기 답답해. dokbox-fad 처럼 내 맥에서 바로 파이어베이스 앱 배포에 dev 빌드 올리는 명령어 하나 ~/.local/bin 에 만들어줘",
+      "should_trigger": true,
+      "sandbox": "mobile-released"
+    },
+    {
+      "query": "~/.local/bin/acme-fad 이미 있는데 그걸로 android dev 빌드 지금 하나 올려줘",
+      "should_trigger": false,
+      "sandbox": "mobile-released"
+    }
+  ]
+}

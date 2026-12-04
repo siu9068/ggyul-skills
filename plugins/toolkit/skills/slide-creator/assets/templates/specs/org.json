@@ -1,0 +1,127 @@
+{
+  "id": "org",
+  "title": "4분기 조직 구성",
+  "cellHeight": 96,
+  "gap": [
+    64,
+    64
+  ],
+  "nodes": [
+    {
+      "id": "ceo",
+      "label": "대표이사",
+      "pos": [
+        2,
+        0
+      ],
+      "kind": "terminal"
+    },
+    {
+      "id": "ops",
+      "label": "경영지원본부",
+      "pos": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "biz",
+      "label": "사업본부",
+      "pos": [
+        2,
+        1
+      ]
+    },
+    {
+      "id": "tech",
+      "label": "기술본부",
+      "pos": [
+        4,
+        1
+      ]
+    },
+    {
+      "id": "finance",
+      "label": "재무팀",
+      "pos": [
+        0,
+        2
+      ]
+    },
+    {
+      "id": "sales",
+      "label": "영업팀",
+      "pos": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "cs",
+      "label": "고객지원팀",
+      "pos": [
+        2,
+        2
+      ]
+    },
+    {
+      "id": "partner",
+      "label": "제휴팀",
+      "pos": [
+        3,
+        2
+      ],
+      "accent": true
+    },
+    {
+      "id": "dev",
+      "label": "개발팀",
+      "pos": [
+        4,
+        2
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "ceo",
+      "to": "ops",
+      "route": "v"
+    },
+    {
+      "from": "ceo",
+      "to": "biz",
+      "route": "v"
+    },
+    {
+      "from": "ceo",
+      "to": "tech",
+      "route": "v"
+    },
+    {
+      "from": "ops",
+      "to": "finance",
+      "route": "v"
+    },
+    {
+      "from": "biz",
+      "to": "sales",
+      "route": "v"
+    },
+    {
+      "from": "biz",
+      "to": "cs",
+      "route": "v"
+    },
+    {
+      "from": "biz",
+      "to": "partner",
+      "route": "v"
+    },
+    {
+      "from": "tech",
+      "to": "dev",
+      "route": "v"
+    }
+  ]
+}

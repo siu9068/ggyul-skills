@@ -1,0 +1,25 @@
+{
+  "skill_set": ["fastapi-bootstrap", "fastapi-domain-module", "fastapi-migration"],
+  "method": "side-by-side routing eval — real competing skills installed in a throwaway sandbox, `claude -p --output-format stream-json --max-turns 6 --model opus`, record the first non-meta Skill call",
+  "competitors": ["nestjs-bootstrap", "nestjs-domain-module", "nestjs-migration", "nextjs-bootstrap", "api-creator-bootstrap", "bootstrap (fastapi-aws-serverless)"],
+  "sandbox_rule": "run each query in a sandbox seeded to match the project it presumes; a FastAPI-seeded sandbox flips the NestJS negatives, and --max-turns 3 starves the Skill call because the model explores the seeded repo first",
+  "result": "16/16 on 2026-12-02 with `bash evals/run.sh` (16/16 on 2026-08-21 before the runner was committed)",
+  "evals": [
+    {"query": "새 프로젝트 시작하는데 fastapi로 백엔드 세팅해줘. postgres 쓸거고 도커로 돌릴거야", "expect": "fastapi-bootstrap", "sandbox": "python"},
+    {"query": "bootstrap a new async FastAPI service with sqlalchemy 2.0 and alembic, admin이랑 client api 분리되게", "expect": "fastapi-bootstrap", "sandbox": "python"},
+    {"query": "apps/api 에 파이썬 api 서버 하나 만들어줘. 우리 백엔드 컨벤션 그대로", "expect": "fastapi-bootstrap", "sandbox": "python"},
+    {"query": "python fastapi로 api 서버 처음부터 세팅해줘. uv 쓰고 mypy strict 로 갈거야", "expect": "fastapi-bootstrap", "sandbox": "python"},
+    {"query": "지금 fastapi 프로젝트에 order 도메인 추가해줘. admin이랑 client 라우터 둘 다 필요해", "expect": "fastapi-domain-module", "sandbox": "python"},
+    {"query": "add a product resource to our fastapi api — a table with name and price, plus the admin list endpoint", "expect": "fastapi-domain-module", "sandbox": "python"},
+    {"query": "User 모델에 phone 컬럼 추가했는데 alembic 마이그레이션 만들어줘", "expect": "fastapi-migration", "sandbox": "python"},
+    {"query": "sqlalchemy 모델 몇 개 바꿨어. revision 하나 떠주고 drop 같은 위험한 거 있는지도 봐줘", "expect": "fastapi-migration", "sandbox": "python"},
+    {"query": "새 nestjs 프로젝트 세팅해줘. fastify랑 typeorm 쓸거야", "expect": "nestjs-bootstrap", "sandbox": "python"},
+    {"query": "nest 프로젝트에 user 모듈 추가해줘. admin/client 둘 다", "expect": "nestjs-domain-module", "sandbox": "nest"},
+    {"query": "엔티티에 컬럼 하나 넣었는데 typeorm 마이그레이션 생성해줘", "expect": "nestjs-migration", "sandbox": "nest"},
+    {"query": "next.js 프론트 초기 세팅해줘. tailwind랑 shadcn으로", "expect": "nextjs-bootstrap", "sandbox": "python"},
+    {"query": "aws 람다에 올릴 서버리스 fastapi 프로젝트 만들어줘. api gateway 붙여서", "expect": "bootstrap", "sandbox": "python"},
+    {"query": "이 백엔드 레포에 api-creator 스킬 우리 컨벤션대로 뽑아서 깔아줘", "expect": "api-creator-bootstrap", "sandbox": "nest"},
+    {"query": "우리 flask 앱을 fastapi로 갈아엎으려는데 라우팅 코드 옮기는 것부터 도와줘", "expect": "NONE", "sandbox": "python"},
+    {"query": "django 프로젝트에 새 앱 하나 추가하고 모델 만들어줘", "expect": "NONE", "sandbox": "python"}
+  ]
+}

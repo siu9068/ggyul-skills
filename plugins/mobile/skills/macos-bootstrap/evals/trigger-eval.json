@@ -1,0 +1,95 @@
+{
+  "skill": "macos-bootstrap",
+  "method": "Sandbox routing eval via plugins/mobile/evals/route.sh: the real competing skills copied side by side into a throwaway git repo per sandbox type, `claude -p --max-turns 6`, verdict = first Skill call that is not a session-start process skill. `(none)` on a negative is a pass.",
+  "competitors": "ios-bootstrap, android-bootstrap, macos-screen-creator-bootstrap, macos-release, project-setup, nextjs-bootstrap, nestjs-bootstrap, ios-screen-creator-bootstrap, native-design-system-import, mobile-release, skill-ops, plus the user-level gstack ios-* skills",
+  "result": "17/17 on 2026-10-19 after the description named macos-screen-creator-bootstrap, native-design-system-import and macos-release as negatives, with those two in the field; 17/17 earlier the same day",
+  "sandbox_rule": "empty = CLAUDE.md only; nest-monorepo = pnpm workspace with apps/api (Nest, /ping), apps/web, packages/contracts, root .env.example; ios-existing = nest-monorepo plus a minimal iOS app at apps/mobile/ios",
+  "evals": [
+    {
+      "query": "네이티브 macOS 앱을 Swift 6, SwiftUI, XcodeGen으로 처음부터 스캐폴딩해줘. standalone으로",
+      "should_trigger": true,
+      "sandbox": "empty",
+      "note": "positive control: restates the skill's scope"
+    },
+    {
+      "query": "맥북에서 쓸 SwiftUI 앱 하나 새로 세팅해줘",
+      "should_trigger": true,
+      "sandbox": "empty"
+    },
+    {
+      "query": "macOS 앱 프로젝트 만들어줘. 프로젝트 파일은 xcodegen으로 관리하고 싶어",
+      "should_trigger": true,
+      "sandbox": "empty"
+    },
+    {
+      "query": "모노레포에 맥 앱 추가해줘. 백엔드는 apps/api에 이미 있어",
+      "should_trigger": true,
+      "sandbox": "nest-monorepo"
+    },
+    {
+      "query": "bootstrap a native macOS app in this repo, swift 6, it should call our nest api on localhost",
+      "should_trigger": true,
+      "sandbox": "nest-monorepo"
+    },
+    {
+      "query": "iOS 앱은 apps/mobile/ios에 이미 있어. 이제 맥 전용 데스크톱 앱도 따로 깔아줘",
+      "should_trigger": true,
+      "sandbox": "ios-existing"
+    },
+    {
+      "query": "scaffold a Mac SwiftUI app with a sidebar window, it will go to the Mac App Store later so keep it sandboxed",
+      "should_trigger": true,
+      "sandbox": "empty"
+    },
+    {
+      "query": "사내에서 쓸 맥용 데스크톱 툴을 스위프트로 처음부터 만들고 싶어. 프로젝트 세팅부터 해줘",
+      "should_trigger": true,
+      "sandbox": "empty"
+    },
+    {
+      "query": "iOS 앱 새로 세팅해줘. SwiftUI로, xcodegen 써서",
+      "should_trigger": false,
+      "sandbox": "empty"
+    },
+    {
+      "query": "아이폰이랑 아이패드용 앱 만들어줘. 맥에서는 Designed for iPad로 돌기만 하면 돼",
+      "should_trigger": false,
+      "sandbox": "empty"
+    },
+    {
+      "query": "새 프로젝트 세팅해줘: nestjs 백엔드, next 웹, 그리고 맥 앱까지 한번에",
+      "should_trigger": false,
+      "sandbox": "empty"
+    },
+    {
+      "query": "electron으로 데스크톱 앱 만들어줘. 윈도우랑 맥 둘 다 되게",
+      "should_trigger": false,
+      "sandbox": "empty"
+    },
+    {
+      "query": "tauri로 맥 앱 프로젝트 시작하고 싶어. 프론트는 react",
+      "should_trigger": false,
+      "sandbox": "empty"
+    },
+    {
+      "query": "기존 iOS 앱을 Mac Catalyst로 맥에서도 돌게 해줘",
+      "should_trigger": false,
+      "sandbox": "ios-existing"
+    },
+    {
+      "query": "안드로이드 앱 새로 세팅해줘. 코틀린이랑 컴포즈로",
+      "should_trigger": false,
+      "sandbox": "empty"
+    },
+    {
+      "query": "iOS 앱 테스트플라이트 자동 업로드 배포 파이프라인 깔아줘",
+      "should_trigger": false,
+      "sandbox": "ios-existing"
+    },
+    {
+      "query": "apps/mobile/ios 코드 컨벤션 읽어서 화면 생성 스킬이랑 컴포넌트 체커 만들어줘",
+      "should_trigger": false,
+      "sandbox": "ios-existing"
+    }
+  ]
+}

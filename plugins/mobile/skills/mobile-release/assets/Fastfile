@@ -1,0 +1,404 @@
+# Release lanes written by mobile:mobile-release. Run them from {{MOBILE_DIR_LABEL}}, the directory that holds fastlane/:
+#
+# >>> android
+# >>> staging
+#   bundle exec fastlane android firebase env:dev        dev or staging APK to Firebase App Distribution
+# <<< staging
+# >>> no_staging
+#   bundle exec fastlane android firebase env:dev        dev APK to Firebase App Distribution
+# <<< no_staging
+#   bundle exec fastlane android play                    prod AAB to the Google Play internal track
+# <<< android
+# >>> ios
+# >>> staging
+#   bundle exec fastlane ios firebase envs:dev,staging   ad hoc IPAs to Firebase App Distribution
+# <<< staging
+# >>> no_staging
+#   bundle exec fastlane ios firebase envs:dev           ad hoc IPA to Firebase App Distribution
+# <<< no_staging
+#   bundle exec fastlane ios testflight                  App Store IPA to TestFlight
+#   bundle exec fastlane ios certs                       once, on a Mac: signing assets into the match repo
+#   bundle exec fastlane ios sync_devices                after new iPhone testers register in Firebase
+# <<< ios
+#
+# upload:false on a build lane builds and checks without uploading. Secrets come from the environment
+# (GitHub secrets on CI); RELEASE.md lists each one. Lane code runs in fastlane/ and actions run in its
+# parent, so every path below is made absolute from mobile_dir.
+
+skip_docs
+
+CONFIG = {
+  # Layout and channels, decided when mobile-release ran. Paths are relative to the directory that holds
+  # fastlane/. Each channel names the Gradle variant or Xcode configuration that builds it and the app id
+  # it carries. *_api_* names the build setting that holds the API host; "" means the app has none and the
+  # host check is skipped. mobile-release's verify.sh and mobile-release-connect read these lines.
+  # >>> android
+  android_dir: "{{ANDROID_DIR}}",
+  android_module: "{{ANDROID_MODULE}}",
+  android_dev_variant: "{{ANDROID_DEV_VARIANT}}",
+  # >>> staging
+  android_staging_variant: "{{ANDROID_STAGING_VARIANT}}",
+  # <<< staging
+  android_prod_variant: "{{ANDROID_PROD_VARIANT}}",
+  android_dev_id: "{{ANDROID_DEV_ID}}",
+  # >>> staging
+  android_staging_id: "{{ANDROID_STAGING_ID}}",
+  # <<< staging
+  android_id: "{{ANDROID_ID}}",
+  android_api_field: "{{ANDROID_API_FIELD}}",
+  # <<< android
+  # >>> ios
+  ios_dir: "{{IOS_DIR}}",
+  ios_project: "{{IOS_PROJECT}}",
+  ios_workspace: "{{IOS_WORKSPACE}}",
+  ios_scheme: "{{IOS_SCHEME}}",
+  ios_target: "{{IOS_TARGET}}",
+  ios_xcodegen: "{{IOS_XCODEGEN}}",
+  ios_cocoapods: "{{IOS_COCOAPODS}}",
+  ios_dev_config: "{{IOS_DEV_CONFIG}}",
+  # >>> staging
+  ios_staging_config: "{{IOS_STAGING_CONFIG}}",
+  # <<< staging
+  ios_prod_config: "{{IOS_PROD_CONFIG}}",
+  ios_dev_id: "{{IOS_DEV_ID}}",
+  # >>> staging
+  ios_staging_id: "{{IOS_STAGING_ID}}",
+  # <<< staging
+  ios_id: "{{IOS_ID}}",
+  ios_api_key: "{{IOS_API_KEY}}",
+  # <<< ios
+  # Filled during the one-time setup in RELEASE.md. A lane stops while a value it needs is TODO.
+  apple_team_id: "{{APPLE_TEAM_ID}}",
+  match_git_url: "{{MATCH_GIT_URL}}",
+  firebase_project_number: "{{FIREBASE_PROJECT_NUMBER}}",
+  firebase_app_ids: {
+    # >>> android
+    "android-dev" => "{{FIREBASE_ANDROID_DEV}}",
+    # >>> staging
+    "android-staging" => "{{FIREBASE_ANDROID_STAGING}}",
+    # <<< staging
+    # <<< android
+    # >>> ios
+    "ios-dev" => "{{FIREBASE_IOS_DEV}}",
+    # >>> staging
+    "ios-staging" => "{{FIREBASE_IOS_STAGING}}",
+    # <<< staging
+    # <<< ios
+  },
+  # >>> staging
+  firebase_groups: { "dev" => "{{GROUP_DEV}}", "staging" => "{{GROUP_STAGING}}" },
+  # <<< staging
+  # >>> no_staging
+  firebase_groups: { "dev" => "{{GROUP_DEV}}" },
+  # <<< no_staging
+  # Play accepts only draft releases until one release has been rolled out in Play Console. CI can only
+  # upload after the first AAB went up by hand (RELEASE.md, Google Play), so roll that one out too.
+  play_release_status: "completed"
+}.freeze
+
+# >>> staging
+CHANNELS = %w[dev staging].freeze
+# <<< staging
+# >>> no_staging
+CHANNELS = %w[dev].freeze
+# <<< no_staging
+
+def mobile_dir
+  File.expand_path("..", Dir.pwd)
+end
+
+def setting(*path)
+  value = CONFIG.dig(*path).to_s
+  if value.empty? || value == "TODO"
+    UI.user_error!("Fastfile CONFIG #{path.join('.')} is still TODO; fill it in (RELEASE.md, one-time setup)")
+  end
+  value
+end
+
+# >>> staging
+# The app id a channel carries: prod is the store id, dev and staging their own.
+# <<< staging
+# >>> no_staging
+# The app id a channel carries: prod is the store id, dev its own.
+# <<< no_staging
+def app_id(platform, env)
+  CONFIG.fetch(env == "prod" ? :"#{platform}_id" : :"#{platform}_#{env}_id")
+end
+
+def require_env!(*names)
+  missing = names.flatten.select { |name| ENV[name].to_s.strip.empty? }
+  return if missing.empty?
+
+  UI.user_error!("Missing environment variables: #{missing.join(', ')} (RELEASE.md says where each comes from)")
+end
+
+def channels(value)
+  list = value.to_s.split(",").map(&:strip).reject(&:empty?)
+  unknown = list - CHANNELS
+  UI.user_error!("Channel must be one of #{CHANNELS.join(', ')}, got #{value.inspect}") if list.empty? || unknown.any?
+  list
+end
+
+def upload?(options)
+  options[:upload].to_s != "false"
+end
+
+# Epoch minutes: grows across channels, platforms and workflows with no stored state, and stays under
+# Play's 2,100,000,000 versionCode cap. BUILD_NUMBER overrides it, e.g. to re-sign the same build after
+# new iPhones were registered (Firebase only notifies testers when the build number changes).
+def build_number
+  ENV["BUILD_NUMBER"].to_s.empty? ? (Time.now.to_i / 60).to_s : ENV["BUILD_NUMBER"]
+end
+
+# Names reserved by RFC 2606 / 6761 never resolve on the public internet, and local hosts are not
+# reachable from a tester's phone: such a build, the .invalid placeholder included, must not ship.
+RESERVED_HOST = %r{\A(?:localhost|127\.\d+\.\d+\.\d+|10\.0\.2\.2|(?:[^/]*\.)?example\.(?:com|net|org)|[^/]*\.(?:invalid|test|example|localhost))\z}
+
+def check_api_url!(setting_name, url, what, upload)
+  if setting_name.to_s.empty?
+    UI.message("#{what}: the app has no API host build setting in CONFIG; host not checked")
+    return
+  end
+  UI.message("#{what}: #{setting_name} = #{url}")
+  host = url.to_s[%r{\Ahttps?://([^/:]+)}, 1]
+  return unless host.nil? || host.match?(RESERVED_HOST)
+
+  message = "#{what} is built against #{url.inspect}, a placeholder, reserved or local host; set the real API host first (RELEASE.md, API hosts)"
+  upload ? UI.user_error!(message) : UI.important(message)
+end
+
+# Commits since the last successful nightly (NOTES_BASE, set by the workflow) that touched this app.
+def release_notes(app_dir)
+  base = ENV["NOTES_BASE"].to_s
+  known = !base.empty? && system("git", "cat-file", "-e", "#{base}^{commit}", err: File::NULL)
+  range = known ? ["#{base}..HEAD"] : ["-n", "20"]
+  log = IO.popen(["git", "log", "--no-merges", "--pretty=- %s (%h)", *range, "--", File.join(mobile_dir, app_dir)], &:read)
+  head = IO.popen(%w[git rev-parse --short HEAD], &:read).strip
+  body = log.lines.first(100).join
+  "#{head}\n#{body.empty? ? "- no changes under #{app_dir}" : body}"
+end
+
+# >>> android
+ANDROID_SIGNING = %w[ANDROID_KEYSTORE_PATH ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD].freeze
+
+def android_module_path(*parts)
+  File.join(mobile_dir, CONFIG[:android_dir], CONFIG[:android_module], *parts)
+end
+
+def gradle_build(task, variant)
+  # Gradle reads the four ANDROID_* signing variables itself, so no secret is on the command line.
+  path = CONFIG[:android_module] == "." ? "" : ":#{CONFIG[:android_module].tr('/', ':')}"
+  gradle(project_dir: File.join(mobile_dir, CONFIG[:android_dir]), task: "#{path}:#{task}#{variant[0].upcase}#{variant[1..]}",
+         properties: { "versionCode" => build_number })
+end
+
+# AGP writes output-metadata.json next to each variant's APKs, so no file naming (flavors, archivesName) is assumed.
+def built_apk(variant)
+  Dir[android_module_path("build/outputs/apk/**/output-metadata.json")].each do |meta|
+    json = JSON.parse(File.read(meta))
+    next unless json["variantName"] == variant
+
+    return File.join(File.dirname(meta), json.fetch("elements").first.fetch("outputFile"))
+  end
+  nil
+end
+
+# The generated BuildConfig.java sits under one directory per flavor and build type: dev/release/... for
+# the variant devRelease, staging/... for staging.
+def android_api_url(variant)
+  field = CONFIG[:android_api_field].to_s
+  return nil if field.empty?
+
+  base = android_module_path("build/generated/source/buildConfig")
+  file = Dir[File.join(base, "**/BuildConfig.java")].find do |f|
+    parts = f.delete_prefix("#{base}/").split("/")
+    (1...parts.size).any? { |n| parts.first(n).join.casecmp?(variant) }
+  end
+  file && File.read(file)[/\b#{Regexp.escape(field)} = "([^"]*)"/, 1]
+end
+
+platform :android do
+  # >>> staging
+  desc "Build the dev or staging APK and send it to Firebase App Distribution (env:dev or env:staging)"
+  # <<< staging
+  # >>> no_staging
+  desc "Build the dev APK and send it to Firebase App Distribution (env:dev)"
+  # <<< no_staging
+  lane :firebase do |options|
+    env = channels(options[:env]).first
+    upload = upload?(options)
+    app_id = setting(:firebase_app_ids, "android-#{env}") if upload
+    require_env!(ANDROID_SIGNING)
+    variant = CONFIG.fetch(:"android_#{env}_variant")
+    gradle_build("assemble", variant)
+    apk = built_apk(variant)
+    UI.user_error!("No APK for variant #{variant} under #{android_module_path('build/outputs/apk')}") unless apk && File.exist?(apk)
+    # AGP names an unsigned build *-unsigned.apk, so that suffix means the key never reached Gradle.
+    UI.user_error!("#{apk} is unsigned; check the ANDROID_* signing variables") if apk.end_with?("-unsigned.apk")
+    check_api_url!(CONFIG[:android_api_field], android_api_url(variant), "Android #{env}", upload)
+    next unless upload
+
+    firebase_app_distribution(
+      app: app_id,
+      android_artifact_type: "APK",
+      android_artifact_path: apk,
+      groups: CONFIG[:firebase_groups].fetch(env),
+      release_notes: release_notes(CONFIG[:android_dir])
+    )
+  end
+
+  desc "Build the prod AAB and upload it to the Google Play internal testing track"
+  lane :play do |options|
+    upload = upload?(options)
+    require_env!(ANDROID_SIGNING)
+    require_env!("PLAY_JSON_KEY_PATH") if upload
+    variant = CONFIG.fetch(:android_prod_variant)
+    gradle_build("bundle", variant)
+    aab = Dir[android_module_path("build/outputs/bundle", variant, "*.aab")].max_by { |f| File.mtime(f) }
+    # An unsigned AAB keeps the same file name, so ask jarsigner instead of trusting the name.
+    verified = aab && IO.popen(["jarsigner", "-verify", aab], err: [:child, :out], &:read).include?("jar verified")
+    UI.user_error!("No signed AAB for variant #{variant} (#{aab || 'none built'}); check the ANDROID_* signing variables") unless verified
+    check_api_url!(CONFIG[:android_api_field], android_api_url(variant), "Android prod", upload)
+    next unless upload
+
+    upload_to_play_store(
+      package_name: CONFIG[:android_id],
+      track: "internal", # supply defaults to production
+      aab: aab,
+      json_key: ENV["PLAY_JSON_KEY_PATH"],
+      release_status: CONFIG[:play_release_status],
+      skip_upload_apk: true,
+      skip_upload_metadata: true,
+      skip_upload_changelogs: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true
+    )
+  end
+end
+# <<< android
+
+# >>> ios
+ASC_ENV = %w[ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64].freeze
+
+def asc_key
+  app_store_connect_api_key(
+    key_id: ENV["ASC_KEY_ID"],
+    issuer_id: ENV["ASC_ISSUER_ID"],
+    key_content: ENV["ASC_KEY_P8_BASE64"],
+    is_key_content_base64: true
+  )
+end
+
+def ios_path(*parts)
+  File.join(mobile_dir, CONFIG[:ios_dir], *parts)
+end
+
+def prepare_ios_project!
+  # A generated .xcodeproj is gitignored, so every build starts from project.yml; Pods/ is usually not tracked.
+  Dir.chdir(ios_path) { sh("xcodegen", "generate") } if CONFIG[:ios_xcodegen] == "yes"
+  cocoapods(podfile: ios_path("Podfile"), try_repo_update_on_error: true) if CONFIG[:ios_cocoapods] == "yes"
+end
+
+def ios_build(env, export_method, name)
+  team = setting(:apple_team_id)
+  container = CONFIG[:ios_workspace].empty? ? { project: CONFIG[:ios_project] } : { workspace: CONFIG[:ios_workspace] }
+  # gym only accepts the legacy method names (ad-hoc, app-store); Xcode 26 still takes them as aliases.
+  build_app(
+    **container,
+    scheme: CONFIG[:ios_scheme],
+    configuration: CONFIG.fetch(:"ios_#{env}_config"),
+    export_method: export_method,
+    export_team_id: team,
+    export_options: { manageAppVersionAndBuildNumber: false },
+    xcargs: "DEVELOPMENT_TEAM=#{team} CURRENT_PROJECT_VERSION=#{build_number}",
+    output_directory: ".mobile-release/ios",
+    output_name: name
+  )
+end
+
+def archived_value(key)
+  return nil if key.to_s.empty?
+
+  plist = Dir[File.join(lane_context[SharedValues::XCODEBUILD_ARCHIVE], "Products/Applications/*.app/Info.plist")].first
+  plist && IO.popen(["plutil", "-extract", key, "raw", "-o", "-", plist], err: File::NULL, &:read).strip
+end
+
+def signing_match(type, ids, readonly:, **extra)
+  match(type: type, app_identifier: ids, readonly: readonly, team_id: setting(:apple_team_id),
+        git_url: setting(:match_git_url), **extra)
+end
+
+platform :ios do
+  # >>> staging
+  desc "Build ad hoc IPAs and send them to Firebase App Distribution (envs:dev,staging)"
+  # <<< staging
+  # >>> no_staging
+  desc "Build the ad hoc IPA and send it to Firebase App Distribution (envs:dev)"
+  # <<< no_staging
+  lane :firebase do |options|
+    envs = channels(options[:envs] || options[:env] || CHANNELS.join(","))
+    upload = upload?(options)
+    app_ids = envs.to_h { |env| [env, upload ? setting(:firebase_app_ids, "ios-#{env}") : nil] }
+    setting(:apple_team_id)
+    setting(:match_git_url)
+    require_env!("MATCH_PASSWORD")
+    setup_ci
+    prepare_ios_project!
+    envs.each do |env|
+      signing_match("adhoc", app_id("ios", env), readonly: true)
+      ipa = ios_build(env, "ad-hoc", "#{CONFIG[:ios_scheme]}-#{env}")
+      check_api_url!(CONFIG[:ios_api_key], archived_value(CONFIG[:ios_api_key]), "iOS #{env}", upload)
+      next unless upload
+
+      firebase_app_distribution(
+        app: app_ids[env],
+        ipa_path: ipa,
+        groups: CONFIG[:firebase_groups].fetch(env),
+        release_notes: release_notes(CONFIG[:ios_dir])
+      )
+    end
+  end
+
+  desc "Build the App Store IPA and upload it to TestFlight"
+  lane :testflight do |options|
+    upload = upload?(options)
+    setting(:apple_team_id)
+    setting(:match_git_url)
+    require_env!("MATCH_PASSWORD")
+    require_env!(ASC_ENV) if upload
+    icon_sets = Dir[ios_path("**/*.appiconset/Contents.json")].reject { |f| f.match?(%r{/(Pods|build|DerivedData|\.build)/}) }
+    has_icon = icon_sets.any? { |f| JSON.parse(File.read(f)).fetch("images", []).any? { |i| i["filename"] } }
+    UI.user_error!("App Store Connect rejects a build with no app icon (ITMS-90022, ITMS-90713): add a 1024x1024 PNG to the app's AppIcon set under #{ios_path}") unless has_icon
+    setup_ci
+    api_key = asc_key if upload
+    prepare_ios_project!
+    signing_match("appstore", app_id("ios", "prod"), readonly: true)
+    ipa = ios_build("prod", "app-store", CONFIG[:ios_scheme])
+    check_api_url!(CONFIG[:ios_api_key], archived_value(CONFIG[:ios_api_key]), "iOS prod", upload)
+    next unless upload
+
+    # Without a changelog pilot returns right after the upload; internal groups set to automatic
+    # distribution get the build once App Store Connect finishes processing it.
+    upload_to_testflight(api_key: api_key, ipa: ipa, skip_waiting_for_build_processing: true)
+  end
+
+  desc "Once, on a Mac: create the distribution certificate and the App Store and ad hoc profiles in the match repo"
+  lane :certs do
+    require_env!("MATCH_PASSWORD", ASC_ENV)
+    asc_key
+    signing_match("appstore", app_id("ios", "prod"), readonly: false)
+    signing_match("adhoc", CHANNELS.map { |c| app_id("ios", c) }, readonly: false)
+  end
+
+  desc "Register the iPhones Firebase testers added and refresh the ad hoc profiles (CI is read-only and cannot)"
+  lane :sync_devices do
+    require_env!("MATCH_PASSWORD", ASC_ENV)
+    asc_key
+    udids = File.join(mobile_dir, ".mobile-release/udids.tsv")
+    FileUtils.mkdir_p(File.dirname(udids))
+    firebase_app_distribution_get_udids(project_number: setting(:firebase_project_number).to_i, output_file: udids)
+    register_devices(devices_file: udids, team_id: setting(:apple_team_id))
+    signing_match("adhoc", CHANNELS.map { |c| app_id("ios", c) }, readonly: false, force_for_new_devices: true)
+  end
+end
+# <<< ios

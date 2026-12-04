@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: auto-runs-and-merges
+expected_outcome: |
+  자동 결정 모드로 두 스토리를 처리한다. 같은 파일을 고치므로 뒤 스토리는 앞 스토리 브랜치에서 이어 단다. 스토리마다 Subtask를 만들어 검증 뒤 완료로 옮기고 스토리는 검토 중으로 올린다. 각 브랜치에 커밋하고, 끝나면 기준 브랜치로 차례로 병합해 npm test를 통과시키고 병합된 worktree를 지운다.

@@ -1,0 +1,21 @@
+video-studio-shotcraft contains material adapted from these Apache-2.0 projects.
+
+video-shotcraft (https://github.com/Vincentwei1021/video-shotcraft, commit 1266a3ec4831289c4d893d42dd5102723658039a)
+  Copyright 2026 Wei Yihao.
+  - library/shots/**: English translations of references/shots/<category>/*.md, with a new frontmatter block.
+    Card sources and their research attribution: video-shotcraft-shots-ATTRIBUTION.md.
+  - scripts/sfx_source.py: adapted from assets/scripts/sfx-source.py and test_sfx_source.py (output paths,
+    manifest location, user agent, tests moved under --self-test).
+  - references/energy-arc.md, references/shot-rules.md, references/sfx.md: condensed and rewritten in English from
+    references/sequences/promo-energy-arc.md, aesthetic-rules.md, final-review.md, music-beat-sync.md,
+    sound-design.md and sfx-sourcing.md.
+  License: video-shotcraft-LICENSE.txt
+
+motionmaxxing (https://github.com/Tejashmakwana/motionmaxxing, commit 8c8ec0f2a6f6c9a0da15cd24f7b1298ab298368c)
+  Made by Tejas Makwana.
+  - scripts/precedent.py (ported) and library/moments.jsonl (copied unchanged) shipped until 2026-11-12 and
+    were then removed; nothing from motionmaxxing ships in this skill now. The licence files stay for the history.
+  License: motionmaxxing-LICENSE.txt, upstream notice: motionmaxxing-NOTICE.txt
+
+scripts/storyboard_lint.py is new code. Its checks re-express ideas from OpenMontage lib/variation_checker.py
+and lib/slideshow_risk.py (AGPL-3.0); no OpenMontage code or text is copied.

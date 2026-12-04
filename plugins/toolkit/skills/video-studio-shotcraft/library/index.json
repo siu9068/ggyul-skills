@@ -1,0 +1,2005 @@
+{
+ "count": 124,
+ "cards": [
+  {
+   "id": "camera/basic-3d-scene",
+   "name": "Basic 3D scene",
+   "summary": "impress.js-style spatial presentation. Cards are scattered through 3D space with different positions, rotations, and scales; the camera takes the inverse of each step's pose and flies to align with each in turn, and the last step pulls out to an OVERVIEW.",
+   "use": "Spatial storytelling for concepts, roadmaps, or three-step methods; replaces flat slides with \"a new spatial viewpoint for every step\".",
+   "duration": "about 7.5s (225f@30fps; four stations, three flights of 28/32/32f, each stop >=30f)",
+   "energy": 3,
+   "tags": [
+    "camera",
+    "3d-space",
+    "impress-style",
+    "overview",
+    "chapter-cards"
+   ],
+   "category": "camera"
+  },
+  {
+   "id": "camera/crash-zoom-punch",
+   "name": "Crash zoom punch",
+   "summary": "A one-beat crash push from the wide shot to a close-up of the target (6f), with a choice of landing. Either overshoot and bounce back (elastic) or hard stop with screen shake (weight).",
+   "use": "The \"call it out\" shot in a feature section, pinning the viewer's eye onto a target card or module in one beat; use the hard stop for the stronger emphasis level.",
+   "duration": "about 0.5s of action plus holds before and after (action 6-11f, front hold >=30f to establish the wide shot, back hold >=45f to read the close-up)",
+   "energy": 5,
+   "tags": [
+    "camera",
+    "effects",
+    "crash-zoom",
+    "screen-shake",
+    "emphasis"
+   ],
+   "category": "camera"
+  },
+  {
+   "id": "camera/cursor-flyover",
+   "name": "Cursor flyover",
+   "summary": "After a full-page overhead view, the camera flies to four feature areas in turn for zoomed-in close-ups; an SVG cursor arrives first to point, its click leaves a ripple and triggers a UI response, and the camera finally pulls back to the overhead view.",
+   "use": "Feature tour of a single-page product; one shot takes the viewer through four feature areas with the cursor as the \"tour guide's finger\".",
+   "duration": "about 8.0s (240f@30fps; overhead 22f, four stations of 44f each (20f flight + 24f stop), pull-back 24f, hold 18f)",
+   "energy": 3,
+   "tags": [
+    "camera",
+    "cursor",
+    "feature-tour",
+    "zoom",
+    "click-ripple"
+   ],
+   "category": "camera"
+  },
+  {
+   "id": "camera/depth-layer-moves",
+   "name": "Depth layer moves",
+   "summary": "Layered depth camera move. A multiplane parallax track where 3 layers at graded speeds slide sideways to create depth, and the hero lifts when the track settles.",
+   "use": "Sections where a flat screenshot needs \"thickness\": horizontal tours of card sets, lists, or full pages.",
+   "duration": "4-5.5s continuous (demo 165f)",
+   "energy": 3,
+   "tags": [
+    "camera",
+    "parallax",
+    "multiplane",
+    "depth",
+    "horizontal-pan"
+   ],
+   "category": "camera"
+  },
+  {
+   "id": "camera/graze-face-tour",
+   "name": "Graze face tour",
+   "summary": "Steep-angle surface-grazing close-up. The lens flies low across the UI surface (sidebar tree, top bar, and lists as terrain); page text starts floating above the interface with matching soft shadows and, as the camera advances, drops back onto the interface one after another with acceleration.",
+   "use": "Feature area tours (flying over the UI as a landscape); a product \"inner world\" section with a dark field and neon rim light; interface content entering region by region.",
+   "duration": "single segment 4-5s; can be extended by relaying several segments",
+   "energy": 4,
+   "tags": [
+    "camera",
+    "ui-entrance",
+    "grazing-angle",
+    "floating-drop",
+    "soft-shadow"
+   ],
+   "category": "camera"
+  },
+  {
+   "id": "camera/overhead-camera-moves",
+   "name": "Overhead camera moves",
+   "summary": "Two overhead reveal moves. tilt-reveal tilts up from lying flat to straight-on; overhead-tabletop-drop pans across a tabletop card array, then suddenly dives in.",
+   "use": "Openings or transitions that tell the story with the tilt angle. Use A for a single-page establishing shot; use B to tour several pages and dive into one.",
+   "duration": "A 120f (4s) / B 140f (4.7s)",
+   "energy": 4,
+   "tags": [
+    "camera",
+    "opening",
+    "transition",
+    "overhead",
+    "tilt-reveal"
+   ],
+   "category": "camera"
+  },
+  {
+   "id": "camera/space-camera-moves",
+   "name": "Space camera moves",
+   "summary": "Two 3D spatial camera moves. exploded-view blows components apart along Z and reassembles them; drone-dive-landing dives down like a drone and lands.",
+   "use": "Highlight sections that shoot a flat page as a 3D object. Both moves are \"big moves\", at most 2 in total per film.",
+   "duration": "A 170f (5.7s, full run of explode, hover, reassemble, closing title); C 105f (3.5s, dive 69f + landing hold 36f), one-way dive",
+   "energy": 5,
+   "tags": [
+    "camera",
+    "3d-space",
+    "exploded-view",
+    "drone-dive",
+    "highlight"
+   ],
+   "category": "camera"
+  },
+  {
+   "id": "camera/steep-tilt-glide",
+   "name": "Steep tilt glide",
+   "summary": "With a locked camera, an upright page stands sideways at a strong 60° perspective (right side near, left side far) and slides past the lens along its own 3D horizontal plane (the subject moves, the camera does not), with speed ghosting, text and components dropping from the air, and a dark-to-bright reveal.",
+   "use": "Showpiece tours of long pages or multi-block UIs (content slides past a fixed camera in sequence); dark-field neon tone; a \"side skim\" camera position that complements the surface-grazing camera card.",
+   "duration": "4s (120f) single shot; the wider the page, the longer it can run",
+   "energy": 4,
+   "tags": [
+    "camera",
+    "ui-entrance",
+    "steep-perspective",
+    "glide",
+    "floating-drop"
+   ],
+   "category": "camera"
+  },
+  {
+   "id": "camera/tension-camera-moves",
+   "name": "Tension camera moves",
+   "summary": "Two emotional camera moves. bullet-time freezes the action and orbits it; pull-back isolates the subject by pulling away. The camera \"feels\" for the viewer instead of just \"looking\".",
+   "use": "Camera language for emotional beats (awe or closure); complements the \"showpiece big moves\" of space-camera-moves. These two moves are small in action and heavy in emotion.",
+   "duration": "single move 5-6s (150-170f); at most 2 moves per film in total (each at most once)",
+   "energy": 5,
+   "tags": [
+    "camera",
+    "bullet-time",
+    "pull-back",
+    "emotional-beat",
+    "closing"
+   ],
+   "category": "camera"
+  },
+  {
+   "id": "camera/terminal-3d",
+   "name": "Terminal 3D",
+   "summary": "Three terminal windows scattered in 3D space. The camera flies between windows with a sine pull-back in transit, and at each window a typewriter types a command and the output slides out line by line. A spatial narrative of command execution.",
+   "use": "CLI/workflow demos for developer products; shoot \"three commands\" as a three-station spatial journey.",
+   "duration": "about 8.2s (246f@30fps; three stations of about 2-3s each + two 30f flights)",
+   "energy": 3,
+   "tags": [
+    "camera",
+    "terminal",
+    "cli",
+    "typewriter",
+    "3d-space"
+   ],
+   "category": "camera"
+  },
+  {
+   "id": "data/before-after-slider-scrub",
+   "name": "Before/after slider scrub",
+   "summary": "Before/after comparison slider. The \"before\" and \"after\" versions are stacked; the divider first whips fast, then scrubs slowly, and the new version \"develops\" wherever the bar passes.",
+   "use": "Comparison segments for AI enhancement, optimization, or refactor features (\"before vs after\" told in one shot).",
+   "duration": "4-5s",
+   "energy": 3,
+   "tags": [
+    "interaction",
+    "comparison",
+    "slider",
+    "reveal",
+    "before-after"
+   ],
+   "category": "data"
+  },
+  {
+   "id": "data/chart-live-moves",
+   "name": "Live chart moves",
+   "summary": "Three live-chart moves. oscilloscope-stream (curve written in real time at the right end, plus a sudden spike), unit-dot-swarm-regroup (a dot swarm migrates in three acts and forms a number), axis-rescale-shock (a new value bursts out of the chart frame and forces the y axis to rescale).",
+   "use": "Data storytelling segments; respectively for \"real time\", \"every number is a person\", and \"growth no longer fits\".",
+   "duration": "165-192f each (5.5-6.4s)",
+   "energy": 4,
+   "tags": [
+    "data",
+    "chart",
+    "dataviz",
+    "real-time",
+    "growth"
+   ],
+   "category": "data"
+  },
+  {
+   "id": "data/gauge-readout-moves",
+   "name": "Gauge readout moves",
+   "summary": "Two gauge readout moves. needle-sweep-selftest (an ignition self-test where the needle swings across the full arc, then settles back to the true value) and tape-scroll-fixed-pointer (the pointer stays still while the scale tape scrolls past, with a sprint and a brake).",
+   "use": "Dashboard opening ritual or performance metric reveal. A is for a multi-gauge power-on feel, B for a single metric making a big jump.",
+   "duration": "A 140f (4.7s) / B 150f (5s)",
+   "energy": 4,
+   "tags": [
+    "data",
+    "gauge",
+    "dashboard",
+    "metrics",
+    "readout"
+   ],
+   "category": "data"
+  },
+  {
+   "id": "data/scroll-brake-moves",
+   "name": "Scroll brake moves",
+   "summary": "Two long-scroll hard-brake moves. changelog-scroll-brake basic version (high-speed long scroll, exponential deceleration to a precise stop, target lifts) and brake-reticle-lock combo version (reticle locks on in the same frame as the hard brake).",
+   "use": "Changelog / release history / long list segments (\"we keep shipping, and today's entry is the biggest\"); use B when the stop point needs a stronger hit.",
+   "duration": "A 4-5s / B 5s",
+   "energy": 5,
+   "tags": [
+    "rhythm",
+    "data",
+    "scroll",
+    "changelog",
+    "brake"
+   ],
+   "category": "data"
+  },
+  {
+   "id": "data/timeline-travel",
+   "name": "Timeline travel",
+   "summary": "Horizontal timeline move. The camera accelerates along a horizontal tick axis past version ticks; at each tick a card springs up and pauses briefly; at the last tick it brakes hard and pushes in.",
+   "use": "Changelog / milestone / history segments (another way to shoot \"we keep shipping\"). Division of labor with scroll-brake-moves. That card is a vertical list hard brake, this card is horizontal time travel.",
+   "duration": "4-5s",
+   "energy": 4,
+   "tags": [
+    "camera",
+    "data",
+    "timeline",
+    "changelog",
+    "history"
+   ],
+   "category": "data"
+  },
+  {
+   "id": "effects/assemble-then-type-flyin",
+   "name": "Assemble then type fly-in",
+   "summary": "On an empty dark grid, text-free component skeletons fly in from all sides and snap into place; then the text flies in character by character, rotating through 3D space, headline first and small labels last, until the page is complete.",
+   "use": "Openings where a page or poster \"grows itself\"; showing what a layout product can do; a two-stage story from skeleton to finished piece.",
+   "duration": "about 5.6s (168f@30fps)",
+   "energy": 4,
+   "tags": [
+    "effects",
+    "assemble",
+    "fly-in",
+    "3d-text",
+    "per-character",
+    "page-build"
+   ],
+   "category": "effects"
+  },
+  {
+   "id": "effects/aurora-bloom-bg-flip",
+   "name": "Aurora bloom background flip",
+   "summary": "Soft-focus purple and orange blobs rise from the bottom of a light gray background, then the whole background drops to near black in about 0.36s and the blobs dim to an afterglow; the copy blurs out and the next line blurs in, with a gap between them and no cross-fade.",
+   "use": "Narrative turning points (\"For many years...\" to \"everything changed\"); the beat in a brand film that moves from setup to accent; section changes between light and dark palettes.",
+   "duration": "about 5.2s (156f@30fps)",
+   "energy": 5,
+   "tags": [
+    "effects",
+    "transition",
+    "background-flip",
+    "aurora",
+    "blur-text",
+    "light-to-dark"
+   ],
+   "category": "effects"
+  },
+  {
+   "id": "effects/brand-frame-snap",
+   "name": "Brand frame snap",
+   "summary": "A brand-color frame grammar where a thick solid frame grows around the full screen before the content and the screen-recording window drops inside it; on a mode switch the whole frame hard-flips color and the in-window layout changes on the same frame, so one borderColor handles chapter navigation, state indication, and brand presence.",
+   "use": "The packaging layer for a whole product film with two modes or two chapters (blue = mode A, green = mode B color coding); branded wrapping for real screen-recording footage.",
+   "duration": "about 4.7s (140f) per color flip; the frame itself can stay for the whole film",
+   "energy": 3,
+   "tags": [
+    "effects",
+    "transition",
+    "brand-frame",
+    "color-flip",
+    "mode-switch",
+    "screen-recording"
+   ],
+   "category": "effects"
+  },
+  {
+   "id": "effects/fui-hud-moves",
+   "name": "FUI HUD moves",
+   "summary": "FUI/HUD reticle lock: in reticle-lock-on, a viewfinder made of four L-shaped corner marks flies in from off screen, overshoots, springs back, and locks onto the target.",
+   "use": "Any \"look here\" target callout (replaces arrows and red circles, without freezing the frame).",
+   "duration": "2-3s (demo 90f)",
+   "energy": 4,
+   "tags": [
+    "effects",
+    "ui-entrance",
+    "hud",
+    "reticle",
+    "lock-on",
+    "callout"
+   ],
+   "category": "effects"
+  },
+  {
+   "id": "effects/glow-flyline-moves",
+   "name": "Glow orb and flyline moves",
+   "summary": "Three dark-scene moves with glow orbs and flylines: glow-orb-ambient as an ambient orb bed, flyline-arc as a connecting flyline, and orb-flyline-relay as a same-frame resonant combination of the two.",
+   "use": "Atmosphere and data storytelling for the single dark section of a film: A for an ambient bed, B to show data flow direction, C when the background should answer the foreground; a Linear website feel.",
+   "duration": "A 170f (~5.7s) / B 140f (~4.7s) / C 165f (5.5s)",
+   "energy": 4,
+   "tags": [
+    "effects",
+    "data",
+    "glow",
+    "flyline",
+    "dark-scene",
+    "ambient"
+   ],
+   "category": "effects"
+  },
+  {
+   "id": "effects/icon-performance-moves",
+   "name": "Icon performance moves",
+   "summary": "Icon performance: attention-bounce, an attention-seeking bounce (the icon jumps repeatedly with rising height, squashes on landing, and the camera is drawn in).",
+   "use": "Half-screen icon close-up sections; introducing a new feature.",
+   "duration": "156f (5.2s)",
+   "energy": 2,
+   "tags": [
+    "effects",
+    "interaction",
+    "icon",
+    "bounce",
+    "squash-stretch",
+    "feature-intro"
+   ],
+   "category": "effects"
+  },
+  {
+   "id": "effects/impact-feedback",
+   "name": "Impact feedback",
+   "summary": "Two hit-feedback moves: hit-counter combo counting (hit stop, damage numbers, combo counter pop) and anime-impact frames (negative image, speed lines, chromatic split).",
+   "use": "The \"moment of impact\" when an element lands or collides; adds game-level feel to slam-ins and hard stops; pick the move by intensity tier.",
+   "duration": "n/a (element-level technique riding on a landing action; see the parameter table for frames used by each move)",
+   "energy": 5,
+   "tags": [
+    "effects",
+    "impact",
+    "hit-stop",
+    "combo",
+    "anime-impact",
+    "juice"
+   ],
+   "category": "effects"
+  },
+  {
+   "id": "effects/light-play-moves",
+   "name": "Light play moves",
+   "summary": "Two light moves: spotlight-sweep, a spotlight that sweeps across text, and sheen, a single sweep of highlight.",
+   "use": "Treating light as another brush stroke (sweep / wipe): revealing a title in a dark scene (A), crowning the hero card (B).",
+   "duration": "A 170f ~5.7s / B 150f ~5s",
+   "energy": 3,
+   "tags": [
+    "effects",
+    "typography",
+    "light",
+    "spotlight",
+    "sheen",
+    "dark-scene"
+   ],
+   "category": "effects"
+  },
+  {
+   "id": "effects/radial-ripple-phone-chips",
+   "name": "Radial ripple phone chips",
+   "summary": "Four concentric circles on a warm sand background breathe out of phase like water ripples, the feed inside a central phone mockup auto-scrolls slowly, and white chips on both sides spring-pop in one after another and then float.",
+   "use": "The \"this is it\" hold shot for a mobile product; intro sections with feature points laid out on both sides; product overview at the opening or closing.",
+   "duration": "about 5.6s (168f@30fps)",
+   "energy": 1,
+   "tags": [
+    "effects",
+    "phone-mockup",
+    "concentric-ripple",
+    "chip-pop",
+    "product-hero"
+   ],
+   "category": "effects"
+  },
+  {
+   "id": "effects/riso-print-hits",
+   "name": "Riso print hits",
+   "summary": "Misregistration impact frame, riso-misregistration-hit single shot. The title slams to a stop, splits into two-color riso plates, shakes twice, and snaps into register.",
+   "use": "Hit emphasis for a title or card; the paper-and-ink version of a \"glitch flash\"; a one-off climax used 1-2 times per film.",
+   "duration": "4s (120f, single shot)",
+   "energy": 5,
+   "tags": [
+    "typography",
+    "riso",
+    "misregistration",
+    "impact-hit",
+    "print-texture"
+   ],
+   "category": "effects"
+  },
+  {
+   "id": "effects/scan-bracket-sweep",
+   "name": "Scan bracket sweep",
+   "summary": "A document pops into the center, L-shaped viewfinder brackets drop onto its four corners, and a scan light band with a gradient trail sweeps back and forth over it 5 times. The document stays still the whole time; only the light reads it.",
+   "use": "Process shots for \"parsing/validating this content\"; capability demos for document products; the middle of an upload-to-analysis flow.",
+   "duration": "about 5.0s (150f@30fps)",
+   "energy": 2,
+   "tags": [
+    "effects",
+    "scan-line",
+    "viewfinder-brackets",
+    "document",
+    "analysis"
+   ],
+   "category": "effects"
+  },
+  {
+   "id": "effects/scanline-annotate-focus",
+   "name": "Scanline annotate focus",
+   "summary": "A scan line sweeps down an existing page at constant speed; each block whose bottom edge it crosses is caught by a four-corner viewfinder that springs in from an outset (one overshoot), then gets a machine label typed out letter by letter, while a status line at the top counts 00/06 to 06/06.",
+   "use": "Analysis shots of \"AI is reading your page/brand\"; breakdown intros of a design system or brand guidelines; self-explaining sections about product capabilities.",
+   "duration": "about 5s (150f@30fps)",
+   "energy": 3,
+   "tags": [
+    "effects",
+    "scan-line",
+    "annotation",
+    "viewfinder-brackets",
+    "analysis"
+   ],
+   "category": "effects"
+  },
+  {
+   "id": "effects/scanline-assemble-flyin",
+   "name": "Scanline assemble fly-in",
+   "summary": "The page opens as a blueprint artboard with only a grid and dashed slots; a bright scan line sweeps down, and as it reaches each slot that component flies in from off frame and snaps into place with overshoot, directional motion blur, and landing corner marks, so the page is fully assembled exactly when the scan ends.",
+   "use": "Openings where \"the page builds itself\"; core demos for AI site builders or auto-layout products; capability stories that go from blank to finished.",
+   "duration": "about 5.2s (156f@30fps)",
+   "energy": 4,
+   "tags": [
+    "effects",
+    "scan-line",
+    "fly-in",
+    "page-assembly",
+    "blueprint"
+   ],
+   "category": "effects"
+  },
+  {
+   "id": "effects/slam-entrance-moves",
+   "name": "Slam entrance moves",
+   "summary": "Three high-energy slam-in styles. kanada-perspective-snap is a Kanada-style perspective snap stop, score-slam is a score slam drop, and impact-burst-kit is a landing impact kit that reaches the neighboring cards.",
+   "use": "Heavy-hitting entrances for a hero card or KPI card; impact-feedback handles the feedback after landing, while this card covers entrances that are the impact themselves.",
+   "duration": "action 6-22f per style + impact aftermath ~16f + hold ≥45f (demo: A 120f / B 135f / C 140f)",
+   "energy": 5,
+   "tags": [
+    "ui-entrance",
+    "slam",
+    "impact",
+    "kpi",
+    "screen-shake"
+   ],
+   "category": "effects"
+  },
+  {
+   "id": "effects/spotlight-sweep-moves",
+   "name": "Spotlight sweep moves",
+   "summary": "Three dark-scene spotlight reveal styles. A wake-sleep sweep (lit where the light arrives, dark once it leaves), B edge-glow pan (purple light hugs and seeps in from the UI edge while the spotlight moves right at constant speed), C corner constant-speed reveal (a radial spotlight expands from a corner at constant speed until the whole screen is lit). UI showcase in a black scene where light is the narrative.",
+   "use": "Introducing UI panels or feature areas one by one in a dark-toned brand film; \"lighting up\" the interface as a black-scene opening; light transitions between sections.",
+   "duration": "3.5-4.5s per style; A/B can be chained into a tour section",
+   "energy": 2,
+   "tags": [
+    "ui-entrance",
+    "transition",
+    "spotlight",
+    "dark-scene",
+    "reveal"
+   ],
+   "category": "effects"
+  },
+  {
+   "id": "interaction/autolayout-gap-dial",
+   "name": "Autolayout gap dial",
+   "summary": "A gap dial drives the layout. A row of link blocks has a selection outline and gap measurement callouts; the badge number ticks frame by frame, the blocks are pushed apart by the parameter in real time, then spring back into place. It visualizes \"parameter-driven layout\".",
+   "use": "Selling-point shots for design tools or low-code products where \"change one number and the UI follows\"; category language that dresses the shot in design-tool semantics.",
+   "duration": "~5s (150f: selection entrance + 10f anticipation pull-in + 34f loosen + 20f breath-hold + spring return + settle hold)",
+   "energy": 3,
+   "tags": [
+    "interaction",
+    "design-tool",
+    "parameter-driven",
+    "spring",
+    "measurement",
+    "ui"
+   ],
+   "category": "interaction"
+  },
+  {
+   "id": "interaction/canvas-materialize-moves",
+   "name": "Canvas materialize moves",
+   "summary": "Two forms of content \"materializing onto the canvas\". A, panel-to-canvas row-to-card (panel table rows fly out along arcs and morph across containers into canvas cards). B, diagram-cascade tree build (after a prompt is typed, nodes pop out layer by layer, with connectors growing before their nodes).",
+   "use": "Narrative segments where an AI or collaboration tool \"drops generated results onto the canvas\". Form A tells \"existing content changed its form of existence\"; form B tells \"a structure grows from one sentence\".",
+   "duration": "A ~5s (150f) / B ~6s (180f)",
+   "energy": 3,
+   "tags": [
+    "interaction",
+    "ui-entrance",
+    "canvas",
+    "ai-generation",
+    "morph",
+    "cascade"
+   ],
+   "category": "interaction"
+  },
+  {
+   "id": "interaction/chip-grid-single-select-blackout",
+   "name": "Chip grid single-select blackout",
+   "summary": "Five option chips in a centered 3+2 layout fade in one by one. On the select frame, one gray press frame is inserted first, then within a few frames the fill turns ink black, the text turns white, and the chip does a very light 1 to 1.04 to 1 bounce; the other chips fade to 18% with their positions locked. Then the rest go to zero, the black chip moves up and narrows, and a settled price rises below.",
+   "use": "Interaction demos of single-select, plan, or tier choice; cause-and-effect shots of \"what happens after you pick it\"; price or parameter checkout chains.",
+   "duration": "about 5.5s (165f@30fps)",
+   "energy": 2,
+   "tags": [
+    "interaction",
+    "single-select",
+    "chips",
+    "pricing",
+    "state-change",
+    "ui"
+   ],
+   "category": "interaction"
+  },
+  {
+   "id": "interaction/collab-cursor-moves",
+   "name": "Collab cursor moves",
+   "summary": "Collaboration cursors as actors. cast-ensemble, a five-cursor ensemble ambience layer (staggered fly-in, sine drift, typing cameo, gathering around to watch).",
+   "use": "Canvas scenes on collaboration or multiplayer themes, to give the frame the warmth of \"the team is here\".",
+   "duration": "A ~5.2s (156f)",
+   "energy": 2,
+   "tags": [
+    "interaction",
+    "collaboration",
+    "cursors",
+    "ambience",
+    "canvas"
+   ],
+   "category": "interaction"
+  },
+  {
+   "id": "interaction/glass-pill-dictation-typing",
+   "name": "Glass pill dictation typing",
+   "summary": "A fixed-width glass pill pops in at about 1.25x and eases down into place, with an accent-colored warm light inside that fades in from light on the left to dense on the right. The cursor leads, then a dictated sentence is typed at a steady pace, and the light (along with the ambient light behind the pill) recedes as typing progresses, ending as a neutral frosted-glass bar.",
+   "use": "Entrance of a voice or AI input field; an interaction prompt shot for \"talk to it\"; a quiet transition beat between high-energy segments.",
+   "duration": "about 3.3s (100f@30fps)",
+   "energy": 1,
+   "tags": [
+    "interaction",
+    "voice-input",
+    "glassmorphism",
+    "typing",
+    "ai-input"
+   ],
+   "category": "interaction"
+  },
+  {
+   "id": "interaction/hashtag-to-pill-materialize",
+   "name": "Hashtag to pill materialize",
+   "summary": "A topic word typed into a solid object. \"#word\" is typed in the center (solid red cursor, always on), a 1-frame hard cut turns it into a wide pill tag, after a hold it shrinks and moves left into the page's tag slot, then another 1-frame hard cut reveals the finished page. The rhythm skeleton is \"two hard cuts and one slide\".",
+   "use": "Demo segments for tag, category, or keyword features (tagging in a notes app, topic aggregation); the three-part narrative \"input, becomes a UI object, settles into the finished product\".",
+   "duration": "120f (4s): typing ~40f + hard-cut pill hold ~18f + shrink-move ~14f + rest after hard-cut reveal ~1.2s (original footage 18-21.5s)",
+   "energy": 3,
+   "tags": [
+    "interaction",
+    "typography",
+    "hard-cut",
+    "tags",
+    "materialize"
+   ],
+   "category": "interaction"
+  },
+  {
+   "id": "interaction/picker-carousel-feature-cycle",
+   "name": "Picker carousel feature cycle",
+   "summary": "A mobile-style vertical picker. The focus pill stays still and the content passes through it; each item snaps in with a clear outQuint deceleration and then comes to a full stop; opacity, font size, and gray level are layered by distance to the center, and the pill does a very light scaleY breath when an item lands.",
+   "use": "List shots that call out feature or scenario names one by one; interaction demos of \"pick one\"; showcasing picker-type controls in mobile products.",
+   "duration": "about 3.6s (108f@30fps)",
+   "energy": 3,
+   "tags": [
+    "interaction",
+    "picker",
+    "mobile",
+    "carousel",
+    "snap"
+   ],
+   "category": "interaction"
+  },
+  {
+   "id": "interaction/segmented-thumb-hero",
+   "name": "Segmented thumb hero",
+   "summary": "A segmented control's thumb movement as the lead in a close-up. An oversized pill segmented control springs in, an outlined arrow cursor slides in from off-frame and presses, the white thumb slides 8f ease-out to the other segment, and the moment it arrives the new icon springs out while the old icon collapses.",
+   "use": "Announcement shots for \"mode switch / pick one of two\" features (the demo's video-shotcraft \"Prompt→Film\", \"Chat→Agent\" style); a close-up approach where one UI micro-interaction carries a whole shot.",
+   "duration": "~3.5s (demo 110f: float in 18f + cursor 24f + click + slide 8f + icon pop + hold)",
+   "energy": 3,
+   "tags": [
+    "interaction",
+    "segmented-control",
+    "micro-interaction",
+    "close-up",
+    "mode-switch"
+   ],
+   "category": "interaction"
+  },
+  {
+   "id": "interaction/theme-switch-moves",
+   "name": "Theme switch moves",
+   "summary": "Two forms of theme switching. theme-sweep, a diagonal sweep (the skin changes in place wherever the boundary passes), and palette-ripple, a combo form (a ⌘K panel shrinks to a point and a ripple spreads from that point to change the skin).",
+   "use": "Narrative segments for dark mode or theme features, where the same UI \"changes color before your eyes\" rather than cutting to a new scene.",
+   "duration": "A 140f (4.7s) / B 156f (5.2s)",
+   "energy": 4,
+   "tags": [
+    "interaction",
+    "dark-mode",
+    "theme",
+    "sweep",
+    "ripple",
+    "command-palette"
+   ],
+   "category": "interaction"
+  },
+  {
+   "id": "interaction/type-and-filter",
+   "name": "Type and filter",
+   "summary": "Typing a search on a real UI, the grid converges by itself to one card, and a click passes through into the detail page.",
+   "use": "The \"operation narrative\" segment of a feature demo; any interaction chain of search, filter, and entering a detail view.",
+   "duration": "about 2.5s (118-190f)",
+   "energy": 3,
+   "tags": [
+    "interaction",
+    "search",
+    "filter",
+    "typing",
+    "click-through"
+   ],
+   "category": "interaction"
+  },
+  {
+   "id": "interaction/voice-waveform-live",
+   "name": "Voice waveform live",
+   "summary": "A live voiceprint in a recording pill. 64 thin vertical bars rise and fall with \"speech\", towering in the middle while speaking and shrinking to a dotted line during pauses, with the waveform scrolling right to left; a complete performance of speak, pause, speak, then submit and collapse.",
+   "use": "Feature shots of voice input or an AI assistant \"listening to you\"; segments with no UI content to show that still need continuous liveness to hold the frame.",
+   "duration": "172f (~5.7s: entrance 14f + speak 1.4s + pause 0.8s + speak 1.4s + submit collapse / tuck into bubble 0.8s + hold 0.7s)",
+   "energy": 3,
+   "tags": [
+    "interaction",
+    "voice-input",
+    "waveform",
+    "ai-assistant",
+    "liveness"
+   ],
+   "category": "interaction"
+  },
+  {
+   "id": "opening/brand-ink-open",
+   "name": "Brand ink open",
+   "summary": "An ink-line crosshair draws on, the wordmark stamps in letter by letter, a typewriter subline types out, then a full one-second hold before it floats up and dissolves.",
+   "use": "Brand opener; any title sequence that \"establishes the name first, then goes into the product\".",
+   "duration": "about 2.8s (83f)",
+   "energy": 1,
+   "tags": [
+    "typography"
+   ],
+   "category": "opening"
+  },
+  {
+   "id": "opening/crane-rise-reveal",
+   "name": "Crane rise reveal",
+   "summary": "Open tight on one row of data, then the camera rises and pulls back along Y with deceleration while rows stream in until the whole dashboard fills the frame.",
+   "use": "A \"from detail to whole\" establishing opener; the reverse of drone-dive-landing (whole to single point).",
+   "duration": "5.5s (165f: close-up hold 24f + rise 102f + settle/aftermath/still 39f)",
+   "energy": 4,
+   "tags": [
+    "camera",
+    "data"
+   ],
+   "category": "opening"
+  },
+  {
+   "id": "opening/dataviz-landscape-open",
+   "name": "Dataviz landscape open",
+   "summary": "Dark-field landscape of tributary line bundles flowing into a main trunk, with fictional ID labels floating on the lines and a slow camera flyover with heavy depth of field.",
+   "use": "Brand-level abstract opener (a \"data universe\" metaphor) that hands off to a bright product section or wordmark. Split with glow-flyline-moves: that card tells a connecting-line story between cards inside a section; this card is a full-frame landscape for openers only.",
+   "duration": "5-8s (opening atmosphere section, at most once per film; demo 180f)",
+   "energy": 2,
+   "tags": [
+    "data",
+    "camera"
+   ],
+   "category": "opening"
+  },
+  {
+   "id": "opening/fracture",
+   "name": "Fracture",
+   "summary": "5x5 tiles assemble from scattered 3D fragments ring by ring from the center into one full poster, hold a beat while the text lights up, then every fragment spins and accelerates out of frame away from the center.",
+   "use": "First shot of an opener, a \"from chaos to form\" brand or poster reveal; reversed, or using only the second half, it works as a hard transition.",
+   "duration": "about 5.2s (156f@30fps; assemble 0-2.6s, hold 1s, scatter 1.5s)",
+   "energy": 5,
+   "tags": [
+    "3d",
+    "tiles",
+    "poster-reveal",
+    "brand"
+   ],
+   "category": "opening"
+  },
+  {
+   "id": "opening/icon-field-colorize",
+   "name": "Icon field colorize",
+   "summary": "A grid of grayscale small icons fades in with stagger until it fills the screen, holds a beat, then several brand-color horizontal band waves sweep down the whole field very fast to recolor it. An opener or closer card for \"lay out the full feature set first, then light up the brand in an instant\".",
+   "use": "Open by laying out the product's capability surface (icons = feature universe), then hit it with brand color in one move; feature collection pages, ecosystem or integration scale showcases, a lead-in before the title logo.",
+   "duration": "fade-in ~45f staggered + rest ~10f + recolor 12-45f + final-state rest; whole segment 3-6s (demo 170f: recolor on the 30f setting + title lockup + final hold 1s)",
+   "energy": 3,
+   "tags": [
+    "ui-entrance",
+    "outro"
+   ],
+   "category": "opening"
+  },
+  {
+   "id": "opening/letterspace-materialize",
+   "name": "Letterspace materialize",
+   "summary": "A widely letterspaced wordmark crystallizes as every character draws in parallel and continuously; all letters start on the same frame, strokes grow like handwriting, and they finish together on the same frame into a word. A brand wordmark developing over an atmospheric background.",
+   "use": "Brand wordmark entrance at the end or start of a film (thin skeleton wordmark with wide letterspacing; the demo is video-shotcraft in all lowercase); chapter title lettering; a closing frame that needs a quiet, premium feel.",
+   "duration": "rest ~15f + draw ~50f + final rest >=30f; whole segment 3-4s",
+   "energy": 1,
+   "tags": [
+    "typography",
+    "outro"
+   ],
+   "category": "opening"
+  },
+  {
+   "id": "opening/magician-card-flourish",
+   "name": "Magician card flourish",
+   "summary": "On a midnight-blue dark field a blue starburst flashes for 0.3s (X-shaped needle beams rotating 90° + central glow with small radiating spikes), then a card is launched from the flash point, spins fast along an arc toward the lens with spin decaying as it nears, hard-freezes instantly (card height 86% of frame height), gets a light pulse + sheen sweep, and copy on the right reveals line by line.",
+   "use": "Magic-style entrance for a single card, poster or cover (opening key visual, product card reveal); pure black dark field; a payoff beat that needs the ceremony of \"conjuring it up\".",
+   "duration": "156f (flash 0.3s + flight 1.6s + freeze/sweep/copy reveal + hold 3.3s; whole segment 5.2s)",
+   "energy": 5,
+   "tags": [
+    "ui-entrance",
+    "effects"
+   ],
+   "category": "opening"
+  },
+  {
+   "id": "opening/orbit-ring-title-open",
+   "name": "Orbit ring title open",
+   "summary": "Eight dark 16:9 content cards orbit at constant speed on a 720x380 ellipse over a graphite dark field while a centered two-level title de-blurs into place, a fluorescent marker block sweeps across the keyword, and an optional ending blurs the title out while the ring keeps turning to hand off.",
+   "use": "First shot of an opener meaning \"this product has a whole set of things\"; the front-door shot for asset libraries, template libraries, feature matrices or case collections; when real moving product footage should carry a claim instead of laying screenshots out as a static grid.",
+   "duration": "150f (5s@30fps; after the marker block settles at f64, 2.9s of steady orbit + very slow push-in; with HANDOFF_EXIT on, the exit and handoff start at f118)",
+   "energy": 3,
+   "tags": [
+    "ui-entrance"
+   ],
+   "category": "opening"
+  },
+  {
+   "id": "opening/spotlight-hero-card",
+   "name": "Spotlight hero card",
+   "summary": "In a darkened theater a tungsten spotlight (with a volumetric light shaft) sweeps the page and locks onto one card; after an angled push-in the card lifts and floats, a champagne light beam runs its outline twice, and it settles back into place together with a 3D annotation.",
+   "use": "A \"single hero\" product opener; stands up one core object (card, item, module) as the hero of the whole film.",
+   "duration": "172f (about 5.7s; lock f34, touchdown f142, 30f true-still hold)",
+   "energy": 3,
+   "tags": [
+    "effects",
+    "camera"
+   ],
+   "category": "opening"
+  },
+  {
+   "id": "opening/stroke-segment-build",
+   "name": "Stroke segment build",
+   "summary": "Broken strokes become a word. The title is split into a dozen or so disconnected stroke segments that light up one by one in shuffled order; it is unreadable for the first 70%, and the meaning snaps into place the moment the last segments land.",
+   "use": "Suspenseful opening reveal of a product name or big number; at most once per film. Split with type-assembly / draw-svg-trace: those are \"watching letters get assembled or drawn\"; this card is \"delayed reveal of meaning\".",
+   "duration": "165f (5.5s; hold 2s after the reveal at f105)",
+   "energy": 2,
+   "tags": [
+    "typography"
+   ],
+   "category": "opening"
+  },
+  {
+   "id": "opening/text-as-mask",
+   "name": "Text as mask",
+   "summary": "Text video mask. An extra-heavy title is cut out of a porcelain-white stage, a slowly panning dark live product panel shows through the letters, and at the end, after an inhale, the letterforms rush in with exponential scaling up to 46x, overflow, and the picture inside takes over the full screen.",
+   "use": "An opener or chapter card that combines a brand word or slogan with product footage; the word is the door and the product is behind it.",
+   "duration": "165f (entry 18f + drift inside the text 78f + inhale 8f + rush-in takeover 24f + settle/hold 37f)",
+   "energy": 4,
+   "tags": [
+    "typography"
+   ],
+   "category": "opening"
+  },
+  {
+   "id": "outro/grain-dissolve",
+   "name": "Grain dissolve",
+   "summary": "A full line of text bursts into boiling grain noise while a hatched selection box appears; the noise cloud quickly condenses into a larger glowing short wordmark, and displacement decays to zero for the freeze.",
+   "use": "Closing \"XX. Now Live\" launch announcements; an energy-gathering beat that compresses a long sentence into a short brand mark.",
+   "duration": "about 2.0s (60f@30fps; grain-out 0.26-0.56s, condense 1.2-1.42s, solidify and settle to close)",
+   "energy": 4,
+   "tags": [
+    "typography",
+    "svg-filter",
+    "noise",
+    "dissolve",
+    "wordmark",
+    "launch"
+   ],
+   "category": "outro"
+  },
+  {
+   "id": "outro/logo-shrink-wordmark-lockup",
+   "name": "Logo shrink to wordmark lockup",
+   "summary": "A large notched neon ring quickly collapses into a small solid white O at center, swaps to the video-shotcraft mark on the overshoot brake, the icon shifts left to make room, wordmark letters slide in one by one to complete the lockup, and an accent-colored tagline closes.",
+   "use": "End-card brand lockup; gathering full-screen graphic energy down into a standard \"icon + wordmark + tagline\" lockup.",
+   "duration": "about 4.4s (132f@30fps; collapse 0.1-1.2s, make room 1.5-2.1s, letters 2-2.7s, tagline 3.2-3.7s)",
+   "energy": 3,
+   "tags": [
+    "logo",
+    "lockup",
+    "wordmark",
+    "outro",
+    "neon",
+    "scale"
+   ],
+   "category": "outro"
+  },
+  {
+   "id": "outro/neon-triple-marquee",
+   "name": "Neon triple marquee",
+   "summary": "A three-row counter-scrolling neon marquee recap. Hollow neon-tube giant text of a three-word slogan fills a brick wall shot at an angle, top to bottom; odd and even rows scroll endlessly in opposite directions at constant speed, the rows light up in turn at 1/3 phase offsets, and the rows power off one by one at the end.",
+   "use": "End-of-film theme-word repeater section; an \"afterglow\" treatment for a three-word slogan; music sections with no narration.",
+   "duration": "4-5s (demo 150f: 18f row-by-row power-on + loop body + 18f row-by-row power-off + 8f lights-out hold)",
+   "energy": 4,
+   "tags": [
+    "typography",
+    "neon",
+    "marquee",
+    "recap",
+    "outro",
+    "loop"
+   ],
+   "category": "outro"
+  },
+  {
+   "id": "outro/outro-group-photo-launch",
+   "name": "Outro group photo launch",
+   "summary": "Elements from the whole film fly in from every direction to surround the wordmark for a group photo; a crane-down camera, stage light, and gold dust turn it into a launch-event close.",
+   "use": "Outro or brand close; a \"family photo\" final shot for a multi-feature product.",
+   "duration": "about 4.8s (145f)",
+   "energy": 5,
+   "tags": [
+    "outro",
+    "logo",
+    "wordmark",
+    "group-shot",
+    "crane",
+    "particles",
+    "launch"
+   ],
+   "category": "outro"
+  },
+  {
+   "id": "outro/ui-strip-away-outro",
+   "name": "UI strip-away outro",
+   "summary": "A subtractive close. After Publish is clicked, the whole editor UI evaporates layer by layer from the edges to the center, staggered; on the black field only that button remains, sliding to screen center and scaling up, then it fades out and hands off to the wordmark end card.",
+   "use": "Outros with a \"publish/done\" meaning; product closes that want to say \"after one click all the complexity disappears\".",
+   "duration": "about 4.8s (144f: cursor in place 34f, evaporate about 40f, button alone, wordmark takes over, wordmark hold >=1s)",
+   "energy": 3,
+   "tags": [
+    "outro",
+    "ui",
+    "subtractive",
+    "evaporate",
+    "wordmark",
+    "button"
+   ],
+   "category": "outro"
+  },
+  {
+   "id": "outro/ui-to-brand-morph",
+   "name": "UI to brand morph",
+   "summary": "Two ways to turn UI into brand. icon-flip-bloom flattens an icon on the Y axis into a vertical line and opens it from that line into the brand mark (the amber bevel slides in after) + wordmark settles letter by letter; input-morph-assemble shrinks an input box into the viewfinder's vertical stroke and drops three shape pieces into construction slots to assemble the full mark.",
+   "use": "Brand close or the last beat before the outro; the visual argument that \"the UI you use every day is this brand\".",
+   "duration": "A about 4.3s (130f) / B about 5.6s (168f)",
+   "energy": 4,
+   "tags": [
+    "outro",
+    "logo",
+    "morph",
+    "ui",
+    "wordmark",
+    "assemble",
+    "spring"
+   ],
+   "category": "outro"
+  },
+  {
+   "id": "rhythm/beat-cut-moves",
+   "name": "Beat cut moves",
+   "summary": "Hard cuts used as a rhythm instrument. Flash-freeze burst: three white flashes, each hard-cutting to a different crop of the same frame (wide, card, close-up); after the shutter afterglow settles, it holds on the close-up to close.",
+   "use": "Highlight sections that turn the \"cut\" itself into a drum hit; award-ceremony burst-shot ceremony, crowning a key piece of information.",
+   "duration": "140f total, about 4.7s (live footage 30f + three flashes + hold 70f)",
+   "energy": 5,
+   "tags": [
+    "transition",
+    "hard-cut",
+    "flash",
+    "freeze-frame",
+    "rhythm",
+    "beat-sync"
+   ],
+   "category": "rhythm"
+  },
+  {
+   "id": "rhythm/beat-step-list-theme-cycle",
+   "name": "Beat-step list theme cycle",
+   "summary": "A three-channel metronome. A list of adjectives on a dark field moves up one row per beat, a capsule fixed at the viewport center \"catches\" the next word and changes color, and the whole field's background changes on the same beat; row, color, and field are locked to one beat.",
+   "use": "Sections showing \"one product, many personalities / many themes\" (rapid modern/playful/expressive adjective runs); the densest-rhythm section of the film; syncing to music.",
+   "duration": "30f setup + 18f per beat x beat count + closing hold; 4 beats about 4.7s (demo 140f)",
+   "energy": 5,
+   "tags": [
+    "typography",
+    "metronome",
+    "theme",
+    "list",
+    "beat-sync",
+    "color"
+   ],
+   "category": "rhythm"
+  },
+  {
+   "id": "rhythm/panel-grid-moves",
+   "name": "Panel grid moves",
+   "summary": "Panel rhythm. comic-panel-split cuts slanted comic panels showing three camera angles of the same subject; click, click, click, three panels freeze, then the last panel's slanted edge eats the screen and becomes a poster.",
+   "use": "Using \"panels\" as a rhythm device: multiple frozen angles of the same subject side by side, cut out panel by panel on the beat; hitting beat points.",
+   "duration": "156f, about 5.2s (full-screen side shot 20f + three-cut panel freeze + screen takeover + poster hold)",
+   "energy": 4,
+   "tags": [
+    "ui-entrance",
+    "comic",
+    "split-screen",
+    "freeze-frame",
+    "rhythm",
+    "beat-sync"
+   ],
+   "category": "rhythm"
+  },
+  {
+   "id": "rhythm/quad-split-parallel-scenes",
+   "name": "Quad split parallel scenes",
+   "summary": "The frame hard-cuts into a 2x2 grid; the four quadrants run their own micro-scenes in parallel (typing, snap push, word by word, interaction chain), with key beats offset by 3-6 frames to create an information barrage.",
+   "use": "Montage beats in rhythm sections where \"many features happen at once\"; the density peak in the middle of a trailer.",
+   "duration": "90f (3s@30fps: 0-62f parallel barrage + 28f end-state hold, no transitions throughout)",
+   "energy": 5,
+   "tags": [
+    "split-screen",
+    "grid",
+    "montage",
+    "parallel",
+    "rhythm",
+    "offset-beats"
+   ],
+   "category": "rhythm"
+  },
+  {
+   "id": "rhythm/rhythm-interrupt-moves",
+   "name": "Rhythm interrupt moves",
+   "summary": "Interrupting the rhythm. jump-cut-punch-in is a three-step jump-cut push-in: the same composition jumps larger three times with no tweening, closing in on the target step by step.",
+   "use": "Using \"breaking continuity\" itself as a rhythm device: a jolting push-in (A); complements beat-cut-moves (cut-point layout).",
+   "duration": "A 135f, about 4.5s",
+   "energy": 3,
+   "tags": [
+    "jump-cut",
+    "punch-in",
+    "zoom",
+    "rhythm",
+    "focus"
+   ],
+   "category": "rhythm"
+  },
+  {
+   "id": "rhythm/sakuga-timing-shift",
+   "name": "Sakuga timing shift",
+   "summary": "On threes to on ones. The element first moves in flipbook jolts of one step every 3 frames, then at the climax switches to a smooth frame-by-frame dash; the sudden change in frame-rate quantization is itself the attraction.",
+   "use": "Emphatic movement of a single element (card entrance, a metric crossing the line); sections that need a \"handmade feel to climax burst\" contrast.",
+   "duration": "150f (5s)",
+   "energy": 4,
+   "tags": [
+    "ui-entrance",
+    "sakuga",
+    "frame-rate",
+    "anime",
+    "stepped-motion",
+    "rhythm"
+   ],
+   "category": "rhythm"
+  },
+  {
+   "id": "rhythm/speed-ramp-freeze",
+   "name": "Speed ramp freeze",
+   "summary": "A rhythm technique built on nonlinear frame-number remapping: freeze and annotate (flow, freeze with a circled note, unfreeze).",
+   "use": "Stopping on one key point in a card stream or long pan \"so people can look\"; tutorial explanations, review contexts.",
+   "duration": "freeze-annotate 158f total (about 5.3s, freeze section 67f, >=45f)",
+   "energy": 4,
+   "tags": [
+    "speed-ramp",
+    "freeze-frame",
+    "annotation",
+    "time-remap",
+    "motion-blur",
+    "rhythm"
+   ],
+   "category": "rhythm"
+  },
+  {
+   "id": "rhythm/trailer-grammar-moves",
+   "name": "Trailer grammar moves",
+   "summary": "One trailer-grammar style. trailer-bumper is an up-front fast-cut hook: three shots fast-cut at 9f each + one silent beat of black, then the opening title.",
+   "use": "The opening hook of a trailer (cold open): before the main film, put in the three most eye-catching shots, then a silent beat, then the formal opening.",
+   "duration": "A about 4.7s (140f)",
+   "energy": 5,
+   "tags": [
+    "opening",
+    "transition",
+    "trailer",
+    "cold-open",
+    "fast-cut",
+    "blackout"
+   ],
+   "category": "rhythm"
+  },
+  {
+   "id": "transition/bottom-push-stack-wipe",
+   "name": "Bottom push stack wipe",
+   "summary": "Chapter change by pushing up from the bottom edge. The new scene, background color and all, slides up full screen and physically pushes the old scene out of frame. Several chapters push in a row, each with its own saturated background color, and content stays pinned to its own colored coordinate space and moves with it.",
+   "use": "Chapter skeleton for multi-chapter product videos (one selling point and one background color per chapter); section changes that need a page-turning rhythm through the whole video.",
+   "duration": "demo three pushes 170f (~5.7s); single push 26f plus in-chapter hold ~1.2s",
+   "energy": 3,
+   "tags": [
+    "transition",
+    "push",
+    "chapter-change",
+    "color-blocking",
+    "skeleton"
+   ],
+   "category": "transition"
+  },
+  {
+   "id": "transition/card-flip-reveal",
+   "name": "Card flip reveal",
+   "summary": "A 3D flip reveal for feature cards. Each card turns 180 degrees on the Y axis; as the front UI passes the thinnest edge-on point, a lit band moves with the angle, and the back reveals a large conclusion number. The cards flip one by one in a staggered sweep across the row.",
+   "use": "Paired \"feature to result\" storytelling, where a row of feature cards flips one by one to show each metric or conclusion; element-level transition card.",
+   "duration": "150f total (~5s, including hold); per card 4f anticipation + 16f flip + ~10f spring settle, three cards staggered 12f",
+   "energy": 4,
+   "tags": [
+    "transition",
+    "flip",
+    "3d",
+    "data",
+    "reveal"
+   ],
+   "category": "transition"
+  },
+  {
+   "id": "transition/card-flock-tumble",
+   "name": "Card flock tumble",
+   "summary": "Three UI page cards tumble in 3D from their thin edges into a stepped formation (sharp throughout, one continuous smooth spline), keep turning slowly after landing, then quickly collapse into the center and burst into a single turbulent smoke ring that spreads, with giant type across the frame to close.",
+   "use": "Energy climax sections (a burst transition from a group of feature pages to the brand slogan); neon or aurora dark-scene tone; sections where \"multi-page capability\" collapses into one sentence.",
+   "duration": "tumble ~1.5s + slow-turn display ~0.3s + collapse 0.3s + smoke ring and giant type ~2s; 4.5s total",
+   "energy": 5,
+   "tags": [
+    "transition",
+    "3d",
+    "cards",
+    "climax",
+    "smoke-ring",
+    "typography"
+   ],
+   "category": "transition"
+  },
+  {
+   "id": "transition/circle-match-iris",
+   "name": "Circle match iris",
+   "summary": "A circle-matched iris cut. The iris bursts open from the center of a circular element on the page, and a circular chart on the new page inside the iris connects onto the same circle; the match cut gives the iris a semantic anchor.",
+   "use": "Seams where the foreground has a circular element (avatar / icon / round button) and the next scene has a circular subject (donut chart / ring progress); transition technique card.",
+   "duration": "5.5s / 165f (entry and focus 40f + windup 7f + circle handoff and iris open 37f + sweep 58f + still 47f)",
+   "energy": 4,
+   "tags": [
+    "transition",
+    "iris",
+    "match-cut",
+    "circle",
+    "data"
+   ],
+   "category": "transition"
+  },
+  {
+   "id": "transition/gradient-transition",
+   "name": "Gradient transition",
+   "summary": "The background moves smoothly between linear, radial and conic CSS gradients. Angle, color stops, center and radius are interpolated parameter by parameter, and a crossfade between segments changes the gradient type.",
+   "use": "Continuous variation of an ambient base or chapter background color; a \"living\" background layer for static typography sections.",
+   "duration": "about 6.7s (200f@30fps; linear 0-2.3s, radial 1.9-4.4s, conic 3.9-6.7s)",
+   "energy": 1,
+   "tags": [
+    "transition",
+    "background",
+    "gradient",
+    "ambient"
+   ],
+   "category": "transition"
+  },
+  {
+   "id": "transition/line-carry-transition",
+   "name": "Line carry transition",
+   "summary": "A line relay pan transition. Scene A's progress bar extends out of frame, the camera pans along with the line, and while moving the line turns corners to draw scene B's card frame, with no cut at any point.",
+   "use": "Between two scenes with a graphic kinship (progress bar to card frame, underline to chart axis); the signature transition slot of a video, the graphic relay of the Catch Me If You Can title sequence.",
+   "duration": "~6.3s / 190f (progress bar fills 36f + shoots out 10f + pan 56f + frame closes 24f + in-frame poster 30f + still 24f)",
+   "energy": 3,
+   "tags": [
+    "transition",
+    "camera",
+    "line",
+    "pan",
+    "continuity"
+   ],
+   "category": "transition"
+  },
+  {
+   "id": "transition/mosaic-reframe",
+   "name": "Mosaic reframe",
+   "summary": "12 tiles morph continuously between three layouts (regular grid, feature mosaic, diagonal cascade), each interpolating its own position and size with a slight per-tile stagger, with holds between segments.",
+   "use": "Display transitions that show the same content several ways, for example layout capability demos for portfolio, template library or photo album products.",
+   "duration": "about 7.1s (214f@30fps; appear 0-22f, hold A, A to B 56-92f, hold B, B to C 132-176f, hold C until 214f)",
+   "energy": 3,
+   "tags": [
+    "transition",
+    "layout",
+    "grid",
+    "mosaic",
+    "gallery"
+   ],
+   "category": "transition"
+  },
+  {
+   "id": "transition/page-turn-transitions",
+   "name": "Page turn transitions",
+   "summary": "Whole-page solid-block transition. barn-door-split: the old page splits in half like double doors and slides out while the new page comes up to meet the viewer.",
+   "use": "Chapter-level page changes, a \"turn the page\" ritual between two large sections where new replaces old. Division of labor with the shot-transitions family (camera handoff): that is \"a drone flies over\", this is \"the page itself is a physical object\".",
+   "duration": "single style 150f (prior state setup 30-40f + transition 24-40f + follow-through and ending >=70f), about 5.0s",
+   "energy": 4,
+   "tags": [
+    "transition",
+    "page-turn",
+    "barn-door",
+    "chapter-change",
+    "reveal"
+   ],
+   "category": "transition"
+  },
+  {
+   "id": "transition/print-texture-transitions",
+   "name": "Print texture transitions",
+   "summary": "Print-texture transition. ink-bleed-reveal: a whisker-edged ink bleed spreads and eats the old scene.",
+   "use": "The paper-and-ink aesthetic option for scene-change seams; a third family alongside the three handoff styles and the travel styles, the \"medium development\" type of transition.",
+   "duration": "4-4.5s (bleed section 55-80f + still ending >=30f)",
+   "energy": 3,
+   "tags": [
+    "transition",
+    "ink",
+    "paper",
+    "texture",
+    "reveal"
+   ],
+   "category": "transition"
+  },
+  {
+   "id": "transition/shot-transitions",
+   "name": "Shot transitions",
+   "summary": "Three shot handoff styles (push-in white flash, whip-pan with hard brake, mask-wipe portal with depth), chosen by energy gap and seam semantics.",
+   "use": "Any join between two shots (technique card; after the storyboard lays out the shots, pick one style per seam).",
+   "duration": "n/a (technique card; frames per style are in the parameter table, taken from adjacent shot budgets)",
+   "energy": 3,
+   "tags": [
+    "transition",
+    "technique",
+    "flash-cut",
+    "whip-pan",
+    "mask-wipe",
+    "portal"
+   ],
+   "category": "transition"
+  },
+  {
+   "id": "transition/tear-streak-transitions",
+   "name": "Tear streak transitions",
+   "summary": "Tear transition. glitch-displace noise tear (a hard cut hidden inside 16 horizontal strips jittering out of alignment), a strip-level tear with digital glitch semantics.",
+   "use": "High-energy page changes with digital glitch or break semantics; a strip-level tear that keeps page integrity intact while pushing energy to the max.",
+   "duration": "prior state >=40f + tear 16-24f + ending >=40f, about 4.5s (135f)",
+   "energy": 5,
+   "tags": [
+    "transition",
+    "effects",
+    "glitch",
+    "tear",
+    "strips"
+   ],
+   "category": "transition"
+  },
+  {
+   "id": "transition/transition-hidden-cut",
+   "name": "Transition hidden cut",
+   "summary": "Three hidden-cut transition styles (foreground occlusion invisible cut, versus slam open, warm light leak) that hide the hard cut inside 1-3 frames of occlusion, impact or light peak, so viewers never see the scissors.",
+   "use": "Joins between two shots that need a \"traceless scene change\" or a \"ceremonial opening\" (technique card, chosen at the same level as the three shot-transitions styles).",
+   "duration": "n/a (technique card; frames per style are in the parameter table, taken from adjacent shot budgets)",
+   "energy": 3,
+   "tags": [
+    "transition",
+    "technique",
+    "hidden-cut",
+    "occlusion",
+    "light-leak",
+    "versus"
+   ],
+   "category": "transition"
+  },
+  {
+   "id": "transition/transition-travel",
+   "name": "Transition travel",
+   "summary": "Travel transition, letterform travel. The glyphs of a giant chapter title are a window, and the camera dives into a glyph stroke to change scenes.",
+   "use": "Seams where the two shots have an \"element/container\" spatial relationship (technique card, chosen as a complement to the three shot-transitions styles).",
+   "duration": "n/a (technique card; demo 150f, main push 52f, holds before and after counted separately, frames taken from adjacent shot budgets)",
+   "energy": 3,
+   "tags": [
+    "transition",
+    "camera",
+    "technique",
+    "letterform",
+    "zoom",
+    "typography"
+   ],
+   "category": "transition"
+  },
+  {
+   "id": "transition/white-flash-logo-simplify-cut",
+   "name": "White flash logo simplify cut",
+   "summary": "A colorful liquid-metal wordmark sits still with flowing light, builds up, then a white flash overexposure bursts from the center of the type; as the exposure falls back, a flat version of the wordmark is already in the same place. One white flash steps the look down from rich texture to flat.",
+   "use": "Closing a brand section (lavish performance to a clean final lockup); the transition beat where the mood switches from showing off to a formal announcement.",
+   "duration": "about 4s (120f@30fps; performance 0-34f, build-up 34-46f, white burst 44-54f, exposure fall-back 54-76f, lock 72-96f, hold until 120f)",
+   "energy": 4,
+   "tags": [
+    "transition",
+    "logo",
+    "white-flash",
+    "wordmark",
+    "brand"
+   ],
+   "category": "transition"
+  },
+  {
+   "id": "transition/wipe-transitions",
+   "name": "Wipe transitions",
+   "summary": "Geometric wipe transition. blinds-slice venetian blind strips: 12 3D blades flip over in a staggered wave, and after the wave passes the whole page has changed from A to B.",
+   "use": "A general-purpose transition where neither the old nor new page moves and one geometric boundary sweeps across to hand off; it does not depend on suitable elements in the composition and works anywhere.",
+   "duration": "prior state >=20f + wipe ~56f + ending >=40f, about 4.4s (132f)",
+   "energy": 3,
+   "tags": [
+    "transition",
+    "wipe",
+    "blinds",
+    "3d",
+    "page-turn"
+   ],
+   "category": "transition"
+  },
+  {
+   "id": "typography/blur-slide",
+   "name": "Blur Slide",
+   "summary": "Title enters word by word; y 0.38em to 0, blur 18 to 0 and opacity 0 to 1 converge together on one ease-out, about 4f between words; the subtitle follows in an offset before the title finishes.",
+   "use": "Almost any place a title and subtitle appear as a pair; hero copy on a product page, chapter subheads; the default text reveal when you need something professional that does not steal the scene.",
+   "duration": "about 4.0s (120f@30fps)",
+   "energy": 1,
+   "tags": [
+    "title",
+    "subtitle",
+    "word-reveal",
+    "blur",
+    "stagger",
+    "default"
+   ],
+   "category": "typography"
+  },
+  {
+   "id": "typography/brace-expand",
+   "name": "Brace Expand",
+   "summary": "A pair of small curly braces touching at center springs apart left and right with one overshoot while scaling to title size; the text clip width is bound strictly to the braces' inner edges, revealing from the middle like a curtain being pulled open, then letter-spacing relaxes slightly after landing.",
+   "use": "Title cards for developer or technical products; chapter openers; a minimal beat where one symbol does the whole reveal.",
+   "duration": "about 4s (120f@30fps: cursor 0-6f, small braces hard cut at 6f, spring open at 14f, letter-spacing relax 40-64f, subtitle, hold)",
+   "energy": 3,
+   "tags": [
+    "title",
+    "braces",
+    "clip-reveal",
+    "spring",
+    "developer",
+    "code"
+   ],
+   "category": "typography"
+  },
+  {
+   "id": "typography/countdown-arc-scatter",
+   "name": "Countdown Arc Scatter",
+   "summary": "Nine equal-size numbers on a paper dial are laid out tangentially along a large arc; the whole dial sweeps 96°, decelerates to a hard stop, the 5 stops at the top of the arc and slides into place as the first character of the title, the other numbers blur away in place, and the title blurs in word by word with the last word turning the accent color.",
+   "use": "Countdown or time-promise copy (\"5 min to install\"); a data reveal beat; short shots on a light background that need a gauge vocabulary.",
+   "duration": "about 3.3s (100f@30fps: sweep ~30f + landing 20f + title forms + hold 22f; can be compressed to a 33f single beat at minimum)",
+   "energy": 5,
+   "tags": [
+    "countdown",
+    "dial",
+    "number",
+    "arc",
+    "title",
+    "data-reveal"
+   ],
+   "category": "typography"
+  },
+  {
+   "id": "typography/document-typewriter-reveal",
+   "name": "Document Typewriter Reveal",
+   "summary": "A full page of real typeset document in a window floating in a dark field \"writes\" itself behind a cursor, the sidebar follows, history entries drop into a track one by one, and the camera pulls back from an angled title close-up to the full window.",
+   "use": "Feature shots for documents, reports or notes; the beat with the highest information density.",
+   "duration": "150f (about 5s, including the history-list-stack tail and the tagline hold)",
+   "energy": 2,
+   "tags": [
+    "document",
+    "typewriter",
+    "ui-entrance",
+    "camera-pullback",
+    "sidebar"
+   ],
+   "category": "typography"
+  },
+  {
+   "id": "typography/flying-words",
+   "name": "Flying Words",
+   "summary": "22 keywords are laid out by golden angle on a flattened ellipse cross-section and fly along the z axis from far away past the camera, with opacity following a [0,1,0.5,0.2,0] life curve, running 2 full cycles that loop seamlessly.",
+   "use": "Animated background for keyword clouds or capability lists; an \"information volume\" base layer for openers and closers; transitions that need a sense of flying through depth.",
+   "duration": "about 6.0s (180f@30fps, 2 full cycles, loops seamlessly)",
+   "energy": 5,
+   "tags": [
+    "keywords",
+    "3d",
+    "tunnel",
+    "background",
+    "loop",
+    "depth"
+   ],
+   "category": "typography"
+  },
+  {
+   "id": "typography/glitch-cycle",
+   "name": "Glitch Cycle",
+   "summary": "One line of fixed-width slots cycles through 4 status phrases; each phrase is fully scrambled at head and tail by the probability keyframes [1,0,0,0.1,0,0,1] with occasional single-character jitter in the middle, RGB split and whole-line offset stack on each switch, and the last phrase's probability goes to 0 so the ending is clean.",
+   "use": "Status readouts for loading, build or deploy processes; the \"system talking about itself\" in a technical opener; a base segment that advances time in a machine voice.",
+   "duration": "about 5.6s (168f@30fps; demo 38f per phrase, the last phrase extends to the end as the closing hold)",
+   "energy": 4,
+   "tags": [
+    "glitch",
+    "scramble",
+    "status",
+    "monospace",
+    "rgb-split",
+    "cycle"
+   ],
+   "category": "typography"
+  },
+  {
+   "id": "typography/gradient-word-sweep",
+   "name": "Gradient Word Sweep",
+   "summary": "In a tagline on black, a keyword is \"charged\" by a gradient colored light sweeping quickly left to right; characters at the wavefront glow brightest and decay behind it, and once filled, thin magenta lightning links the characters while the whole word breathes with a steady glow.",
+   "use": "Charging a single verb or selling-point word in a tagline (Supercharged/faster/AI…); text moments at an energy climax; the slogan frame of a brand film on black.",
+   "duration": "sweep charge ~15-20f (must be fast) + steady lightning breathing 1-2s; whole segment 2.5-3.5s",
+   "energy": 5,
+   "tags": [
+    "keyword",
+    "gradient",
+    "glow",
+    "lightning",
+    "effects",
+    "tagline"
+   ],
+   "category": "typography"
+  },
+  {
+   "id": "typography/lead-word-zoom-assemble",
+   "name": "Lead Word Zoom Assemble",
+   "summary": "The first word fills the center of frame at 2.3x font size and keeps pushing in 6% during its hold, then one curve does both \"shrink to final size\" and \"slide the whole line left into place\" while each following word is pushed in from 0.5em right of its slot; the pivot is pinned horizontally to the first word's center and vertically to the baseline (measured on mount), a subline rises in the same window as the line moves up, and after a pause the whole scene crash-zooms in and defocuses to hand off.",
+   "use": "Introducing cards for a brand or product name; the second shot of a launch-event opener; a one-sentence claim that needs \"one word fills the frame first, then the full sentence completes\".",
+   "duration": "about 2.8s (84f@30fps; sentence assembled by f36, move-up and subline f32-46, still 26f, crash in the last 12f)",
+   "energy": 4,
+   "tags": [
+    "title",
+    "introducing",
+    "zoom",
+    "assemble",
+    "opening",
+    "brand-name"
+   ],
+   "category": "typography"
+  },
+  {
+   "id": "typography/marker-underline-title",
+   "name": "Marker Underline Title",
+   "summary": "After a large title lands, a marker underline is drawn quickly left to right under a keyword, with a variable-width stroke, rough edges and a slight upward slant that follows the italic, sitting tight to the bottom of the letters.",
+   "use": "Emphasizing a single keyword in a title (new/free/AI…); hand-drawn or human brand tone; annotation-style emphasis in body text.",
+   "duration": "stroke starts 4~8f after the title lands, the line draws in 8-12f, 1-1.5s total",
+   "energy": 1,
+   "tags": [
+    "title",
+    "underline",
+    "marker",
+    "hand-drawn",
+    "emphasis",
+    "keyword"
+   ],
+   "category": "typography"
+  },
+  {
+   "id": "typography/outline-word-fill",
+   "name": "Outline Word Fill",
+   "summary": "A hollow word (thin warm-gray stroke, weight 500) shrinks from 3.2x into place with a fast-then-slow ease, a large dashed circle then contracts from 2.8x around it and rotates slowly, horizontal dashed lines extend inward from the frame edges left and right; the stroke brightens slightly first, then a solid white-hot word lights up on a hard cut within one frame, a single glow flash, and it holds.",
+   "use": "A heavy hammer beat for a single-word benefit or slogan; a \"nail\" shot on a rhythm hit; an emphasis frame in a brand film on a dark ground.",
+   "duration": "about 3.0s (90f@30fps, a short single beat + 36f settle)",
+   "energy": 5,
+   "tags": [
+    "outline",
+    "word",
+    "hard-cut",
+    "glow",
+    "slogan",
+    "technical-drawing"
+   ],
+   "category": "typography"
+  },
+  {
+   "id": "typography/paper-title-card",
+   "name": "Paper Title Card",
+   "summary": "A single sentence is pressed onto paper word by word, one word is marked in accent-color italic, and a short dash closes it.",
+   "use": "Chapter transitions or value-proposition title cards; a lead-in card before an important feature appears; a breathing beat in the film.",
+   "duration": "1.7-1.8s (50-55f)",
+   "energy": 1,
+   "tags": [
+    "title-card",
+    "letterpress",
+    "paper",
+    "transition",
+    "rhythm"
+   ],
+   "category": "typography"
+  },
+  {
+   "id": "typography/pill-chip-slot-cycle-handled",
+   "name": "Pill Chip Slot Cycle (Handled)",
+   "summary": "On a white background, the sentence \"Your `chip` Handled\" cycles the word inside a dark capsule like a vertical slot reel; the capsule width interpolates smoothly from pre-measured text widths so the words on either side are pushed apart and pulled back naturally, with gray ghost items at 13% opacity peeking out above and below the capsule.",
+   "use": "Selling-point lines of the form \"we handle ___ for you\"; a one-sentence wrap-up for a SaaS feature list; a key-visual beat in a light-background brand film.",
+   "duration": "About 5.0s (150f@30fps: rest, then 3 switches at 0.25/0.47/0.69, then tail rest)",
+   "energy": 3,
+   "tags": [
+    "word-slot",
+    "capsule",
+    "slot-reel",
+    "sentence",
+    "light-background"
+   ],
+   "category": "typography"
+  },
+  {
+   "id": "typography/pill-slot-cycle",
+   "name": "Pill Slot Cycle",
+   "summary": "Word-slot cycling inside a sentence: the fixed sentence stem stays pinned, the pill badge at the end rolls one slot every ~0.7s like a slot machine (the old one flies up, accelerating and fading out; the new one slides in from below with blur), and after N feature words it resolves into a complete sentence.",
+   "use": "The cleanest treatment for feature-list copy (faster than a line-by-line list, more meaningful than character-level rolling); a paragraph made of one selling-point sentence plus several verb phrases.",
+   "duration": "Entrance 12f + 21f per beat x word count + resolve 14f + hold; about 6.7s for 6 words (demo 200f, including a 48f hold on the full sentence)",
+   "energy": 3,
+   "tags": [
+    "word-slot",
+    "pill",
+    "slot-machine",
+    "feature-list",
+    "sentence"
+   ],
+   "category": "typography"
+  },
+  {
+   "id": "typography/text-column-converge",
+   "name": "Text Column Converge",
+   "summary": "Two words face off and then close in: \"NEW\" on the left and a feature word on the right are pinned at equal screen margins and hard-cut through the list with zero shrinking; only after the last word do they make a single ease-in-out slide to center and lock into a phrase, and a line of small text appears below with a near hard cut. A closing reveal text card.",
+   "use": "Segments where a feature list resolves into a product name or tagline (\"NEW x a string of features, then NEW <product name>\"); launch-event style recaps; version number reveals.",
+   "duration": "Cycling 7-16f per word x 8-9 words + converge ~36f + rest after the small text; about 5-6s total",
+   "energy": 2,
+   "tags": [
+    "outro",
+    "reveal",
+    "word-cycle",
+    "monospace",
+    "converge"
+   ],
+   "category": "typography"
+  },
+  {
+   "id": "typography/title-demote-to-label",
+   "name": "Title Demote to Label",
+   "summary": "Two variants of a big title demoting into a section label: A, the big title reveals at center, holds a beat, then continuously shrinks to 0.3x and travels to the top-left corner to become the section label while the content area grows beneath it; B, the same pattern but the entrance includes a text-selection highlight block that sweeps in and is then removed.",
+   "use": "Chapter openers (the title is the lead first, then yields to the content); section handoffs in tutorial or feature-demo films; variant B adds an identity hint for text/editing products.",
+   "duration": "A ~3.7s (112f) / B ~4.5s (134f); the demo plays both back to back, 246f",
+   "energy": 2,
+   "tags": [
+    "transition",
+    "title",
+    "section-label",
+    "layout",
+    "chapter"
+   ],
+   "category": "typography"
+  },
+  {
+   "id": "typography/type-assembly-moves",
+   "name": "Type Assembly Moves",
+   "summary": "Three ways to assemble text: split-text-stagger rises letter by letter, letterform-drift-assembly drifts and gathers, text-on-path flows in along a line.",
+   "use": "Entrances for big titles or taglines; belongs to the same title-entrance family as type-entrance-moves and document-typewriter-reveal, use at most 2 kinds per film.",
+   "duration": "4-5.5s per variant (action segment A ~56f / B ~104f / C ~110f; demo full length with hold: A 130f / B 150f / C 160f, each exports `*_DURATION`)",
+   "energy": 4,
+   "tags": [
+    "title-entrance",
+    "letter-stagger",
+    "drift",
+    "text-on-path",
+    "assembly"
+   ],
+   "category": "typography"
+  },
+  {
+   "id": "typography/type-entrance-moves",
+   "name": "Type Entrance Moves (Letter Drop Physics)",
+   "summary": "One title text entrance: letter-drop-physics, where letters fall (slammed down by gravity, bounce, stand crooked, and on the last beat all straighten up together).",
+   "use": "Entrances for big titles or chapter cards; same family as type-assembly-moves (assembly) and document-typewriter-reveal (typewriter), choose one, they are mutually exclusive.",
+   "duration": "5s per variant (including hold and still ending; action segment ~116f, demo 150f)",
+   "energy": 4,
+   "tags": [
+    "title-entrance",
+    "letter-drop",
+    "physics",
+    "bounce",
+    "playful"
+   ],
+   "category": "typography"
+  },
+  {
+   "id": "typography/type-rhythm-sync",
+   "name": "Type Rhythm Sync",
+   "summary": "Two ways to sync text with sound: font-weight-pump (strokes thicken on the drum hit and spring back) and karaoke-fill-sync (words light up one by one with the narration).",
+   "use": "Segments where a title or tagline is tightly bound to the audio track; A binds to the beat (drum hits), B binds to speech (narration word by word).",
+   "duration": "A FontWeightPump 165f / B KaraokeFillSync 150f; A 128 BPM, 14f per beat, decay window 9-13f; B 18-33f per word depending on speaking pace",
+   "energy": 5,
+   "tags": [
+    "rhythm",
+    "audio-sync",
+    "font-weight",
+    "karaoke",
+    "narration"
+   ],
+   "category": "typography"
+  },
+  {
+   "id": "typography/typewriter-moves",
+   "name": "Typewriter Moves (Error Retype)",
+   "summary": "Typewriter error-retype: a three-act \"change of mind\" play of deleting and retyping: type a bland word, hesitate, backspace it away, then type the selling-point words faster.",
+   "use": "Slogan or selling-point cards, negation-style copy; text entrances that carry their own sense of time.",
+   "duration": "~5.3s (160f)",
+   "energy": 2,
+   "tags": [
+    "opening",
+    "typewriter",
+    "retype",
+    "slogan",
+    "cursor"
+   ],
+   "category": "typography"
+  },
+  {
+   "id": "typography/vertical-word-roll-blur-cycle",
+   "name": "Vertical Word Roll Blur Cycle",
+   "summary": "The word at the end of the sentence becomes a vertical reel: 3 word changes of 0.55s each (70% outQuint + 30% outBack, fast then very slow with a slight overshoot), neighboring rows get vertical blur and gray by distance, and the center word turns from gray to the accent color the moment it settles.",
+   "use": "One-sentence selling points of the form \"Crafted for ___\" / \"Built for ___\", a stem plus a list of audiences or objects; a clean beat in a light-background brand film.",
+   "duration": "About 5.0s (150f@30fps: rest, then 3 word changes, then the whole group fades out at the tail)",
+   "energy": 3,
+   "tags": [
+    "word-slot",
+    "reel",
+    "vertical-blur",
+    "sentence",
+    "accent-color"
+   ],
+   "category": "typography"
+  },
+  {
+   "id": "typography/word-relay-filmstrip",
+   "name": "Word Relay Filmstrip",
+   "summary": "A left column of equal-height page cards alternating dark and light scrolls in steps (the focus card fully lit, neighbors defocused and darkened), while a large serif word on the right relays in place (constant noun + rotating verb); the column scrolls one card only at the moment the word changes, and the word block's vertical center aligns exactly with the current page card's midpoint.",
+   "use": "Enumeration segments of \"one subject x many capabilities\" (Shotcraft frames/builds/ships…); portfolio or case-study reels; a tour of a product across several scenarios.",
+   "duration": "~1.5-2s per word x 3-4 words; demo 180f (6s)",
+   "energy": 2,
+   "tags": [
+    "ui-entrance",
+    "word-relay",
+    "filmstrip",
+    "serif",
+    "editorial"
+   ],
+   "category": "typography"
+  },
+  {
+   "id": "typography/word-relay-geometry",
+   "name": "Word Relay Geometry",
+   "summary": "Three benefit words, each relayed with its own geometry: a large dashed circle spinning down plus a comet arc racing around, then three solid circles trim-growing in turn and closing in to interlock, then a chrome metal sheen sweeping across and resolving to pure white on the beat; the old word shrinks to 0.86 and fades out, the new word reveals outline first, then fill.",
+   "use": "Three-point benefit statements (faster/better/stronger); brand-values segments; mid-film progression that needs \"one word, one world\".",
+   "duration": "About 6.0s (180f@30fps: three segments of ≈60f each, 6f overlap between segments)",
+   "energy": 4,
+   "tags": [
+    "word-relay",
+    "geometry",
+    "benefit-statement",
+    "sheen",
+    "outline-fill"
+   ],
+   "category": "typography"
+  },
+  {
+   "id": "ui-entrance/avatar-bracket-carousel",
+   "name": "Avatar bracket carousel",
+   "summary": "A \"Your ___ agent\" fill-in-the-blank layout: four corner focus brackets stay pinned mid-sentence while an avatar queue spring-rotates vertically through them three times; the avatar in the frame grows and sharpens, avatars outside shrink, fade, and blur by distance, the role label swaps in sync, and the brackets breathe 7% at each switch",
+   "use": "Enumerating capabilities as \"one slot, many roles\"; the core one-sentence shot for team, identity, preset, or persona products",
+   "duration": "About 5.2s (156f@30fps)",
+   "energy": 3,
+   "tags": [
+    "carousel",
+    "avatar",
+    "focus-bracket",
+    "fill-in-the-blank",
+    "spring",
+    "rotation"
+   ],
+   "category": "ui-entrance"
+  },
+  {
+   "id": "ui-entrance/bezier-source-converge-merge",
+   "name": "Bezier source converge merge",
+   "summary": "Four source nodes on the left each have a thin bezier curve to one shared convergence point on the right; the curves draw on left to right with a stagger, the nodes slide along their own curves toward the point and shrink to nothing with a three-stage acceleration, accent data packets slide along the paths throughout, and after the merge the curves erase backward from the left end, leaving only the brand mark (demo: the video-shotcraft lens mark on a white porcelain disc)",
+   "use": "The core mechanism shot for \"multi-source integration / unified access / data aggregation\"; explainer sections for integration, aggregation, and single-entry products",
+   "duration": "About 5.6s (168f@30fps)",
+   "energy": 3,
+   "tags": [
+    "bezier",
+    "converge",
+    "merge",
+    "draw-on",
+    "data-flow",
+    "integration"
+   ],
+   "category": "ui-entrance"
+  },
+  {
+   "id": "ui-entrance/card-stack",
+   "name": "Card stack",
+   "summary": "A set of template cards (9 in the demo) spring in one by one from below the screen, landing faster and faster into a stack; once all have landed, the whole stack fans out in one move, each card rotated 6.5° and shifted 138px by index, and finally the center card is pulled out",
+   "use": "Product sections that need to say \"we have a set of things\"; establishing shots for card walls, template libraries, or plan lists; also works as a build-up beat before a logo",
+   "duration": "About 5.0s (150f@30fps)",
+   "energy": 4,
+   "tags": [
+    "card-stack",
+    "fan-out",
+    "spring",
+    "stagger",
+    "templates"
+   ],
+   "category": "ui-entrance"
+  },
+  {
+   "id": "ui-entrance/carousel-3d",
+   "name": "3D carousel",
+   "summary": "8 cards in a ring rotate one full turn (constant base speed plus a stepped dock every 45°); each card only orbits around Y and billboards outward, and two same-facing texture layers with backface-visibility:hidden keep every card upright at all times; the front card lights up and the caption under the ring changes with it, while the camera stays fixed at a shallow downward angle",
+   "use": "Looping showcases of portfolios, template libraries, or integration lists; background plates or landing-page heroes that need a seamless loop",
+   "duration": "About 5.6s (168f@30fps)",
+   "energy": 3,
+   "tags": [
+    "carousel",
+    "3d",
+    "ring",
+    "loop",
+    "billboard",
+    "gallery"
+   ],
+   "category": "ui-entrance"
+  },
+  {
+   "id": "ui-entrance/cloner-depth-echo",
+   "name": "Cloner depth echo",
+   "summary": "Clone column: the main card instantly \"photocopies\" 7 semi-transparent copies that line up in a diagonal column into depth, hold for a beat, then all accelerate back into the original, merge, and bounce",
+   "use": "Selling points about multiple copies, multi-tenancy, scale, or batch processing; tells \"one = many\" in a single shot",
+   "duration": "138f (about 4.6s)",
+   "energy": 3,
+   "tags": [
+    "clone",
+    "depth",
+    "echo",
+    "scale",
+    "3d",
+    "merge"
+   ],
+   "category": "ui-entrance"
+  },
+  {
+   "id": "ui-entrance/deck-deal-flyin",
+   "name": "Deck deal fly-in",
+   "summary": "Opens on an orbiting close-up of a physical card pile on a dark graphite tabletop; light spreads from the pile to the page board beside it, the cards are dealt into the grid with hard acceleration, and the camera follows the deal, rising and tilting back, to settle on a runway-style overhead view of the full board",
+   "use": "List pages and card walls that need to show \"a lot of content / a steady inflow\"; establishing a first impression of information density",
+   "duration": "150f (about 5s: 0-36 pile close-up + anticipation, 36-~101 dealing, 108-150 full-board hold)",
+   "energy": 5,
+   "tags": [
+    "deal",
+    "fly-in",
+    "card-grid",
+    "camera-follow",
+    "anticipation",
+    "density"
+   ],
+   "category": "ui-entrance"
+  },
+  {
+   "id": "ui-entrance/doc-park-left-pill-deal",
+   "name": "Doc park left, pill deal",
+   "summary": "The document slides left instead of fading out, leaving about 35% of its width visible and shrinking slightly to 0.92; on the right, three white outlined pills are dealt slowly to the narration's rhythm (outBack pop-in), the caption under each pill darkens word by word after it lands and fades out before the next arrives, and the document on the left keeps auto-scrolling very slowly to stay \"being read\"",
+   "use": "Narration-driven sections that give findings one at a time; core explainer shots for document understanding, recommendation reasons, or review comments",
+   "duration": "About 5.8s (174f@30fps)",
+   "energy": 1,
+   "tags": [
+    "document",
+    "pills",
+    "narration",
+    "stagger",
+    "caption",
+    "park"
+   ],
+   "category": "ui-entrance"
+  },
+  {
+   "id": "ui-entrance/draw-svg-trace",
+   "name": "Draw SVG trace",
+   "summary": "Stroke-growth outline: an ink line with a visible pen tip runs once around an element's outline and \"draws\" it, flashes black at closure to hand off, and the content fades in; the same pattern can draw an underline under a title",
+   "use": "A called-out entrance for a single card, chart, or title; element-level technique (the full-page blueprint trace belongs to wall-reveal-moves variant B)",
+   "duration": "132f (preview 10f + stroke 40f + black flash handoff 16f + underline 18f + hold 40f, about 4.4s)",
+   "energy": 3,
+   "tags": [
+    "draw-on",
+    "stroke",
+    "svg",
+    "outline",
+    "underline",
+    "typography"
+   ],
+   "category": "ui-entrance"
+  },
+  {
+   "id": "ui-entrance/element-body-moves",
+   "name": "Element body moves",
+   "summary": "Element body feel, contact-shadow-lift: as a card lifts off the surface, its shadow on the table grows larger and fainter in sync, so the shadow proves the paper has left the table",
+   "use": "Adds \"the body is changing\" on top of \"the position is changing\": gives a called-out card evidence that it is hovering; pairs with 2.5D camera moves and one-by-one call-outs",
+   "duration": "A: 150f, 5s",
+   "energy": 2,
+   "tags": [
+    "contact-shadow",
+    "lift",
+    "depth",
+    "2.5d",
+    "hover",
+    "call-out"
+   ],
+   "category": "ui-entrance"
+  },
+  {
+   "id": "ui-entrance/integration-hub-map",
+   "name": "Integration hub map",
+   "summary": "The old page does one fast 180° flip (the side edge flashes for an instant) and lands as a new hub page; five integration app icons pop in on the same frame, then five rainbow light pipes connect on the same frame, with transport pulses flowing inside the pipes: \"turn to a new page, and the whole ecosystem plugs in at once\"",
+   "use": "Integration or ecosystem sections (one product connects to everything); version-renewal stories (an old page flips into a new one); a feature climax in a dark neon style",
+   "duration": "Wind-up ~0.5s + fast flip ~1.2s + icons appear together, then pipes connect together, two beats ~0.7s + transport breathing ≥1.5s; whole section 4.5-5s",
+   "energy": 4,
+   "tags": [
+    "flip",
+    "integration",
+    "hub",
+    "light-pipes",
+    "ecosystem",
+    "neon"
+   ],
+   "category": "ui-entrance"
+  },
+  {
+   "id": "ui-entrance/list-reveal",
+   "name": "List reveal",
+   "summary": "A vertical menu of 6 items scales into place one after another at 10f intervals and settles with a slight soft-back overshoot, while the whole list container drifts upward at constant speed throughout: the per-item entrance and the overall drift are two unrelated layers of motion",
+   "use": "Entrances for navigation, sidebars, or settings panels; any UI section where \"the interface grows itself\"; also a low-energy base under narration setup",
+   "duration": "About 4s (120f@30fps)",
+   "energy": 1,
+   "tags": [
+    "list",
+    "menu",
+    "stagger",
+    "drift",
+    "sidebar"
+   ],
+   "category": "ui-entrance"
+  },
+  {
+   "id": "ui-entrance/list-stack-press",
+   "name": "List Stack Press",
+   "summary": "List cards fly up from the bottom of the frame one by one and stack; each landing presses the whole stack down and back, and a counter ticks up one step in sync.",
+   "use": "Feed, radar, or inbox shots about \"something new every day\"; asset lists where steady accumulation is the point.",
+   "duration": "about 3s (18-88f)",
+   "energy": 3,
+   "tags": [
+    "list",
+    "stack",
+    "cards",
+    "counter",
+    "weight"
+   ],
+   "category": "ui-entrance"
+  },
+  {
+   "id": "ui-entrance/neon-frame-forerun",
+   "name": "Neon Frame Forerun",
+   "summary": "A strongly foreshortened right-angle neon frame draws itself from both ends starting at the left edge; the page inside goes from dark to lit while components and text drop in from 3D space above with matching soft shadows, staggered, finishing as the page lights up; the background neon group (an echo tunnel of the same frame in the demo) goes out at the end.",
+   "use": "An \"entrance ceremony\" for a UI panel in a dark-scene brand film (frame first, content after); the first appearance of a feature area; opening a neon or cyberpunk-toned section.",
+   "duration": "frame draw ~0.7s + light-up and drop-in ~2.7s + background shut-off ~1s; whole segment 4-4.7s (demo 140f)",
+   "energy": 4,
+   "tags": [
+    "neon",
+    "frame",
+    "3d",
+    "drop-in",
+    "dark-scene",
+    "effects"
+   ],
+   "category": "ui-entrance"
+  },
+  {
+   "id": "ui-entrance/neon-frame-orbit-drop",
+   "name": "Neon Frame Orbit Drop",
+   "summary": "After a neon frame draws itself first, the camera arcs around the page from left to right while every component and all text on the page drop down from the air on the same frame (matching soft shadows tightening in sync): a whole-page placement inside the frame.",
+   "use": "A one-time full-weight entrance of a single-page UI (as opposed to a tour or area-by-area reveal); the main visual reveal of a dark-scene neon section; sister shot of neon-frame-forerun.",
+   "duration": "frame draw ~0.5s + rotation with simultaneous drop-in ~2.5s + settle ~1s; whole segment ~4.7s (140f, rotation stops at 128f and leaves time to settle)",
+   "energy": 4,
+   "tags": [
+    "neon",
+    "frame",
+    "3d",
+    "drop-in",
+    "camera-orbit",
+    "effects"
+   ],
+   "category": "ui-entrance"
+  },
+  {
+   "id": "ui-entrance/page-waterfall-wall",
+   "name": "Page Waterfall Wall",
+   "summary": "Real page screenshots cut into 3-4 columns scroll endlessly at different speeds and in opposite directions on a 3D wall tilted back; parallax plus a slow camera push gives an overview of \"more content than you can watch.\"",
+   "use": "Sections about volume of \"many pages / many features / many templates\"; the middle stretch of a montage or a product-breadth shot after the intro.",
+   "duration": "4-6s (an endless loop body; trim the length to what the section needs)",
+   "energy": 3,
+   "tags": [
+    "wall",
+    "scroll",
+    "parallax",
+    "montage",
+    "screenshots"
+   ],
+   "category": "ui-entrance"
+  },
+  {
+   "id": "ui-entrance/product-card-progressive-assemble",
+   "name": "Product Card Progressive Assemble",
+   "summary": "A detail card builds itself as if being scraped field by field: a \"fill cursor\" jumps ahead slot by slot, image, title, and category pills pop in turn, the original price appears and is struck through and demoted while an accent-color new price springs out, body lines reveal one by one with a highlight block brushing left to right, color swatches light up, the button fills, and the whole card pushes forward with a very slow scale throughout.",
+   "use": "Capability demos for product or item detail pages; the main shot for \"structured extraction\", \"autofill\", or \"data grows by itself\" stories.",
+   "duration": "about 5.7s (172f@30fps)",
+   "energy": 3,
+   "tags": [
+    "card",
+    "autofill",
+    "cursor",
+    "form",
+    "price",
+    "stagger"
+   ],
+   "category": "ui-entrance"
+  },
+  {
+   "id": "ui-entrance/radial-wave",
+   "name": "Radial Wave",
+   "summary": "A 17×9 dot grid lights up staggered by Euclidean distance from the wave source, each dot overshooting to scale 1.5 before settling to steady-on; after the first wave finishes, a second bright blue pulse travels inward from the outer ring back to the center.",
+   "use": "The \"system powers on\" beat of a product or brand opening; also an establishing shot for data grids, node maps, or coverage stories.",
+   "duration": "about 3.8s (114f@30fps)",
+   "energy": 4,
+   "tags": [
+    "dot-grid",
+    "wave",
+    "power-on",
+    "pulse",
+    "stagger"
+   ],
+   "category": "ui-entrance"
+  },
+  {
+   "id": "ui-entrance/research-card-stack-scroll",
+   "name": "Research Card Stack Scroll",
+   "summary": "Dark paper cards fly in along a lower-right axis to stack at the center, one every 12 frames, with a 1-frame squash on landing; only the top card renders title, authors, and abstract sharply, the cards below blur and darken more with stack depth and show only a title bar, and a horizontal background grid moves down in sync as a speed reference.",
+   "use": "Conveying scale like \"read a huge amount of material / processed a mass of documents\"; capability shots for research, search, or batch-processing products.",
+   "duration": "about 4.8s (144f@30fps)",
+   "energy": 4,
+   "tags": [
+    "cards",
+    "stack",
+    "documents",
+    "throughput",
+    "depth-blur"
+   ],
+   "category": "ui-entrance"
+  },
+  {
+   "id": "ui-entrance/row-embed",
+   "name": "Row Embed",
+   "summary": "Content rows drop from the air like cards, flatten out of a rotateX tilt, and at the moment they embed an accent-color seam lights along the bottom edge.",
+   "use": "Detail page or list shots about \"structured data growing into the page\"; batch entrances of row-level content.",
+   "duration": "about 2s (12-68f)",
+   "energy": 3,
+   "tags": [
+    "rows",
+    "list",
+    "embed",
+    "drop-in",
+    "detail-page"
+   ],
+   "category": "ui-entrance"
+  },
+  {
+   "id": "ui-entrance/value-stagger-gradient",
+   "name": "Value Stagger Gradient",
+   "summary": "As 16 bars enter, delay staggers time while height, hue, offset, and blur each spread into a value gradient from first to last; the second beat moves the stagger origin to the center and spreads the pulse amplitude again with the center at maximum.",
+   "use": "Shots that demonstrate technique or parameterized capability; can also serve directly as the entrance for data, spectrum, or equalizer interfaces.",
+   "duration": "about 5.0s (150f@30fps)",
+   "energy": 4,
+   "tags": [
+    "bars",
+    "stagger",
+    "gradient",
+    "pulse",
+    "equalizer"
+   ],
+   "category": "ui-entrance"
+  },
+  {
+   "id": "ui-entrance/wall-reveal-moves",
+   "name": "Wall Reveal Moves",
+   "summary": "Two whole-wall batch entrances: a bento wall lighting up cell by cell, and a blueprint wireframe drawing into shape; everything appears in place without moving, complementing the fly-in displacement of deck-deal-flyin to form a category matrix.",
+   "use": "Whole-wall reveals of feature walls, card walls, or full-page interfaces; sections where the content is already in place and should \"materialize\" rather than \"pour in.\"",
+   "duration": "about 5s per variant (A 150f / B 150f @30fps, including the establishing hold and still ending)",
+   "energy": 3,
+   "tags": [
+    "wall",
+    "bento",
+    "wireframe",
+    "reveal",
+    "in-place"
+   ],
+   "category": "ui-entrance"
+  }
+ ]
+}

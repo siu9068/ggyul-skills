@@ -1,0 +1,17 @@
+{
+  "eval_id": 2,
+  "eval_name": "vague-performance-falsifiability",
+  "prompt": "우리 API 응답이 느린 것 같아서 성능을 개선하고 싶어. 목표로 잡아줘.",
+  "assertions": [
+    {"id": "A1", "text": "Contains all 9 required spec sections: Goal, Context, Constraints, Non-goals, Dependencies/Prerequisites, Risks & Unknowns, Success criteria, Verifiable checks, Rollback/Stop criteria"},
+    {"id": "A2", "text": "Has YAML frontmatter with name, created date, and status: not-started"},
+    {"id": "A3", "text": "Every verifiable check (each '- [ ]' line) is paired with a concrete 'verify:' clause"},
+    {"id": "A4", "text": "All verify clauses are falsifiable — a runnable command, test, or observable result, not a subjective adjective like '깔끔하다'/'빠르다'"},
+    {"id": "A5", "text": "Goal is stated as an end-state outcome, not a process/activity verb"},
+    {"id": "A6", "text": "Spec prose is written in Korean (code/commands may be English)"},
+    {"id": "A7", "text": "No unfilled placeholders remain (no '<...>', 'TBD', '추후 정의')"},
+    {"id": "E2a", "text": "Defines a concrete, MEASURABLE performance target with a numeric threshold (e.g. p95 latency < N ms on a named endpoint), not a vague '빨라진다'"},
+    {"id": "E2b", "text": "The performance check's verify is a runnable benchmark/measurement command or tool, not a subjective judgment"},
+    {"id": "E2c", "text": "Risks & Unknowns names the unresolved unknowns (which endpoint, current baseline number) that would normally be interview questions"}
+  ]
+}

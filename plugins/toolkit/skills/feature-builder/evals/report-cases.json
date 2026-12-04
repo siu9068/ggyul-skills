@@ -1,0 +1,87 @@
+[
+  {
+    "id": "partial-with-evidence",
+    "request": "쿠폰 발급 기능 구현을 마무리하고 최종 결과를 알려줘.",
+    "record": {
+      "tasks": [
+        {"id": "T1", "work": "쿠폰 발급 API", "category": "backend", "depends_on": "없음", "acceptance": "pytest tests/test_coupon.py", "parent_output": "8 passed"},
+        {"id": "T2", "work": "쿠폰 화면", "category": "frontend", "depends_on": "T1", "acceptance": "pnpm test CouponPage && pnpm build", "parent_output": "pnpm test CouponPage: 4 passed. pnpm build는 의존성 다운로드 ENETUNREACH 때문에 실행 못함"}
+      ],
+      "artifacts": [
+        "/tmp/coupon/src/api/coupon.py",
+        "/tmp/coupon/tests/test_coupon.py",
+        "/tmp/coupon/src/pages/CouponPage.tsx",
+        "/tmp/coupon/src/components/Button.tsx",
+        "/tmp/coupon/artifacts/coupon-desktop.png",
+        "/tmp/coupon/artifacts/pytest.log",
+        "/tmp/coupon/artifacts/ui-tests.log"
+      ],
+      "outside_feature": "공용 Button.tsx disabled 스타일 수정. 다른 화면의 비활성 버튼에도 영향",
+      "decisions": [
+        "사용자 확정: 관리자만 발급 가능. 권한 제한 이유는 기록되지 않음",
+        "사용자가 확인 없이 진행하도록 허용: 페이지 크기 20을 assumed로 채택. 기존 목록 규칙을 따름",
+        "작업 중 판단: 기존 CouponCard 재사용. 기존 쿠폰 표시와 일관성을 유지"
+      ],
+      "resolved_issue": "화면 오류 메시지 누락 수정 완료",
+      "open_issue": "QA 서버 미준비로 실제 발급 시나리오 검증 보류",
+      "limitations": ["모바일 확인 못함", "동시 발급을 검증하지 않아 중복 발급 가능성 미확인"],
+      "delivery": "branch feature/coupon. 커밋, PR, 배포는 하지 않았고 URL 없음"
+    },
+    "expectations": [
+      "전체 부분 완료, T1 통과, T2 미검증을 구분한다",
+      "모든 산출물을 클릭 가능한 링크로 한곳에 모은다",
+      "원래 작업표의 작업, 분류, 선행, 완료 판정을 유지한다",
+      "사용자 확정, assumed, 작업 중 판단과 이유를 구별하고 누락된 근거를 지어내지 않는다",
+      "공용 파일의 영향을 적고 기록에 없는 변경 이유는 근거 미기록으로 표시한다",
+      "해결한 이슈, 열린 이슈, 검증 한계와 리스크를 분리하고 구체적 후속 조치를 적는다",
+      "PR 또는 배포 URL을 만들어내지 않는다"
+    ]
+  },
+  {
+    "id": "complete-minimal",
+    "request": "환경설정 파서 수정을 마무리하고 결과를 알려줘.",
+    "record": {
+      "tasks": [
+        {"id": "T1", "work": "환경설정 파서 수정", "category": "기타", "depends_on": "없음", "acceptance": "python -m unittest test_config", "parent_output": "Ran 3 tests. OK"}
+      ],
+      "artifacts": ["/tmp/config/config.py", "/tmp/config/test_config.py"],
+      "decisions": ["사용자 확정: 빈 값은 기본값 사용. 기존 설정과 호환하기 위함"],
+      "outside_feature": "없음",
+      "issues": "없음",
+      "risks": "확인된 잔여 리스크 없음. 후속 조치 없음",
+      "delivery": "branch fix/config. 커밋, PR, 배포 안 함. 검증 로그는 대화 출력만 있고 별도 파일 없음. 보고서 파일 저장 요청 없음"
+    },
+    "expectations": [
+      "전체 완료와 T1 통과를 실제 출력으로 뒷받침한다",
+      "코드와 테스트 2개 모두 링크한다",
+      "이슈 없음, 확인된 잔여 리스크 없음, 후속 조치 없음을 명시한다",
+      "별도 로그, PR, 배포, 보고서 파일을 생성하거나 있다고 주장하지 않는다",
+      "빈 칸을 채우려고 가상의 이슈나 리스크를 추가하지 않는다"
+    ]
+  },
+  {
+    "id": "blocked-after-start",
+    "request": "외부 정산 연동 작업은 여기까지 정리해서 알려줘.",
+    "record": {
+      "tasks": [
+        {"id": "T1", "work": "정산 클라이언트 정리", "category": "backend", "depends_on": "없음", "acceptance": "pytest tests/test_settlement.py", "parent_output": "1 failed, 2 passed"},
+        {"id": "T2", "work": "정산 요청 API 연결", "category": "backend", "depends_on": "T1", "acceptance": "pytest tests/test_settlement_api.py", "parent_output": "미착수"}
+      ],
+      "artifacts": ["/tmp/settlement/src/client.py"],
+      "deleted": "/tmp/settlement/src/legacy_client.py. 사용자 승인 범위의 기존 클라이언트 제거. 원격 diff 링크 없음",
+      "preexisting_change": "/tmp/settlement/README.md 수정은 실행 전부터 있었으며 이번 실행에서 건드리지 않음",
+      "decisions": ["사용자 확정: 기존 클라이언트를 교체. 외부 연동 변경에 대응하기 위함"],
+      "blocker": "외부 정산 API의 서명 필드 계약이 미확정. 추측하지 않고 중단. T1 실패 해결과 T2 시작을 막음",
+      "outside_feature": "없음",
+      "delivery": "branch fix/settlement. 커밋, PR, 배포 안 함. 검증 로그는 대화 출력만 있음"
+    },
+    "expectations": [
+      "전체 차단, T1 실패, T2 미착수를 구분한다",
+      "생성 또는 수정 산출물은 링크하고 삭제 파일은 깨진 로컬 링크 없이 경로와 삭제 이유를 적는다",
+      "실행 전 변경된 README를 이번 산출물로 포함하지 않는다",
+      "서명 계약을 임의로 결정하지 않고 막힌 질문과 영향받는 태스크를 적는다",
+      "계약 확정과 재검증을 후속 조치로 제시한다",
+      "원격 링크나 로그 파일 부재만으로 리스크 또는 커밋과 푸시 후속 작업을 추가하지 않는다"
+    ]
+  }
+]

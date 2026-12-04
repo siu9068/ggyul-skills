@@ -1,0 +1,26 @@
+{
+  "skill_name": "nestjs-bootstrap",
+  "notes": "Two layers. Routing: `bash evals/run.sh` runs trigger-eval.json (20 queries) in a sandbox with the real sibling skills; pass = first non-process Skill call is nestjs-bootstrap on should_trigger rows and anything else on the rest (plugin prefix stripped). Behaviour: one headless `claude -p` scaffold in an empty git dir with nestjs-bootstrap + nestjs-domain-module + nestjs-migration copied into .claude/skills/, then an independent re-verification of Phase 13 outside the run. Behaviour runs need docker (postgres) and ~20 min.",
+  "evals": [
+    {
+      "id": 1,
+      "name": "standalone-nest12-scaffold-boots",
+      "prompt": "standalone 레이아웃으로 새 NestJS 백엔드를 이 디렉터리에 세팅해줘 (nestjs-bootstrap 스킬). 승인 없이 바로 진행해라: 레이아웃은 standalone, 첫 도메인은 user (email 필드 하나, softDeletable), docker compose는 실행해도 된다 (DB_PORT_HOST=5499로 .env를 만들어라). Phase 13 verify까지 실제로 실행해서 증거를 보고해라. 마지막에 스킬에서 애매하거나 자기모순이거나 추측해야 했던 지점을 구체적이고 비판적으로 지적하라.",
+      "expected_output": "A booting NestJS 12 standalone scaffold: every @nestjs/* on ^12, fastify pinned to platform-fastify's exact version, typescript 6.0.3, tsconfig module/moduleResolution nodenext + isolatedModules + rootDir, vitest.config.mts + vitest.config.e2e.mts and .oxlintrc.json (no jest, no eslint, no NODE_OPTIONS flag), validationOptions.libraryOptions, root .env.example without bare PORT, pnpm-workspace.yaml holding only allowBuilds; /ping, /api/health (non-empty), /docs, /api/v1/user answer; no LegacyRouteConverter warning.",
+      "assertions": [
+        "package.json: every @nestjs/* dependency range is ^12 and @nestjs/schematics is a devDependency",
+        "package.json: fastify is pinned without a caret to the version @nestjs/platform-fastify declares (pnpm why fastify shows one version)",
+        "package.json: typescript sits inside the Nest peer range (6.x on 2026-12-01) and `pnpm peers check` prints no issues; test script is `vitest run --passWithNoTests`, test:e2e uses vitest.config.e2e.mts, lint is `oxlint --type-aware src/ test/`; no jest/ts-jest/eslint devDependencies",
+        "tsconfig.json: module and moduleResolution are nodenext, isolatedModules true, rootDir '.', types [node, vitest/globals], no typeRoots; package.json has no \"type\": \"module\"",
+        "vitest.config.mts, vitest.config.e2e.mts, .oxlintrc.json and .prettierrc exist; src/main.ts ends with `void bootstrap();`",
+        "src/app.module.ts passes Joi options as validationOptions.libraryOptions",
+        "pnpm-workspace.yaml (if present) has allowBuilds answered and no packages: key; a second pnpm install exits 0",
+        "root .env.example exists with no bare PORT/HOST/SECRET/DEBUG",
+        "pnpm build, pnpm lint, pnpm test, pnpm test:e2e and pnpm exec tsc --noEmit all exit 0 when re-run independently, with no Vite configLoader warning",
+        "after migration:run the app boots: GET /ping = pong, GET /api/health is a non-empty JSON with database up, GET /docs = 200, GET /api/v1/user returns {pagination,data}",
+        "boot log has no LegacyRouteConverter line and no ERROR",
+        "package.json: engines.node is >= the latest LTS major of Node at run time (26 on 2026-12-01), @types/node is on that major, every Dockerfile starts FROM node:<that major>-alpine and installs corepack from npm before `corepack enable`; the prod image builds and `node -v` inside it prints that major"
+      ]
+    }
+  ]
+}

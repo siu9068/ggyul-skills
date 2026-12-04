@@ -1,0 +1,194 @@
+# Release lanes written by mobile:macos-release. Run them from {{MACOS_DIR_LABEL}}, the directory that holds fastlane/:
+#
+#   bundle exec fastlane mac testflight      Mac App Store .pkg to TestFlight for macOS
+#   bundle exec fastlane mac developer_id    Developer ID .dmg, notarized and stapled (CI attaches it to a GitHub Release)
+#   bundle exec fastlane mac certs           once, on a Mac: signing assets into the match repo
+#
+# upload:false builds, signs and checks without uploading or notarizing. Secrets come from the environment
+# (GitHub secrets on CI); RELEASE.md lists each one. Lane code runs in fastlane/ and actions run in its
+# parent, so paths below are relative to that parent or made absolute from mac_dir.
+
+skip_docs
+
+CONFIG = {
+  # Layout, decided when macos-release ran. Paths are relative to the directory that holds fastlane/.
+  # api_key names the Info.plist key that carries the API host; "" means the app has none and the host
+  # check is skipped. macos-release's verify.sh reads these lines.
+  project: "{{PROJECT}}",
+  scheme: "{{SCHEME}}",
+  target: "{{TARGET}}",
+  app_id: "{{APP_ID}}",
+  appstore_config: "Release",
+  developer_id_config: "DeveloperID",
+  api_key: "{{API_KEY}}",
+  # Filled during the one-time setup in RELEASE.md. A lane stops while a value it needs is TODO.
+  apple_team_id: "{{APPLE_TEAM_ID}}",
+  match_git_url: "{{MATCH_GIT_URL}}"
+}.freeze
+
+ASC_ENV = %w[ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64].freeze
+OUT = ".macos-release/build"
+
+def mac_dir
+  File.expand_path("..", Dir.pwd)
+end
+
+def setting(key)
+  value = CONFIG[key].to_s
+  UI.user_error!("Fastfile CONFIG #{key} is still TODO; fill it in (RELEASE.md, one-time setup)") if value.empty? || value == "TODO"
+  value
+end
+
+def require_env!(*names)
+  missing = names.flatten.select { |name| ENV[name].to_s.strip.empty? }
+  return if missing.empty?
+
+  UI.user_error!("Missing environment variables: #{missing.join(', ')} (RELEASE.md says where each comes from)")
+end
+
+def upload?(options)
+  options[:upload].to_s != "false"
+end
+
+# Epoch minutes: always increasing with no stored state. BUILD_NUMBER overrides it.
+def build_number
+  ENV["BUILD_NUMBER"].to_s.empty? ? (Time.now.to_i / 60).to_s : ENV["BUILD_NUMBER"]
+end
+
+def asc_key
+  app_store_connect_api_key(
+    key_id: ENV["ASC_KEY_ID"],
+    issuer_id: ENV["ASC_ISSUER_ID"],
+    key_content: ENV["ASC_KEY_P8_BASE64"],
+    is_key_content_base64: true
+  )
+end
+
+# Names reserved by RFC 2606 / 6761 never resolve on the public internet: such a build, the .invalid
+# placeholder included, must not ship.
+RESERVED_HOST = %r{\A(?:localhost|127\.\d+\.\d+\.\d+|(?:[^/]*\.)?example\.(?:com|net|org)|[^/]*\.(?:invalid|test|example|localhost))\z}
+
+def check_api_url!(url, what, upload)
+  if CONFIG[:api_key].to_s.empty?
+    UI.message("#{what}: the app has no API host key in CONFIG; host not checked")
+    return
+  end
+  UI.message("#{what}: #{CONFIG[:api_key]} = #{url}")
+  host = url.to_s[%r{\Ahttps?://([^/:]+)}, 1]
+  return unless host.nil? || host.match?(RESERVED_HOST)
+
+  message = "#{what} is built against #{url.inspect}, a placeholder, reserved or local host; set the real API host first (RELEASE.md, API host)"
+  upload ? UI.user_error!(message) : UI.important(message)
+end
+
+def archived_value(key)
+  return nil if key.to_s.empty?
+
+  plist = Dir[File.join(lane_context[SharedValues::XCODEBUILD_ARCHIVE], "Products/Applications/*.app/Contents/Info.plist")].first
+  plist && IO.popen(["plutil", "-extract", key, "raw", "-o", "-", plist], err: File::NULL, &:read).strip
+end
+
+def require_icon!
+  sets = Dir[File.join(mac_dir, "**/*.appiconset/Contents.json")].reject { |f| f.match?(%r{/(build|DerivedData|\.build|vendor)/}) }
+  return if sets.any? { |f| JSON.parse(File.read(f)).fetch("images", []).any? { |i| i["filename"] } }
+
+  UI.user_error!("App Store Connect rejects a Mac build with no app icon: add the PNGs (512x512@2x at least) to the app's AppIcon set under #{mac_dir}")
+end
+
+def prepare_project!
+  # The .xcodeproj is generated and gitignored, so every build starts from project.yml.
+  Dir.chdir(mac_dir) { sh("xcodegen", "generate") }
+end
+
+# match names macOS profiles "match <AppStore|Direct> <id> macos"; the xcconfigs name the same profiles.
+def signing_match(type, readonly: true, **extra)
+  match(type: type, platform: "macos", app_identifier: setting(:app_id), readonly: readonly,
+        team_id: setting(:apple_team_id), git_url: setting(:match_git_url), **extra)
+end
+
+def mac_build(config, export_method)
+  team = setting(:apple_team_id)
+  # gym exports a .pkg for app-store and the re-signed .app for developer-id.
+  build_app(
+    project: CONFIG[:project],
+    scheme: CONFIG[:scheme],
+    configuration: CONFIG.fetch(config),
+    export_method: export_method,
+    export_team_id: team,
+    export_options: { manageAppVersionAndBuildNumber: false },
+    xcargs: "DEVELOPMENT_TEAM=#{team} CURRENT_PROJECT_VERSION=#{build_number}",
+    output_directory: OUT,
+    output_name: CONFIG[:scheme]
+  )
+end
+
+platform :mac do
+  desc "Build the Mac App Store .pkg and upload it to TestFlight for macOS"
+  lane :testflight do |options|
+    upload = upload?(options)
+    setting(:app_id)
+    setting(:apple_team_id)
+    setting(:match_git_url)
+    require_env!("MATCH_PASSWORD")
+    require_env!(ASC_ENV) if upload
+    require_icon!
+    setup_ci
+    api_key = asc_key if upload
+    prepare_project!
+    signing_match("appstore", additional_cert_types: ["mac_installer_distribution"])
+    pkg = mac_build(:appstore_config, "app-store")
+    UI.user_error!("Expected a .pkg from the app-store export, got #{pkg.inspect}") unless pkg.to_s.end_with?(".pkg")
+    check_api_url!(archived_value(CONFIG[:api_key]), "Mac App Store", upload)
+    next unless upload
+
+    # app_platform keeps pilot from preferring a stray .ipa in the working directory over the pkg.
+    upload_to_testflight(api_key: api_key, pkg: pkg, app_platform: "osx", skip_waiting_for_build_processing: true)
+  end
+
+  desc "Build the Developer ID app, notarize and staple it, and wrap it in a signed, notarized .dmg"
+  lane :developer_id do |options|
+    upload = upload?(options)
+    setting(:app_id)
+    setting(:apple_team_id)
+    setting(:match_git_url)
+    require_env!("MATCH_PASSWORD")
+    require_env!(ASC_ENV) if upload
+    setup_ci
+    api_key = asc_key if upload
+    prepare_project!
+    signing_match("developer_id")
+    identity = ENV["sigh_#{CONFIG[:app_id]}_developer_id_macos_certificate-name"].to_s
+    UI.user_error!("match did not report the Developer ID Application certificate name") if identity.empty?
+    app = mac_build(:developer_id_config, "developer-id")
+    UI.user_error!("Expected the exported .app, got #{app.inspect}") unless app.to_s.end_with?(".app") && File.directory?(app)
+    # Notarization rejects a binary without the hardened runtime; catch it before the upload.
+    sig = IO.popen(["codesign", "-dv", app], err: [:child, :out], &:read)
+    UI.user_error!("#{app} is not signed with the hardened runtime (ENABLE_HARDENED_RUNTIME in Config/DeveloperID.xcconfig)") unless sig.match?(/flags=\S*runtime/)
+    check_api_url!(archived_value(CONFIG[:api_key]), "Developer ID", upload)
+
+    # The app is stapled first, so it still opens offline once it is copied out of the dmg.
+    notarize(package: app, api_key: api_key, print_log: true) if upload
+    version = IO.popen(["plutil", "-extract", "CFBundleShortVersionString", "raw", "-o", "-", File.join(app, "Contents/Info.plist")], &:read).strip
+    dmg = File.join(mac_dir, OUT, "#{CONFIG[:scheme]}-#{version}.dmg")
+    stage = File.join(mac_dir, OUT, "dmg")
+    FileUtils.rm_rf([stage, dmg])
+    FileUtils.mkdir_p(stage)
+    FileUtils.cp_r(app, stage)
+    File.symlink("/Applications", File.join(stage, "Applications"))
+    sh("hdiutil", "create", "-volname", CONFIG[:scheme], "-srcfolder", stage, "-ov", "-format", "UDZO", dmg)
+    sh("codesign", "--force", "--timestamp", "--sign", identity, dmg)
+    FileUtils.rm_rf(stage)
+    notarize(package: dmg, api_key: api_key, print_log: true) if upload
+    UI.success("Developer ID dmg: #{dmg}#{upload ? ' (notarized and stapled)' : ' (not notarized: upload:false)'}")
+  end
+
+  desc "Once, on a Mac: App Store and installer certificates and both profiles in the match repo"
+  lane :certs do
+    require_env!("MATCH_PASSWORD", ASC_ENV)
+    asc_key
+    signing_match("appstore", readonly: false, additional_cert_types: ["mac_installer_distribution"])
+    # The Developer ID Application certificate must already be in the match repo: only the Account Holder
+    # can create one (RELEASE.md). With it there, this creates the Developer ID profile.
+    signing_match("developer_id", readonly: false)
+  end
+end

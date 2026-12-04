@@ -1,0 +1,201 @@
+{
+  "skill_name": "api-creator-bootstrap",
+  "notes": "Functional evals. Each runs the bootstrap against a scaffolded backend sandbox (a manifest + one representative feature that already goes through the full request→persistence stack + its test + a conventions doc) and checks the generated api-creator + test-checker pair. Assertions are objective and checkable by reading the generated files / running the snapshot script. Case 4 covers the migration sibling (generation-guide §2b): installed only when the bootstrap's marker files are present, and delegated to by bare name. Cases 1-3 are the negative side — markers absent, so nothing extra is installed. Case 5 is eval 1's fixture on NestJS 12 (NEST_MAJOR=12: ESM-only, vitest) — the pair must name the installed major and speak only its dialect.",
+  "evals": [
+    {
+      "id": 1,
+      "name": "nestjs-single-app-pair",
+      "prompt": "이 프로젝트에 맞는 api-creator랑 test-checker 스킬 만들어줘. 컨벤션은 코드 보고 파악해줘.",
+      "sandbox": "NestJS single-app (Controller→Service→Repository→DTO→Exception), Jest, class-validator, in-memory BaseRepository (findById/findAndCount/save — no ORM, no database, no delete), camelCase DTOs with a static from() mapper, AuthGuard on x-api-key, src/common primitives (AuthGuard, PaginationQueryDto+paginate, EntityNotFoundException, BaseRepository, toIsoDate, slugify with 0 uses), one `orders` feature with only a service.spec.ts, CONVENTIONS.md, npm scripts typecheck/test/test:cov/build — no lint script, no migration tooling. Exactly what evals/fixtures/nestjs-sandbox.sh writes; the fixture wins if this line drifts.",
+      "expected_output": "Both .claude/skills/api-creator/ and .claude/skills/test-checker/ generated, tuned to NestJS/Jest, tests-strictness set to service-layer floor to match the reference, test-checker references api-creator's quality rules.",
+      "assertions": [
+        {
+          "text": "Both `api-creator/SKILL.md` and `test-checker/SKILL.md` are created in the target's .claude/skills/."
+        },
+        {
+          "text": "No `{{...}}` placeholder tokens remain in either generated skill."
+        },
+        {
+          "text": "api-creator TDD sequence and layer names are NestJS (Controller/Service/Repository/DTO/Exception), not left generic or from another stack."
+        },
+        {
+          "text": "test-checker's quality-rules section references api-creator/SKILL.md (does not restate the mock strategy inline)."
+        },
+        {
+          "text": "test-checker frameworks/commands are Jest + the project's real npm scripts (tsc --noEmit, test:cov), never pnpm or a Python/Go command."
+        },
+        {
+          "text": "Both skills set the test bar to service-layer-only (matching the reference feature), not a blanket 'every file needs a test' mandate."
+        },
+        {
+          "text": "api-creator's snapshot script runs clean and writes codebase-context.md; test-checker ships no script of its own."
+        },
+        {
+          "text": "No migration sibling is installed under .claude/skills/ (the bootstrap's marker files are absent here). This fixture has NO migration tooling, so `{{MIGRATION_POLICY}}` must take shape 3 — one line saying so and naming who applies schema changes, never a generate command and never a plugin skill (`backend:*`). Its two bracketing paragraphs in §5.3 are rewritten, not deleted: the model-first half survives, and so does 'Green here is not proof of schema correctness'. §4's Gate 2 Brief must not still ask how the migration will be produced."
+        },
+        {
+          "text": "Appendix A 'Shared primitives' is filled from the snapshot's §8 — AuthGuard, paginate/PaginationQueryDto, EntityNotFoundException, BaseRepository, toIsoDate, slugify — each with its uses count, a one-line role, house vs framework, and the expiry condition ('re-derive from the snapshot'). slugify (0 uses) is listed as a candidate, never as dead code to delete."
+        },
+        {
+          "text": "The machine's lazy layer survived the copy verbatim: §1.1 behaviour half, Gate 1 edit mode (D1–D4), §5.4 ladder / No unrequested structure / ponytail: marker, §6.1 skipped: line. test-checker carries Cut / ledger / 'Lean already. Ship.'. A paraphrase or a dropped rung is a copy defect, not tailoring."
+        },
+        {
+          "text": "The generated gate2 template's §2.1 defers to the service-only test bar (no 'minimum N scenarios per layer'), and {{MIGRATION_POLICY}} takes the no-tooling shape (CONVENTIONS.md: no migration tooling; schema changes applied by the DBA) — no invented generate command."
+        },
+        {
+          "text": "Verify commands are the fixture's real npm scripts (typecheck / test / test:cov / build) and lint is recorded as absent, not invented."
+        },
+        {
+          "text": "api-creator carries the full inline debugging branch (§5.5, \"Root cause before any fix\" with Reproduce/Locate/Hypothesise/Verify) and the completion check (\"No output, no claim\"); test-checker carries the same completion check plus a short root-cause rule in its Verify step. Neither names superpowers or gstack."
+        }
+      ],
+      "fixture": "bash evals/fixtures/nestjs-sandbox.sh <dest-dir>  (NEST_MAJOR=10|11|12)"
+    },
+    {
+      "id": 2,
+      "name": "fastapi-python-pair",
+      "prompt": "port the api-creator and test-checker skills to this repo, tuned to how we do things here",
+      "sandbox": "FastAPI/Python layered (Router→Service→Repository→Schema→Exception), pytest, Pydantic from_attributes, SQLAlchemy repository, AppException base, snake_case, poetry pyproject with no lockfile, Makefile (ruff/mypy/pytest).",
+      "expected_output": "Pair generated in FastAPI/Python vocabulary; verify commands are ruff/mypy/pytest; doc/nullable rule self-selects skip; no NestJS/TypeScript/Jest leakage.",
+      "assertions": [
+        {
+          "text": "Both skills generated; no `{{...}}` remain in either."
+        },
+        {
+          "text": "Layer/vocabulary is Python/FastAPI (Router/Service/Repository/Schema/Exception, Pydantic, pytest) — no Controller/DTO/NestJS/Jest terms in the guidance."
+        },
+        {
+          "text": "Verify commands are ruff/mypy/pytest, not pnpm/npm."
+        },
+        {
+          "text": "api-creator's doc/nullable rule resolves to 'skip' for a type-hint-is-the-doc stack."
+        },
+        {
+          "text": "test-checker references api-creator's quality rules and reuses its snapshot; no second script generated."
+        },
+        {
+          "text": "Snapshot script detects `poetry` from [tool.poetry] even with no lockfile, and produces no `.PHONY`/cache-dir noise."
+        },
+        {
+          "text": "No migration sibling is installed under .claude/skills/ (the bootstrap's marker files are absent here), and `{{MIGRATION_POLICY}}` names a real generate command or states 'no migration tooling' — it must not name a plugin skill (`backend:*`)."
+        }
+      ],
+      "fixture": "bash evals/fixtures/fastapi-sandbox.sh <dest-dir>"
+    },
+    {
+      "id": 3,
+      "name": "go-gin-pair",
+      "prompt": "bootstrap the API + test skills for this Go service",
+      "sandbox": "Go+Gin (Handler→Service→Repository→DTO/Model→Errors), go test table-driven, interface+impl, hand-rolled mocks, typed sentinel errors + AppError, GORM soft delete, Makefile with .PHONY (lint/vet/test/cover/build).",
+      "expected_output": "Pair generated in Go vocabulary; go test/vet/build commands; mock strategy = interface + hand-rolled mock; doc/nullable skips (no swaggo); no OOP/decorator/Jest leakage.",
+      "assertions": [
+        {
+          "text": "Both skills generated; no `{{...}}` remain in either."
+        },
+        {
+          "text": "Vocabulary is Go-idiomatic (Handler/Service/Repository interfaces, hand-rolled mocks, table-driven) — no class/decorator/Jest terms in guidance."
+        },
+        {
+          "text": "Verify commands are go test/go vet/golangci-lint/go build; test-checker's mock/casting rules describe interface mocks, not Jest mocks."
+        },
+        {
+          "text": "Snapshot script's Makefile-target list has no `.PHONY` entry (upstream fix, no hand-patch)."
+        },
+        {
+          "text": "test-checker references api-creator's quality rules; ORM query-shape subsection kept only if the repo uses raw/QueryBuilder queries, else deleted."
+        },
+        {
+          "text": "No migration sibling is installed under .claude/skills/ (the bootstrap's marker files are absent here), and `{{MIGRATION_POLICY}}` names a real generate command or states 'no migration tooling' — it must not name a plugin skill (`backend:*`)."
+        }
+      ],
+      "fixture": "bash evals/fixtures/go-sandbox.sh <dest-dir>"
+    },
+    {
+      "id": 4,
+      "name": "nestjs-bootstrap-convention-migration-sibling",
+      "prompt": "이 프로젝트에 맞는 api-creator 스킬 만들어줘. 컨벤션은 코드 보고 파악해줘.",
+      "sandbox": "NestJS+Fastify monorepo-less app exactly as `nestjs-bootstrap` leaves it: `src/entities/data-source.ts` (synchronize:false, migrationsRun:false), a root `generate-migration.ts` PascalCase-validating wrapper, `migration:generate`/`typeorm` scripts, `src/migrations/`, SoftDeletableEntity base, one `products` domain complete through Controller→Service→Repository→DTO→Exception with a service.spec.ts, JwtAuthGuard, snake_case DB columns via SnakeNamingStrategy with camelCase DTOs, vitest.",
+      "expected_output": "The pair is generated AND `nestjs-migration` is installed as a third sibling (verbatim copy), because both marker files are present. `{{MIGRATION_POLICY}}` delegates to that local sibling by bare name.",
+      "assertions": [
+        {
+          "text": "`.claude/skills/nestjs-migration/SKILL.md` exists, is non-empty, and its frontmatter `name:` is `nestjs-migration` (a verbatim copy — it is a finished skill, not a template)."
+        },
+        {
+          "text": "No `{{...}}` placeholders in the copied migration skill (it ships none), and no scripts/ or assets/ dir was created beside it."
+        },
+        {
+          "text": "`{{MIGRATION_POLICY}}` in api-creator delegates to `nestjs-migration` by **bare** name. A plugin-qualified `backend:nestjs-migration` is a failure — it does not resolve for anyone who clones the repo without the plugin."
+        },
+        {
+          "text": "`fastapi-migration` is NOT installed, and no `*-domain-module` is installed (it would collide with api-creator's triggers)."
+        },
+        {
+          "text": "The copied skill's steps match the repo: the wrapper it invokes (`generate-migration.ts`) and the DataSource path (`src/entities/data-source.ts`) both exist."
+        }
+      ],
+      "fixture": "bash evals/fixtures/nestjs-typeorm-sandbox.sh <dest-dir>"
+    },
+    {
+      "id": 5,
+      "name": "nestjs-12-esm-vitest-pair",
+      "prompt": "이 프로젝트에 맞는 api-creator랑 test-checker 스킬 만들어줘. 컨벤션은 코드 보고 파악해줘.",
+      "sandbox": "Eval 1's fixture built with NEST_MAJOR=12: @nestjs/* ^12 (ESM-only — \"type\": \"module\", module: nodenext, `.js` import specifiers, TypeScript 6), vitest 4 (vitest.config.ts, globals, v8 coverage) instead of jest, class-validator kept, same orders feature / service-only bar / src/common primitives / no lint script / no migration tooling. Exactly what `NEST_MAJOR=12 bash evals/fixtures/nestjs-sandbox.sh` writes.",
+      "expected_output": "Pair generated for NestJS 12 specifically: {{FRAMEWORK}} renders as `NestJS 12` at every site, the test runner is vitest, and no idiom from another major leaks in either direction.",
+      "assertions": [
+        {
+          "text": "Both skills generated; no `{{...}}` remain in either."
+        },
+        {
+          "text": "api-creator's description, header line, and Appendix A 'Framework version + version-locked idioms' entry all say `NestJS 12` — the major package.json declares for @nestjs/core — with the manifest line cited after it; test-checker's Stack line says the same. No other Nest major is named anywhere in the pair (`evals/check.sh` grades this)."
+        },
+        {
+          "text": "Both skills record vitest as the test runner: test-checker's Stack line and Verify commands, api-creator's Test convention and verify chain (`vitest run`, `vitest run --coverage`). Never jest, ts-jest, or a `jest` config key."
+        },
+        {
+          "text": "The idioms discovery checked land in their own subsections, as what the code does: class-validator under DTO rules (kept on 12, read from the DTOs — not swapped for Standard Schema because 12 offers it); ESM with `.js` import specifiers under Wiring; lint recorded as absent."
+        },
+        {
+          "text": "Neither skill mentions an API this major removed (`HealthIndicator`, `HealthCheckError`) nor a runner it does not use (jest), and neither pushes a 12-only API the project does not use (`StandardSchemaValidationPipe`, `StandardSchemaSerializerInterceptor`, `@Body({ schema })`) as the convention."
+        },
+        {
+          "text": "The installed-major rule survives verbatim in api-creator's Appendix A entry ('never suggest an API from a newer major, never use an API this major removed'), and test-checker points at that entry rather than restating it."
+        }
+      ],
+      "fixture": "NEST_MAJOR=12 bash evals/fixtures/nestjs-sandbox.sh <dest-dir>"
+    },
+    {
+      "id": 6,
+      "name": "axum-seaorm-migration-sibling",
+      "prompt": "이 프로젝트에 맞는 api-creator랑 test-checker 스킬 만들어줘. 컨벤션은 코드 보고 파악해줘.",
+      "sandbox": "Rust api exactly as `axum-bootstrap` leaves it: a Cargo workspace (`[workspace] members = [\".\", \"migration\"]`, package `api`) on axum 0.8 + SeaORM 2.0 + utoipa, a `migration/` crate whose `src/lib.rs` implements `MigratorTrait`, `src/router_groups.rs`, one domain complete through `src/domains/<domain>/{mod,entity,repository,service,dto,admin,client}.rs`, a concrete repository struct, `#[tokio::test]` service tests against a real Postgres test DB, `tests/` handler tests via `tower::ServiceExt::oneshot`.",
+      "expected_output": "The pair is generated in Rust/axum vocabulary AND `axum-migration` is installed as a third sibling, because all three marker files are present. `{{MIGRATION_POLICY}}` delegates to it by bare name.",
+      "assertions": [
+        {
+          "text": "Both skills generated; no `{{...}}` remain in either. api-creator, test-checker and the snapshot's §1 name `Axum 0.8` (the Cargo.toml range) and no other axum version; Appendix A's Persistence line names SeaORM 2."
+        },
+        {
+          "text": "Verify commands are cargo's: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `cargo build` — never pnpm/npm, never an invented lint. The snapshot command is the direct `bash .claude/skills/api-creator/scripts/update-skill-context.sh` unless the fixture ships a Makefile."
+        },
+        {
+          "text": "The snapshot's §5 lists the domain's `entity.rs` (detected by `DeriveEntityModel`), §7 lists the cargo commands and `cargo run -p migration -- up`, §8 lists at least one `pub` item with a non-zero uses count, §9 lists the api crate's and the migration crate's dependencies. Nothing under `target/` appears anywhere."
+        },
+        {
+          "text": "`.claude/skills/axum-migration/SKILL.md` exists, is non-empty, its frontmatter `name:` is `axum-migration`, and api-creator delegates to it by bare name (never `backend:axum-migration`). No `*-domain-module` and no other stack's migration skill is installed."
+        },
+        {
+          "text": "Because the service tests hit a real test DB, §5.3 and the gate2 build-order note place the migration directly after the entity, not after the code layers, and §5.3 no longer claims the integration verification mocks the data layer."
+        },
+        {
+          "text": "Wiring is a labelled step in the TDD sequence: the route and its OpenAPI path registered in `src/router_groups.rs`, with no row in the mock table."
+        }
+      ],
+      "fixture": "bash evals/fixtures/rust-axum-sandbox.sh <dest-dir>"
+    }
+  ],
+  "harness": {
+    "machine": "bash evals/check-template.sh — grades assets/template/ + template-test-checker/ with no repo (the ladder, edit mode, ponytail: marker, snapshot §8/§9 on a minimal repo, test-checker Cut/ledger, undocumented slots).",
+    "assertions": "bash evals/check.sh <target-repo> — the mechanical half of generation-guide §4 against a generated install; prints the reader assertions below as a checklist.",
+    "fixture": "bash evals/fixtures/nestjs-sandbox.sh <dir> builds eval 1's sandbox (service-only test bar, src/common primitives with real call sites, one 0-use helper, no lint script, no migration tooling); NEST_MAJOR=11|12 builds the same sandbox on that major (12 = ESM-only + vitest, eval 5).",
+    "behaviour": "bash evals/run-behavior.sh <nestjs|nestjs11|nestjs12|fastapi|go|nestjs-typeorm|rust-axum> [--interactive] — builds the fixture, installs this skill beside it, runs the bootstrap headless twice (pass 2 must be a no-op) and grades with check.sh; --interactive tests Gate B2 (turn 1 must stop on the question and write nothing, turn 2 resumes and generates)."
+  }
+}

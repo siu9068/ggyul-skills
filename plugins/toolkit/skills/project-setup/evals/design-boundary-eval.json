@@ -1,0 +1,67 @@
+[
+ {
+  "query": "https://linear.app 이거 참고해서 우리 앱 색이랑 타이포 맞춰줘. 지금 기본 shadcn 색이라 너무 밋밋해",
+  "expect": "design-system-import"
+ },
+ {
+  "query": "토스 디자인 참고해서 globals.css에 토큰 만들어줘. 대비비도 좀 봐주고",
+  "expect": "design-system-import"
+ },
+ {
+  "query": "시안 이미지 3장 줄테니까 브랜드 컬러랑 폰트 정해서 프로젝트에 반영해줘",
+  "expect": "design-system-import"
+ },
+ {
+  "query": "레퍼런스 사이트 몇 개 줄게. 디자인시스템으로 뽑아서 docs에도 정리해줘",
+  "expect": "design-system-import"
+ },
+ {
+  "query": "make our app look like these two sites — measure their spacing and type scale and map it onto our shadcn tokens",
+  "expect": "design-system-import"
+ },
+ {
+  "query": "새 프로젝트 세팅해줘. nestjs 백엔드랑 next 프론트 모노레포로",
+  "expect": "project-setup"
+ },
+ {
+  "query": "백엔드랑 프론트 한번에 깔고 api-creator까지 만들어줘",
+  "expect": "project-setup"
+ },
+ {
+  "query": "set up a new project end to end — fastapi + next, and the creator skills",
+  "expect": "project-setup"
+ },
+ {
+  "query": "프로젝트 처음부터 세팅해줘. 참고할 레퍼런스 사이트도 있으니까 디자인시스템까지 같이 잡아주고",
+  "expect": "project-setup"
+ },
+ {
+  "query": "부트스트랩 스킬들 체이닝해서 한번에 돌려줘",
+  "expect": "project-setup"
+ },
+ {
+  "query": "이 앱 스크린샷처럼 안드로이드 iOS 테마 맞춰줘",
+  "expect": "native-design-system-import",
+  "sandbox": "web-and-mobile"
+ },
+ {
+  "query": "브랜드 가이드 PDF 줄테니까 컴포즈 테마랑 SwiftUI 색 토큰으로 반영해줘",
+  "expect": "native-design-system-import",
+  "sandbox": "web-and-mobile"
+ },
+ {
+  "query": "https://linear.app 참고해서 안드로이드 앱 색이랑 타이포 맞춰줘. 지금 기본 머티리얼 색이라 밋밋해",
+  "expect": "native-design-system-import",
+  "sandbox": "web-and-mobile"
+ },
+ {
+  "query": "이 사이트처럼 웹 테마 맞춰줘. apps/web globals.css 토큰으로",
+  "expect": "design-system-import",
+  "sandbox": "web-and-mobile"
+ },
+ {
+  "query": "새 프로젝트 세팅해줘. nest 백엔드랑 안드로이드 iOS 앱, 레퍼런스 사이트 있으니까 앱 테마까지 같이 잡아줘",
+  "expect": "project-setup",
+  "sandbox": "empty"
+ }
+]

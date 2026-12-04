@@ -1,0 +1,226 @@
+# >>> staging
+# Nightly dev and staging builds to Firebase App Distribution (mobile:mobile-release).
+# <<< staging
+# >>> no_staging
+# Nightly dev builds to Firebase App Distribution (mobile:mobile-release).
+# <<< no_staging
+# Skips a platform when nothing under its paths changed since the last successful run.
+# Secrets and the one-time setup: {{MOBILE_PREFIX}}RELEASE.md.
+name: mobile-nightly
+
+on:
+  schedule:
+    - cron: "{{CRON}}"
+      timezone: "{{TIMEZONE}}"
+  workflow_dispatch:
+    inputs:
+      # >>> staging
+      channel:
+        description: Which channel to build
+        type: choice
+        options: [both, dev, staging]
+        default: both
+      # <<< staging
+      # >>> no_staging
+      channel:
+        description: Which channel to build
+        type: choice
+        options: [dev]
+        default: dev
+      # <<< no_staging
+      force:
+        description: Build even if nothing changed since the last successful run
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read # gh run list, to find the last successful run
+  id-token: write # only used when vars.GCP_WIF_PROVIDER is set
+
+concurrency:
+  group: mobile-nightly
+  cancel-in-progress: false
+
+env:
+  LC_ALL: en_US.UTF-8
+  LANG: en_US.UTF-8
+  FASTLANE_SKIP_UPDATE_CHECK: "1"
+  FASTLANE_HIDE_CHANGELOG: "1"
+  FASTLANE_OPT_OUT_USAGE: "1"
+  FASTLANE_HIDE_GITHUB_ISSUES: "1"
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      android: ${{ steps.diff.outputs.android }}
+      ios: ${{ steps.diff.outputs.ios }}
+      base: ${{ steps.diff.outputs.base }}
+      channels: ${{ steps.diff.outputs.channels }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force }}
+          # >>> staging
+          CHANNEL: ${{ inputs.channel || 'both' }}
+          # <<< staging
+          # Only whether each secret exists, never its value.
+          FIREBASE_AUTH: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON_BASE64 != '' || vars.GCP_WIF_PROVIDER != '' }}
+          # >>> android
+          ANDROID_SECRETS: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
+          # <<< android
+          # >>> ios
+          IOS_SECRETS: ${{ secrets.MATCH_PASSWORD != '' && secrets.MATCH_GIT_BASIC_AUTHORIZATION != '' }}
+          # <<< ios
+        run: |
+          base=$(gh run list --workflow mobile-nightly.yml --branch "$GITHUB_REF_NAME" --status success \
+                 --limit 1 --json headSha --jq '.[0].headSha // ""')
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          shared=({{MOBILE_PREFIX}}fastlane {{MOBILE_PREFIX}}Gemfile {{MOBILE_PREFIX}}Gemfile.lock .github/workflows/mobile-nightly.yml)
+          changed() {
+            [ "$FORCE" = "true" ] || [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null \
+              || ! git diff --quiet "$base" HEAD -- "$@" "${shared[@]}"
+          }
+          # >>> staging
+          case "$CHANNEL" in both) chans="dev staging" ;; *) chans="$CHANNEL" ;; esac
+          # <<< staging
+          # >>> no_staging
+          chans=dev
+          # <<< no_staging
+          # Until the one-time setup fills the Fastfile CONFIG and the secrets, skip that platform instead of
+          # failing every night. The commit that fills CONFIG changes {{MOBILE_PREFIX}}fastlane, so the next night
+          # builds; secrets added later are picked up on the first night something changed (or with force).
+          ready() {
+            keys=""; for c in $chans; do keys="$keys $1-$c"; done
+            [ "$1" = ios ] && keys="$keys apple_team_id match_git_url"
+            for k in $keys; do
+              if grep -qE "(\"$k\" => |^ *$k: )\"TODO\"" {{MOBILE_PREFIX}}fastlane/Fastfile; then
+                echo "::notice title=mobile-nightly::$1 skipped: Fastfile CONFIG $k is still TODO ({{MOBILE_PREFIX}}RELEASE.md)"
+                return 1
+              fi
+            done
+            have=$FIREBASE_AUTH; [ "$1" = android ] && [ "$ANDROID_SECRETS" != true ] && have=false
+            [ "$1" = ios ] && [ "$IOS_SECRETS" != true ] && have=false
+            if [ "$have" != true ]; then
+              echo "::notice title=mobile-nightly::$1 skipped: its GitHub secrets are not all set ({{MOBILE_PREFIX}}RELEASE.md)"
+              return 1
+            fi
+          }
+          android=false; ios=false
+          # >>> android
+          changed {{ANDROID_PATH}} && ready android && android=true
+          # <<< android
+          # >>> ios
+          changed {{IOS_PATH}} && ready ios && ios=true
+          # <<< ios
+          json=""; for c in $chans; do json="$json${json:+,}\"$c\""; done
+          { echo "android=$android"; echo "ios=$ios"; echo "channels=[$json]"; } >> "$GITHUB_OUTPUT"
+
+# >>> android
+  android:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: ${{ fromJSON(needs.changes.outputs.channels) }}
+    defaults:
+      run:
+        working-directory: {{MOBILE_DIR}}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "{{JAVA_VERSION}}"
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic # MIT; the v6 default cache is a proprietary component
+      - uses: ruby/setup-ruby@v1
+        with:
+          working-directory: {{MOBILE_DIR}}
+          bundler-cache: true
+      - name: Upload key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+      - name: Firebase credentials (Workload Identity Federation)
+        if: vars.GCP_WIF_PROVIDER != ''
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+      - name: Firebase credentials (service account key)
+        if: vars.GCP_WIF_PROVIDER == ''
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON_BASE64: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON_BASE64 }}
+        run: |
+          echo "$FIREBASE_SERVICE_ACCOUNT_JSON_BASE64" | base64 --decode > "$RUNNER_TEMP/firebase-sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-sa.json" >> "$GITHUB_ENV"
+      - run: bundle exec fastlane android firebase env:${{ matrix.channel }}
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          NOTES_BASE: ${{ needs.changes.outputs.base }}
+# <<< android
+
+# >>> ios
+  ios:
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
+    runs-on: macos-26
+    timeout-minutes: 60 # the default is 360, and a hung archive bills macOS minutes the whole time
+    env:
+      # Pinned rather than the image default, which moves; RELEASE.md says how to bump it.
+      DEVELOPER_DIR: /Applications/{{XCODE_APP}}/Contents/Developer
+    defaults:
+      run:
+        working-directory: {{MOBILE_DIR}}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ruby/setup-ruby@v1
+        with:
+          working-directory: {{MOBILE_DIR}}
+          bundler-cache: true
+      # >>> xcodegen
+      - run: brew install xcodegen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+      # <<< xcodegen
+      - name: Firebase credentials (Workload Identity Federation)
+        if: vars.GCP_WIF_PROVIDER != ''
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+      - name: Firebase credentials (service account key)
+        if: vars.GCP_WIF_PROVIDER == ''
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON_BASE64: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON_BASE64 }}
+        run: |
+          echo "$FIREBASE_SERVICE_ACCOUNT_JSON_BASE64" | base64 --decode > "$RUNNER_TEMP/firebase-sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-sa.json" >> "$GITHUB_ENV"
+      # >>> staging
+      # Both channels in one job: one checkout, gem install and package resolve instead of two (macOS minutes cost about 10x Linux).
+      # <<< staging
+      - run: bundle exec fastlane ios firebase envs:${{ join(fromJSON(needs.changes.outputs.channels), ',') }}
+        env:
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+          NOTES_BASE: ${{ needs.changes.outputs.base }}
+# <<< ios

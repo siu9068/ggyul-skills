@@ -1,0 +1,25 @@
+{
+  "skill": "docling-parse",
+  "evals": [
+    {"query": "fx/report.pdf 파싱해서 마크다운으로 뽑아줘. 본문, 표는 docling으로 하고 그래프랑 사진 속 숫자도 빠지면 안 돼", "should_trigger": true},
+    {"query": "docling 써서 fx/report.pdf 텍스트랑 표 추출해줘", "should_trigger": true},
+    {"query": "분기 보고서 PDF 받았는데 안에 있는 막대그래프 숫자랑 표를 전부 텍스트로 옮겨야 해. fx/report.pdf야. 팀장님이 엑셀로 다시 칠 거라 숫자 하나도 틀리면 안 됨", "should_trigger": true},
+    {"query": "스캔해서 받은 fx/scan.png 텍스트로 바꿔줘, 표 구조는 살려서. 가운데 차트 값도 필요해", "should_trigger": true},
+    {"query": "convert fx/deck.pptx to markdown, i need the numbers from the chart on the slide too", "should_trigger": true},
+    {"query": "fx/memo.docx 를 사내 RAG 인덱스에 넣으려고 하는데 md로 변환해줘. 그림 안에 있는 숫자도 같이 들어가야 해", "should_trigger": true},
+    {"query": "fx 폴더에 있는 보고서 파일들(pdf, docx, pptx) 전부 마크다운으로 일괄 변환해줘. 차트 수치 포함", "should_trigger": true},
+    {"query": "parse fx/report.pdf for me - body, tables and the values inside the figures, all in one markdown file", "should_trigger": true},
+    {"query": "fx/report.pdf 에서 데이터 추출 좀. 표는 표대로 살리고 그림이나 사진에 찍힌 숫자도 라벨이랑 같이 정리해줘", "should_trigger": true},
+    {"query": "사업보고서 pdf(fx/report.pdf)를 LLM이 읽기 좋게 구조화된 마크다운으로 만들어줘. 이미지 안 수치까지 살려서", "should_trigger": true},
+    {"query": "fx/report.pdf 3줄로 요약해줘", "should_trigger": false},
+    {"query": "fx/report.pdf 모든 페이지에 'CONFIDENTIAL' 워터마크 넣어서 새 PDF로 저장해줘", "should_trigger": false},
+    {"query": "fx/memo.docx 표 맨 아래에 '이메일, 532, 88%' 행 하나 추가해서 저장해줘", "should_trigger": false},
+    {"query": "fx/deck.pptx 에 슬라이드 하나 추가해서 4분기 계획 3줄 넣어줘", "should_trigger": false},
+    {"query": "fx/report.pdf 를 1페이지, 2페이지 두 파일로 쪼개줘", "should_trigger": false},
+    {"query": "엑셀 파일 하나 만들어서 분기별 매출 1,240 1,385 980 1,520 넣고 막대 차트까지 그려줘", "should_trigger": false},
+    {"query": "fx/report.pdf 양식에 이름 홍길동, 날짜 2026-10-18 채워서 저장해줘", "should_trigger": false},
+    {"query": "docling import 하면 'ImportError: libGL.so.1: cannot open shared object file' 에러가 나는데 도커 이미지에 뭘 추가해야 해?", "should_trigger": false},
+    {"query": "fx/report.pdf 내용 바탕으로 다음 주 경영회의용 발표 슬라이드 만들어줘", "should_trigger": false},
+    {"query": "이 마크다운 정리본을 깔끔한 PDF 보고서로 만들어줘: # 3분기 실적\\n매출 1,520억원, 전년 대비 17.5% 증가", "should_trigger": false}
+  ]
+}

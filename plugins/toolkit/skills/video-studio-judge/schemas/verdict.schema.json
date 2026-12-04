@@ -1,0 +1,50 @@
+{
+  "title": "video-studio-judge verdict",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["scene", "round", "previous", "scores", "total", "regressed", "gaps"],
+  "properties": {
+    "scene": {"type": "string"},
+    "round": {"type": "integer", "minimum": 1},
+    "previous": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "status", "evidence"],
+        "properties": {
+          "id": {"type": "string"},
+          "status": {"type": "string", "enum": ["fixed", "open", "misread"]},
+          "evidence": {"type": "string"}
+        }
+      }
+    },
+    "scores": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["composition", "lighting", "craft", "details"],
+      "properties": {
+        "composition": {"type": "number", "minimum": 0, "maximum": 3},
+        "lighting": {"type": "number", "minimum": 0, "maximum": 3},
+        "craft": {"type": "number", "minimum": 0, "maximum": 3},
+        "details": {"type": "number", "minimum": 0, "maximum": 1}
+      }
+    },
+    "total": {"type": "number", "minimum": 0, "maximum": 10},
+    "regressed": {"type": "boolean"},
+    "gaps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["category", "where", "fix", "engine_hint"],
+        "properties": {
+          "category": {"type": "string", "enum": ["composition", "lighting", "craft", "details", "motion", "continuity", "brief"]},
+          "where": {"type": "string"},
+          "fix": {"type": "string"},
+          "engine_hint": {"type": "string"}
+        }
+      }
+    }
+  }
+}

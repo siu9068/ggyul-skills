@@ -1,0 +1,18 @@
+<!-- 일정. 4~6개 시점. 끝난 시점 is-done, 지금 시점 is-current. 기간이 겹치는 일정은 표(06)가 낫다.
+     tl-title은 한 줄 8자 안팎(5개 기준), 길면 <br>로 끊는다. tl-desc는 자료가 없으면 뺀다.
+     기본은 data-motion="stagger"로 시점이 차례로 나타난다. 발표자가 하나씩 넘기려면 stagger를 지우고 각 li에 data-build="1", "2"... -->
+<section class="slide">
+  <header class="slide__head">
+    <h2 class="title">4분기 주요 일정</h2>
+    <p class="lead">11월 시범 운영 결과를 보고 전사 적용 여부를 정합니다.</p>
+  </header>
+  <div class="slide__body slide__body--center">
+    <ol class="timeline" data-motion="stagger">
+      <li class="tl-item is-done"><p class="tl-date">10월 1주</p><div class="tl-dot"></div><p class="tl-title">과제 착수</p><p class="tl-desc">담당 배정과 범위 확정</p></li>
+      <li class="tl-item is-current"><p class="tl-date">10월 3주</p><div class="tl-dot"></div><p class="tl-title">온보딩 개편 적용</p><p class="tl-desc">가입 화면과 안내 메일 교체</p></li>
+      <li class="tl-item"><p class="tl-date">11월 2주</p><div class="tl-dot"></div><p class="tl-title">정산 자동화<br>시범 운영</p><p class="tl-desc">운영팀 한 곳에서 2주간 적용</p></li>
+      <li class="tl-item"><p class="tl-date">12월 1주</p><div class="tl-dot"></div><p class="tl-title">전사 적용 결정</p><p class="tl-desc">시범 결과를 경영회의에 보고</p></li>
+      <li class="tl-item"><p class="tl-date">12월 4주</p><div class="tl-dot"></div><p class="tl-title">4분기 결과 보고</p><p class="tl-desc">과제별 성과와 내년 계획 정리</p></li>
+    </ol>
+  </div>
+</section>

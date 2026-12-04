@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: jelly-hangul-sync
+expected_outcome: |
+  A HyperFrames project with one 5 s 1080x1920 scene where the Korean line "버튼 하나면 끝" drops and wobbles like
+  jelly with deterministic physics (baked or closed form), the last glyph's biggest pop lands at 2.8 s, Hangul
+  renders in a Korean font, and a rendered mp4.

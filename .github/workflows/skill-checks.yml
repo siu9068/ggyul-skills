@@ -1,0 +1,20 @@
+name: skill-checks
+
+# The same checks as .githooks/pre-commit, for every clone that never turned the hook on.
+on:
+  push:
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: feature-builder copies match their spec-implementer source
+        run: bash plugins/toolkit/skills/feature-builder/evals/check-shared-refs.sh
+      - name: no dollar-digit tokens in SKILL.md (the Skill tool substitutes them)
+        run: |
+          if grep -rnE '\$[0-9]' --include=SKILL.md plugins; then
+            echo "::error::SKILL.md contains a dollar-digit token; the Skill tool replaces it with call arguments"
+            exit 1
+          fi

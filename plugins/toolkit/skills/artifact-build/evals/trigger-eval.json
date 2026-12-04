@@ -1,0 +1,23 @@
+[
+  {"query": "https://claude.ai/artifact/HKoj3DswEyWyuFoLcdTMUp 이 아티팩트대로 앱 끝까지 만들어줘. 백엔드랑 안드로이드 iOS 다 필요해", "expect": "artifact-build"},
+  {"query": "피그마 링크 줄게 https://www.figma.com/design/AbC123xyz/party-game 시안 전부 보고 처음부터 완성까지 자동으로 개발하고 검증까지 돌려줘", "expect": "artifact-build"},
+  {"query": "https://claude.ai/chat/7c5d7d43-7f91-4b45-b835-8f277f3041ee?artifact=843266cf-41c8-4ecf-a483-2884dde6b80d 여기 작업목록 페이지까지 다 만들어놨어. 이거 보고 구현 쭉 진행해줘 질문은 최소로", "expect": "artifact-build"},
+  {"query": "open design에 올려둔 시안 https://opendesign.example.com/p/party-picker 대로 웹이랑 api 만들어서 시안이랑 다 맞을 때까지 돌려", "expect": "artifact-build"},
+  {"query": "build the whole app from this claude design canvas https://claude.ai/artifact/HKoj3DswEyWyuFoLcdTMUp: setup, implement, verify, and loop until it matches the design", "expect": "artifact-build"},
+  {"query": "이미 세팅된 레포야. https://claude.ai/artifact/XyZ123abc 아티팩트 내용대로 남은 화면이랑 API 다 구현하고 아티팩트랑 다 맞는지 검증까지 반복해줘", "expect": "artifact-build"},
+  {"query": "https://claude.ai/artifact/HKoj3DswEyWyuFoLcdTMUp 페이지 전부 읽어서 docs/specs에 스펙 문서로만 정리해줘. 구현은 아직 하지 마", "expect": "artifact-build-ingest"},
+  {"query": "피그마 파일 https://www.figma.com/design/AbC123xyz/party-game 프레임 전부 훑어서 요구사항 목록이랑 작업 표로 뽑아줘", "expect": "artifact-build-ingest"},
+  {"query": "이 디자인 캔버스 링크 https://claude.ai/artifact/QwE987 화면 목록이랑 작업 표, 웨이브까지 스펙으로 만들어줘. 코드는 손대지 말고", "expect": "artifact-build-ingest"},
+  {"query": "docs/specs/party-app.md 랑 docs/artifact/party-app/manifest.json 기준으로 지금 앱이 아티팩트대로 다 구현됐는지 검증만 해줘", "expect": "artifact-build-verify"},
+  {"query": "피그마 시안이랑 지금 안드로이드 iOS 화면 다 맞는지 요구사항 단위로 PASS FAIL 판정해줘. 고치지는 말고 리포트만", "expect": "artifact-build-verify"},
+  {"query": "아티팩트 페이지별로 구현 누락된 거 찾아서 리포트로 줘. docs/artifact/party-app 에 받아둔 거 있어", "expect": "artifact-build-verify"},
+  {"query": "docs/specs/checkout.md 작업 표대로 구현해줘. 웨이브 1차부터", "expect": "spec-implementer"},
+  {"query": "T4부터 이어서 개발해줘. 스펙은 docs/specs/party-app.md", "expect": "spec-implementer"},
+  {"query": "새 프로젝트 세팅해줘. nestjs 백엔드랑 next 프론트, 안드로이드 iOS 앱까지 한번에", "expect": "project-setup"},
+  {"query": "이 피그마 https://www.figma.com/design/AbC123xyz/brand 컬러랑 타이포 가져와서 globals.css 토큰으로 만들어줘", "expect": "design-system-import"},
+  {"query": "docs/specs/party-app.md 스펙에 빠진 요구사항이나 애매한 부분 없는지 검토해줘", "expect": "spec-review"},
+  {"query": "쿠폰 발급 기능 API랑 화면 붙여줘. 스펙 문서까지는 필요 없고 바로 개발", "expect": "feature-builder"},
+  {"query": "아티팩트 링크 받아서 앱 만들어주는 스킬 하나 새로 만들어줘", "expect": "skill-ops"},
+  {"query": "https://claude.ai/artifact/HKoj3DswEyWyuFoLcdTMUp 이 캔버스 무슨 내용인지 세 줄로 요약해줘", "expect": "OTHER"},
+  {"query": "https://claude.ai/artifact/HKoj3DswEyWyuFoLcdTMUp 캔버스의 F08 화면 버튼 색만 좀 더 진하게 바꿔줘", "expect": "OTHER"}
+]

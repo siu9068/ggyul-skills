@@ -1,0 +1,22 @@
+<!-- 흐름도. 분기와 반려처럼 되돌아가는 흐름이 있을 때. 스펙은 specs/flow.json 형식(격자 좌표).
+     이 예시는 클릭할 때마다 노드가 나타나고(스펙의 build) 아래 캡션이 그 단계 설명으로 바뀐다.
+     발표자 없이 한 번에 보여 줄 때는 build와 캡션을 빼고 figure에 data-motion="sequence"를 준다.
+     data-interactive="focus"는 노드를 누르면 연결만 강조한다. -->
+<section class="slide">
+  <header class="slide__head">
+    <h2 class="title">지출 결재 흐름</h2>
+    <p class="lead">금액에 따라 결재 경로가 나뉩니다.</p>
+  </header>
+  <div class="slide__body">
+    <figure class="figure" data-interactive="focus">
+      <svg data-diagram="specs/flow.json"></svg>
+    </figure>
+    <div class="step-captions">
+      <p class="step-captions__start">요청자가 지출을 등록하면 결재가 시작됩니다.</p>
+      <p data-build="1">먼저 금액이 100만 원 이상인지 봅니다.</p>
+      <p data-build="2">100만 원 이상이면 팀장 승인과 재무팀 검토를 거칩니다. 팀장이 반려하면 요청 단계로 돌아갑니다.</p>
+      <p data-build="3">100만 원 미만은 자동으로 승인됩니다.</p>
+      <p data-build="4">두 경로 모두 지급으로 끝납니다.</p>
+    </div>
+  </div>
+</section>

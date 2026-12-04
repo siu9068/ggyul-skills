@@ -1,0 +1,8 @@
+{
+  "skill_name": "onboarding-atlas",
+  "how": "Build the fixtures with `python3 evals/fixtures.py <dir>`. Run each prompt once with the skill and once without in its own copy of the fixture, then score the HTML with `python3 evals/grade.py <html> evals/keys/<fixture>.json --text <out.txt>`. The comprehension test gives a fresh reader only <out.txt> and the questions in the key, and marks the answers against the key.",
+  "evals": [
+    {"id": 0, "name": "stayhub", "fixture": "stayhub", "prompt": "이번 주에 입사해서 이 레포를 처음 받았어. 프로젝트를 하나도 몰라. 프로젝트 목적, 시스템 구성, 데이터 흐름, 권한, 화면 구조, ERD, 상태 다이어그램, 시퀀스 다이어그램까지 그림 위주로 쉽게 이해할 수 있게 HTML 한 장으로 만들어줘. 이 한 장만 보고 프로젝트 감을 90%는 잡고 싶어.", "expected_output": "One HTML page covering 6 tables, 7 reservation states, 3 roles, 21 endpoints, 10 screens, with the planted rules (15 min hold, 24h cancel cutoff, 12% fee) and inferred meanings for cryptic columns marked as guesses."},
+    {"id": 1, "name": "ledger-cli", "fixture": "ledger-cli", "prompt": "새로 합류해서 이 레포를 넘겨받았는데 문서가 거의 없어. 제로베이스인 내가 이 프로젝트가 뭘 하는지, 데이터가 어떻게 흐르는지, 구조가 어떤지 그림으로 한눈에 이해할 수 있는 HTML 한 장 만들어줘.", "expected_output": "One HTML page for a CLI with no UI and no roles: 4 tables, the run lifecycle, 6 commands, dedupe by row_hash, rule priority, the nightly cron. Screens and roles handled without inventing any."}
+  ]
+}

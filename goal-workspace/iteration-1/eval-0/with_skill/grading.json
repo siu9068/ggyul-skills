@@ -1,0 +1,72 @@
+{
+  "eval_id": 0,
+  "configuration": "with_skill",
+  "summary": {
+    "pass_rate": 1.0,
+    "passed": 10,
+    "failed": 0,
+    "total": 10
+  },
+  "expectations": [
+    {
+      "id": "A1",
+      "text": "Contains all 9 required spec sections (Goal, Context, Constraints, Non-goals, Dependencies/Prerequisites, Risks & Unknowns, Success criteria, Verifiable checks, Rollback/Stop criteria)",
+      "passed": true,
+      "evidence": "All 9 headings present incl. Non-goals, Dependencies/Prerequisites, Risks & Unknowns, Rollback/Stop criteria"
+    },
+    {
+      "id": "A2",
+      "text": "Has YAML frontmatter with name, created date, and status: not-started",
+      "passed": true,
+      "evidence": "Frontmatter: name: member-withdrawal, created: 2026-06-29, status: not-started"
+    },
+    {
+      "id": "A3",
+      "text": "Every verifiable check (each '- [ ]' line) is paired with a concrete 'verify:' clause",
+      "passed": true,
+      "evidence": "All 9 checks end with → verify: (grep / npx jest / npm run test / migration:run)"
+    },
+    {
+      "id": "A4",
+      "text": "All verify clauses are falsifiable — a runnable command, test, or observable result",
+      "passed": true,
+      "evidence": "verify clauses are runnable: grep on entity, npx jest spec PASS, npm run test new-fail=0"
+    },
+    {
+      "id": "A5",
+      "text": "Goal is stated as an end-state outcome, not a process/activity verb",
+      "passed": true,
+      "evidence": "Goal: '...soft delete로 동작하고...마스킹되며...익명 처리되어 모든 e2e가 통과한다' — end state"
+    },
+    {
+      "id": "A6",
+      "text": "Spec prose is written in Korean (code/commands may be English)",
+      "passed": true,
+      "evidence": "Korean prose throughout; commands in English"
+    },
+    {
+      "id": "A7",
+      "text": "No unfilled placeholders remain (no '<...>', 'TBD', '추후 정의')",
+      "passed": true,
+      "evidence": "No placeholders; assumptions explicitly filled in Context"
+    },
+    {
+      "id": "E0a",
+      "text": "Has a check verifying 이메일/전화번호 are masked after deletion (test or DB query)",
+      "passed": true,
+      "evidence": "Check: grep deleted_<id>@deleted + e2e asserts masked email/phone"
+    },
+    {
+      "id": "E0b",
+      "text": "Has a check verifying the user's posts are anonymized after deletion",
+      "passed": true,
+      "evidence": "Check: PostsService returns '탈퇴한 사용자' for withdrawn author"
+    },
+    {
+      "id": "E0c",
+      "text": "Has a check verifying soft-delete (record retained with deleted flag/timestamp, not physically removed)",
+      "passed": true,
+      "evidence": "Check: @DeleteDateColumn + softDelete/softRemove; migration adds deletedAt"
+    }
+  ]
+}

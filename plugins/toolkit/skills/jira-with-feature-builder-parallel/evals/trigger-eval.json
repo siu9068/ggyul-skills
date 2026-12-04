@@ -1,0 +1,22 @@
+[
+  { "query": "ISM-120, ISM-121, ISM-125 세 스토리 한꺼번에 개발해줘. 각각 워크트리 따로 따서 병렬로 돌리고 끝나면 develop에 합쳐줘", "should_trigger": true },
+  { "query": "에픽 PMR-2 아래 아직 안 끝난 스토리들 전부 병렬로 구현해줘", "should_trigger": true },
+  { "query": "지라 스토리 3개(ROUT-54, ROUT-58, ROUT-63) 동시에 작업하고 티켓도 각각 갱신해줘", "should_trigger": true },
+  { "query": "work these Jira stories in parallel: SDS-41, SDS-42, SDS-47. separate worktrees please", "should_trigger": true },
+  { "query": "이번 스프린트 스토리 PROJ-88 PROJ-89 PROJ-90 한 번에 돌려줘. 서브태스크 만들고 끝나면 검토중으로", "should_trigger": true },
+  { "query": "AR-301부터 AR-304까지 스토리 4개 병렬 개발해줘, 동시 실행은 2개까지만", "should_trigger": true },
+  { "query": "ISM-1200 에픽에 있는 유저스토리들 워크트리 나눠서 동시에 구현해줘", "should_trigger": true },
+  { "query": "PMR-37이랑 PMR-38 같이 진행하자. 각자 브랜치에서 지라 스토리대로 개발하고 마지막에 병합해줘", "should_trigger": true },
+  { "query": "스토리 여러 개 한꺼번에 처리하고 싶어. KAN-12, KAN-15, KAN-16 다 구현하고 지라 상태도 업데이트해줘", "should_trigger": true },
+  { "query": "batch-implement Jira stories ISM-300 and ISM-301 and merge them back into main when done", "should_trigger": true },
+  { "query": "ISM-120 스토리대로 개발해줘. 서브태스크 만들고 끝나면 검토중으로 바꿔줘", "should_trigger": false },
+  { "query": "PROJ-88 유저스토리 인수조건 보고 구현해줘, 작업 단위는 서브태스크로", "should_trigger": false },
+  { "query": "쿠폰 발급이랑 포인트 적립 기능 두 개 병렬로 만들어줘. 스펙 문서는 필요 없어", "should_trigger": false },
+  { "query": "에픽 PMR-2 아래 스토리 5개 인수조건이랑 DoD만 다듬어줘. 개발은 안 해", "should_trigger": false },
+  { "query": "ISM-120, ISM-121 상태 전부 완료로 바꾸고 배포 끝났다고 코멘트 달아줘", "should_trigger": false },
+  { "query": "지라에 에픽 하나 만들고 유저스토리 여러 개로 쪼개서 백로그 만들어줘. 구현은 나중에", "should_trigger": false },
+  { "query": "여러 Jira 스토리를 병렬로 처리하는 스킬 하나 만들어줘", "should_trigger": false },
+  { "query": "git worktree 3개 만들어서 feature/a, feature/b, feature/c 브랜치로 따줘", "should_trigger": false },
+  { "query": "docs/specs/coupon.md 랑 docs/specs/point.md 스펙 두 개 그대로 구현해줘", "should_trigger": false },
+  { "query": "ROUT-54, ROUT-58 스토리 결과 요약해서 회고 자료로 정리해줘", "should_trigger": false }
+]

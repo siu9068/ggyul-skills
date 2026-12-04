@@ -1,0 +1,30 @@
+{
+  "skill_name": "spec-review",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "이 기획서를 리뷰해줘: spec/example-backoffice-spec.md",
+      "expected_output": "SPEC_REVIEW_*.md 파일이 docs/reports/ 에 생성됨. Critical/High 문제 다수 발견, 규칙 간 충돌 검사(경고 무시+자동 실행 조합 모순 등), 엔티티×동작 대칭 매트릭스 포함, 축별 커버리지 7축 완전 기재, 후기 섹션(운영 콘솔 계정 관리, 공지사항, 감사 로그) 명시적 커버, validate_report.py 통과",
+      "files": [
+        "spec/example-backoffice-spec.md"
+      ],
+      "assertions": [
+        {"id": "report-file-exists", "text": "리포트 파일이 docs/reports/SPEC_REVIEW_*.md 패턴으로 생성되었는가"},
+        {"id": "template-structure-preserved", "text": "필수 섹션 13개가 모두 존재하는가"},
+        {"id": "no-todo-placeholders", "text": "보고서에 TODO/{{placeholder}} 마커가 남아있지 않은가"},
+        {"id": "cross-rule-analysis-present", "text": "규칙 분류표(A-F)와 충돌 유형(Type 1-7) 검사가 채워져 있는가"},
+        {"id": "symmetry-matrix-filled", "text": "엔티티×동작 대칭 매트릭스가 실제 엔티티로 채워져 있는가"},
+        {"id": "axis-coverage-all-seven", "text": "축별 커버리지 A1-A7 모두 기재되었는가"},
+        {"id": "late-sections-covered", "text": "후기 섹션(8.x, 9.x, 5.x, 6.x)이 명시적으로 커버되었는가"},
+        {"id": "verbatim-quotes", "text": "원문 근거 인용이 원본 기획서 verbatim과 일치하는가"},
+        {"id": "critical-finding-warning-auto-conflict", "text": "경고 무시+자동 실행 조합 모순이 발견되었는가"},
+        {"id": "completion-gate-all-checked", "text": "완료 게이트 체크리스트 전체 ✅인가"},
+        {"id": "validator-passes", "text": "validate_report.py가 VALID를 출력하는가"},
+        {"id": "direction-proposals-exist", "text": "더 나은 방향 제안에 최소 1개 구체적 제안이 있는가"},
+        {"id": "polite-korean", "text": "존댓말 한국어로 작성되었는가"},
+        {"id": "minimum-finding-count", "text": "Critical+High+Medium 합산 최소 8개 이상인가"},
+        {"id": "depth-check-filled", "text": "분석 깊이 체크 12개 행이 모두 실제 결과로 채워졌는가"}
+      ]
+    }
+  ]
+}

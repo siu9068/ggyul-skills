@@ -1,0 +1,4 @@
+source "https://rubygems.org"
+
+# >= 2.240 is required: older releases misread Xcode 26 altool output and report failed uploads as success.
+gem "fastlane", "~> 2.241"

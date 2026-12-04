@@ -1,0 +1,338 @@
+{
+  "set": [
+    "video-studio",
+    "video-studio-setup",
+    "video-studio-record",
+    "video-studio-blender",
+    "video-studio-narrate",
+    "video-studio-motion",
+    "video-studio-concept",
+    "video-studio-shotcraft",
+    "video-studio-isometric",
+    "video-studio-3dscene",
+    "video-studio-stock",
+    "video-studio-judge"
+  ],
+  "competitors": [
+    "e2e-generator",
+    "slide-creator"
+  ],
+  "note": "expect = the skill that must fire first; OTHER = none of the set may fire. Sandboxes: web-app (static todo app with package.json, recordings/todo.mp4, videos/launch/script.md, videos/launch/narration/beats.json) or empty.",
+  "evals": [
+    {
+      "expect": "video-studio",
+      "sandbox": "web-app",
+      "query": "우리 프로젝트 소개 영상 만들어줘. 1분짜리로, 실제 앱 쓰는 장면도 들어가면 좋겠어"
+    },
+    {
+      "expect": "video-studio",
+      "sandbox": "web-app",
+      "query": "이 todo 앱 런칭 영상 뽑아줘. 블렌더로 3D 목업도 넣고 hyperframes로 합성해서"
+    },
+    {
+      "expect": "video-studio",
+      "sandbox": "web-app",
+      "query": "make a 45 second launch video for this repo with a voiceover in my own voice"
+    },
+    {
+      "expect": "video-studio",
+      "sandbox": "web-app",
+      "query": "hyperframes, remotion, blender 다 활용해서 우리 서비스 홍보영상 만들어"
+    },
+    {
+      "expect": "video-studio",
+      "sandbox": "web-app",
+      "query": "새로 넣은 할 일 공유 기능 소개하는 영상 하나 만들자. 유튜브에 올릴 거야"
+    },
+    {
+      "expect": "video-studio",
+      "sandbox": "web-app",
+      "query": "지난 태그 이후로 바뀐 거 모아서 v1.3 업데이트 영상 만들어줘"
+    },
+    {
+      "expect": "video-studio",
+      "sandbox": "web-app",
+      "query": "이 앱 소개 영상 한국어판이랑 영어판, 세로 버전까지 같이 뽑아줘"
+    },
+    {
+      "expect": "video-studio-setup",
+      "sandbox": "empty",
+      "query": "영상 만들 때 쓰는 툴들 다 최신으로 세팅해줘. blender cli도 안 잡히던데"
+    },
+    {
+      "expect": "video-studio-setup",
+      "sandbox": "empty",
+      "query": "hyperframes 플러그인이랑 remotion 스킬 설치 상태 확인하고 없는 건 전역으로 깔아줘"
+    },
+    {
+      "expect": "video-studio-setup",
+      "sandbox": "empty",
+      "query": "set up the video toolchain on this mac, playwright and blender included"
+    },
+    {
+      "expect": "video-studio-record",
+      "sandbox": "web-app",
+      "query": "우리 앱에서 할 일 추가하는 장면 사용 녹화본 떠줘. 나중에 영상에 쓸 거야"
+    },
+    {
+      "expect": "video-studio-record",
+      "sandbox": "web-app",
+      "query": "record a 1080p walkthrough of adding and finishing a todo in this app for our demo video"
+    },
+    {
+      "expect": "video-studio-record",
+      "sandbox": "web-app",
+      "query": "데모 영상 소스로 쓸 거니까 메인 화면 쓰는 모습만 녹화해줘"
+    },
+    {
+      "expect": "video-studio-blender",
+      "sandbox": "web-app",
+      "query": "recordings/todo.mp4 녹화본을 아이폰 목업 화면에 넣어서 3D로 돌아가는 샷 렌더해줘"
+    },
+    {
+      "expect": "video-studio-blender",
+      "sandbox": "web-app",
+      "query": "블렌더로 'Acme' 3D 로고 인트로 4초짜리 만들어줘. 배경은 투명으로"
+    },
+    {
+      "expect": "video-studio-blender",
+      "sandbox": "web-app",
+      "query": "render a 3D laptop mockup shot playing recordings/todo.mp4 with a slow push-in"
+    },
+    {
+      "expect": "video-studio-narrate",
+      "sandbox": "web-app",
+      "query": "videos/launch/script.md 대본으로 내 목소리 나레이션 만들어줘"
+    },
+    {
+      "expect": "video-studio-narrate",
+      "sandbox": "web-app",
+      "query": "videos/launch/narration/beats.json 에서 b03 문장 바꿨어. 그것만 내 목소리로 다시 뽑아줘"
+    },
+    {
+      "expect": "video-studio-narrate",
+      "sandbox": "empty",
+      "query": "이 문장들 내 클론 보이스로 보이스오버 wav 만들어줘: 귤 스튜디오는 할 일을 정리해 줍니다. 지금 시작하세요."
+    },
+    {
+      "expect": "OTHER",
+      "sandbox": "empty",
+      "query": "hyperframes로 '출시 예정' 타이틀 카드 5초짜리 하나만 만들어줘"
+    },
+    {
+      "expect": "OTHER",
+      "sandbox": "web-app",
+      "query": "할 일 추가 플로우 E2E 테스트 코드 만들어줘"
+    },
+    {
+      "expect": "OTHER",
+      "sandbox": "web-app",
+      "query": "이 todo 앱 소개 발표 슬라이드 만들어줘. 10장 정도"
+    },
+    {
+      "expect": "OTHER",
+      "sandbox": "empty",
+      "query": "피타고라스 정리 증명을 3b1b 스타일 애니메이션으로 기획해줘"
+    },
+    {
+      "expect": "OTHER",
+      "sandbox": "web-app",
+      "query": "recordings/todo.mp4 앞 3초 잘라서 gif로 바꿔줘"
+    },
+    {
+      "expect": "OTHER",
+      "sandbox": "web-app",
+      "query": "추가 버튼 눌러도 목록에 안 뜨는 버그가 있대. 브라우저에서 재현해보고 고쳐줘"
+    },
+    {
+      "expect": "OTHER",
+      "sandbox": "empty",
+      "query": "remotion으로 인스타 릴스용 텍스트 애니메이션 컴포지션 하나 만들어줘"
+    },
+    {
+      "expect": "video-studio",
+      "sandbox": "web-app",
+      "query": "이 앱 앱스토어 프리뷰 영상 만들어줘. 애플 규격 맞춰서"
+    },
+    {
+      "expect": "video-studio",
+      "sandbox": "web-app",
+      "query": "홍보영상 광고로 돌릴 거라 첫 3초만 다른 버전 3개 뽑아줘, 유튜브랑 인스타 엔드카드에 QR도 넣고"
+    },
+    {
+      "expect": "OTHER",
+      "sandbox": "empty",
+      "query": "이 mp4 파일에 LUT 하나 입혀서 색감만 따뜻하게 바꿔줘"
+    },
+    {
+      "expect": "video-studio-motion",
+      "sandbox": "empty",
+      "query": "hyperframes 장면 하나 만들어줘. 제품 이름이 한지에 먹이 스며들듯 번지면서 나타나는 6초짜리 타이틀이야"
+    },
+    {
+      "expect": "video-studio-motion",
+      "sandbox": "web-app",
+      "query": "videos/launch 영상 3번째 장면 배경을 성운처럼 천천히 흐르는 셰이더로 바꿔줘. 렌더해도 프레임마다 똑같이 나와야 해"
+    },
+    {
+      "expect": "video-studio-motion",
+      "sandbox": "empty",
+      "query": "글자가 젤리처럼 말랑하게 떨어져서 튀는 키네틱 타이포 장면 만들어줘. 물리는 미리 구워서"
+    },
+    {
+      "expect": "video-studio-motion",
+      "sandbox": "web-app",
+      "query": "내레이션에서 \"추가\"라고 말하는 순간에 형광펜이 손으로 긋듯 단어에 그어지는 연출 넣어줘"
+    },
+    {
+      "expect": "video-studio-motion",
+      "sandbox": "empty",
+      "query": "이 홍보 영상 그래픽이 너무 밋밋해. 표현력 좀 올려줘, 붓글씨나 목판화 같은 손맛 나는 기법 찾아서 장면 하나 다시 짜줘"
+    },
+    {
+      "expect": "video-studio-motion",
+      "sandbox": "empty",
+      "query": "make the end card feel hand-made: a woodcut print look revealing the logo, seekable for HyperFrames rendering"
+    },
+    {
+      "expect": "video-studio",
+      "sandbox": "web-app",
+      "query": "이 todo 앱 런칭 영상 만들어줘. 타이틀은 잉크 번지는 느낌으로 멋있게"
+    },
+    {
+      "expect": "OTHER",
+      "sandbox": "empty",
+      "query": "p5.js로 마우스 따라다니는 파티클 인터랙티브 웹페이지 만들어줘"
+    },
+    {
+      "expect": "OTHER",
+      "sandbox": "empty",
+      "query": "three.js로 회전하는 지구본 있는 랜딩 페이지 히어로 섹션 만들어줘"
+    },
+    {
+      "expect": "video-studio",
+      "sandbox": "empty",
+      "query": "블랙홀이 뭔지 설명하는 3분짜리 유튜브 영상 만들어줘. 내레이션 넣고"
+    },
+    {
+      "expect": "video-studio",
+      "sandbox": "empty",
+      "query": "make a 90 second explainer video about how HTTPS handshakes work, with a voiceover"
+    },
+    {
+      "expect": "video-studio",
+      "sandbox": "empty",
+      "query": "조선시대 한양 도성 이야기로 쇼츠 영상 하나 만들어줘. 세로로"
+    },
+    {
+      "expect": "video-studio-concept",
+      "sandbox": "empty",
+      "query": "양자컴퓨터 주제로 영상 만들 건데, 먼저 자료 조사해서 서로 다른 컨셉 3개만 뽑아줘"
+    },
+    {
+      "expect": "video-studio-concept",
+      "sandbox": "empty",
+      "query": "research the topic 'why the sky is blue' and pitch me three different video angles with sources"
+    },
+    {
+      "expect": "video-studio-shotcraft",
+      "sandbox": "web-app",
+      "query": "videos/launch 스토리보드 장면마다 샷 크기, 카메라 무빙, 에너지 곡선 잡아주고 슬라이드쇼처럼 단조로운지 린트 돌려줘"
+    },
+    {
+      "expect": "video-studio-shotcraft",
+      "sandbox": "empty",
+      "query": "이 영상 장면들에 어울리는 무료 효과음(whoosh, impact) 찾아서 큐 시트 짜줘. CC0로만"
+    },
+    {
+      "expect": "video-studio-isometric",
+      "sandbox": "empty",
+      "query": "캐시가 어떻게 작동하는지 핀 텀블러 자물쇠 같은 기계로 비유한 아이소메트릭 일러스트 장면 8초짜리 렌더해줘"
+    },
+    {
+      "expect": "video-studio-isometric",
+      "sandbox": "empty",
+      "query": "render an isometric technical illustration clip of a load balancer drawn as a working machine with a part tour"
+    },
+    {
+      "expect": "video-studio-3dscene",
+      "sandbox": "empty",
+      "query": "태양계 행성 궤도를 3D로 보여주는 설명 장면 하나 만들어줘. 케플러 법칙대로 돌고, hyperframes 합성용으로"
+    },
+    {
+      "expect": "video-studio-3dscene",
+      "sandbox": "empty",
+      "query": "make a three.js explainer scene of a binary heap insert for my video, tilt-shift diorama look, seekable"
+    },
+    {
+      "expect": "video-studio-stock",
+      "sandbox": "empty",
+      "query": "토성 고리 실제 영상이나 사진 자료 찾아서 5초짜리 클립으로 잘라줘. 라이선스 표기도 같이"
+    },
+    {
+      "expect": "video-studio-stock",
+      "sandbox": "empty",
+      "query": "find public domain footage of the Apollo 11 launch for a 6 second scene and record the credits"
+    },
+    {
+      "expect": "video-studio-judge",
+      "sandbox": "web-app",
+      "query": "렌더된 out/launch-ko.mp4 장면별로 품질 채점해서 고칠 점 뽑아줘. 컷, 빈 프레임, 음량도 검사하고"
+    },
+    {
+      "expect": "video-studio-judge",
+      "sandbox": "empty",
+      "query": "judge this rendered video scene by scene against the brief and tell me what to fix: out/promo.mp4"
+    },
+    {
+      "expect": "OTHER",
+      "sandbox": "empty",
+      "query": "블랙홀에 대해 설명하는 블로그 글 써줘"
+    },
+    {
+      "expect": "OTHER",
+      "sandbox": "empty",
+      "query": "three.js로 마우스로 돌려볼 수 있는 태양계 웹페이지 만들어줘"
+    },
+    {
+      "expect": "OTHER",
+      "sandbox": "empty",
+      "query": "이 유튜브 영상 자막 뽑아서 요약해줘: https://youtube.com/watch?v=dQw4w9WgXcQ"
+    },
+    {
+      "expect": "video-studio",
+      "sandbox": "web-app",
+      "query": "이 앱 30초 소개 영상 만들어줘. 배경음악은 AI로 생성하지 말고 유튜브 오디오 보관함 무료 음악으로 깔아줘"
+    },
+    {
+      "expect": "video-studio-judge",
+      "sandbox": "web-app",
+      "query": "out/promo-ko.mp4 렌더본 봤는데 음악 비트마다 화면이 휙휙 넘어가서 글자를 못 읽겠어. 어디가 너무 빠른지 검수해서 짚어줘"
+    },
+    {
+      "expect": "OTHER",
+      "sandbox": "empty",
+      "query": "유튜브 오디오 보관함에서 lofi 무료 음악 하나 받아서 ~/Music 폴더에 저장만 해줘. 영상은 안 만들어"
+    },
+    {
+      "expect": "video-studio",
+      "sandbox": "web-app",
+      "query": "이 앱 홍보 영상 하나 뽑아줘. 나한테 이것저것 묻지 말고 전부 추천대로 알아서 끝까지 진행해"
+    },
+    {
+      "expect": "OTHER",
+      "sandbox": "empty",
+      "query": "분기 실적 발표자료 10장짜리 질문 없이 추천대로 알아서 만들어줘. 매출은 120억, 전년 대비 18% 성장"
+    },
+    {
+      "query": "refs/keynote.mp4 이 영상처럼 컷 리듬이랑 화면 전환 느낌 살려서 이 todo 앱 소개 영상 만들어줘",
+      "expect": "video-studio",
+      "sandbox": "web-app"
+    },
+    {
+      "query": "refs/promo.mp4 이 영상을 hyperframes로 장면 하나하나 똑같이 다시 만들어줘. 편집 가능한 프로젝트로 받고 싶어",
+      "expect": "OTHER",
+      "sandbox": "empty"
+    }
+  ]
+}

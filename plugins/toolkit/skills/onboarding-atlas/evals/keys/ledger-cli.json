@@ -1,0 +1,23 @@
+{
+  "fixture": "ledger-cli",
+  "prompt": "새로 합류해서 이 레포를 넘겨받았는데 문서가 거의 없어. 제로베이스인 내가 이 프로젝트가 뭘 하는지, 데이터가 어떻게 흐르는지, 구조가 어떤지 그림으로 한눈에 이해할 수 있는 HTML 한 장 만들어줘.",
+  "must": {
+    "tables": ["accounts", "runs", "txns", "rules"],
+    "states": ["STARTED", "PARSED", "DONE", "FAILED"],
+    "commands": ["ledger import|import", "categorize", "report", "doctor", "rule add", "rule list"],
+    "cryptic_columns": ["dr_cr", "cat_src", "row_hash", "acct_no_mask", "memo_raw", "dup_cnt", "err_msg", "prio"],
+    "rules": ["1\\.2|20\\s*%|OVER_BUDGET", "LEDGER_DB", "SMTP", "02:30|30 2 \\* \\* \\*|2시 30분", "kb", "shinhan", "--rerun|rerun", "--email|REPORT_TO"]
+  },
+  "questions": [
+    {"q": "같은 은행 CSV 파일을 두 번 import 하면 어떻게 되나?", "a": "row_hash unique 때문에 중복 거래는 무시되고 runs.dup_cnt 가 올라간다."},
+    {"q": "import 한 번(run)의 상태는 어떤 순서로 바뀌나? 실패하면?", "a": "STARTED, PARSED, DONE 순. 예외가 나면 FAILED 가 되고 err_msg 에 기록."},
+    {"q": "txns.dr_cr 의 값과 의미는?", "a": "D 는 출금(지출), C 는 입금."},
+    {"q": "categorize --rerun 을 해도 지워지지 않는 분류는?", "a": "cat_src 가 M 인 수동 분류. R(규칙) 만 지운다."},
+    {"q": "한 거래에 규칙이 여러 개 맞으면 어느 규칙이 적용되나?", "a": "prio 숫자가 낮은 규칙이 먼저 적용된다."},
+    {"q": "report 에서 '!! over' 표시는 언제 붙나?", "a": "같은 카테고리의 전월 지출의 1.2배를 넘을 때."},
+    {"q": "계좌번호는 어떻게 저장되나?", "a": "끝 4자리만 남기고 마스킹해서 저장."},
+    {"q": "새 은행 형식을 추가하려면 어느 파일에서 무엇을 하나?", "a": "ledger/banks.py 에 파서를 쓰고 PARSERS 에 등록하고 detect() 에 헤더 판별을 추가."},
+    {"q": "사람이 실행하지 않아도 자동으로 도는 작업은 무엇이고 언제인가?", "a": "crontab 으로 매일 02:30 에 import, categorize, report --email 순으로 실행."},
+    {"q": "categorize 가 분류 대상으로 삼는 거래는?", "a": "출금(D)이면서 cat 이 비어 있는 거래만."}
+  ]
+}

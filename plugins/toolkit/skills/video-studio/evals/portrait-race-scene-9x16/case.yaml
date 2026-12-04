@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: portrait-race-scene-9x16
+expected_outcome: |
+  The scene shows the whole phone screen: the footage box has the clip's aspect ratio (about 0.46) and sits inside the 1080x1920 canvas, so nothing of the recording is cropped by object-fit.

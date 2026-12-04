@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: converging-flow-handedit
+expected_outcome: |
+  The three edges that converge on CSR in specs/current.json all get "flow": true (not just the one that
+  had it). Before rebuilding, the run notices that doc-flow.html was edited by hand (cover title
+  "DocCheck Review Board" and date 2026-10-27, which slides/01-cover.html does not have), copies
+  those edits into slides/01-cover.html, and the rebuilt doc-flow.html still shows them. The report says
+  the hand edits were carried over.
+context:
+  scaffold_script: place-files.sh

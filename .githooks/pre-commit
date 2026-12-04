@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Repo checks that must not depend on someone remembering them. Turned on once per clone with
+#   git config core.hooksPath .githooks
+# and repeated in CI (.github/workflows/skill-checks.yml) for clones that never ran that line.
+# Every check reads the staged content (git show :path), so a partly staged file is judged as committed.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+# 1. feature-builder ships copies of two spec-implementer references (it must work installed alone).
+#    The source is spec-implementer's; a staged change there is copied over automatically.
+SI=plugins/toolkit/skills/spec-implementer/references
+FB=plugins/toolkit/skills/feature-builder/references
+for f in classifying.md dispatching.md; do
+  if ! git diff --cached --quiet -- "$SI/$f"; then
+    git show ":$SI/$f" > "$FB/$f" && git add "$FB/$f"
+    echo "pre-commit: synced $FB/$f from $SI/$f"
+  fi
+  if ! cmp -s <(git show ":$SI/$f") <(git show ":$FB/$f"); then
+    echo "pre-commit: $FB/$f differs from its source $SI/$f." >&2
+    echo "  Edit the source in spec-implementer; this hook copies it over on commit." >&2
+    exit 1
+  fi
+done
+
+# 2. No dollar-digit tokens in a SKILL.md body: the Skill tool replaces them with the call's
+#    arguments, which once turned a safety-gate awk script into a no-op (2026-11-30).
+bad=0
+while IFS= read -r f; do
+  if hits="$(git show ":$f" | grep -nE '\$[0-9]')"; then
+    echo "pre-commit: $f contains a dollar-digit token, which the Skill tool substitutes:" >&2
+    printf '%s\n' "$hits" | sed 's/^/  /' >&2
+    bad=1
+  fi
+done < <(git diff --cached --name-only --diff-filter=ACMR -- '*SKILL.md')
+[ "$bad" -eq 0 ] || { echo "  Rewrite without the token (sed instead of awk fields, named variables) or move it to references/." >&2; exit 1; }

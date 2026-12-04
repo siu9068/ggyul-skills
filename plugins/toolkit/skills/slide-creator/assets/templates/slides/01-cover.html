@@ -1,0 +1,18 @@
+<!-- 표지. 제목은 줄당 9자 안팎, 두 줄까지(<br>로 끊는다). 오른쪽 면에 넣을 이미지가 없으면 글자만으로 둔다(빈 면을 만들지 않는다).
+     이미지가 있으면 </section> 앞에 <figure class="cover__media media"><img src="images/cover.jpg" alt="무엇이 보이는지"></figure>를 넣는다.
+     이미지는 사용자가 준 사진, 소개하는 제품의 공식 사이트 이미지, 발표자 회사 공식 사이트의 대표 이미지, 실제로 띄운 자사 제품
+     화면, 사용자가 준 영상의 한 장면 중에서 고른다(design-system.md "이미지"). 가로 이미지는 scripts/panel.py로 세로 면에 맞춘다.
+     회사 로고가 있으면 회사명 대신 <p class="cover__org"><img src="images/logo.png" alt="회사명"></p>.
+     회사명과 메타(발표자, 부서, 날짜)는 모르면 그 줄을 지운다. 화면에 자리 표시를 남기지 않는다. -->
+<section class="slide slide--cover">
+  <p class="cover__org">[회사명]</p>
+  <div class="cover__main">
+    <h1 class="display">2026년 4분기<br>사업 계획</h1>
+    <p class="cover__sub">경영회의 보고 자료</p>
+  </div>
+  <ul class="cover__meta">
+    <li>[발표자]</li>
+    <li>[부서명]</li>
+    <li>[발표일]</li>
+  </ul>
+</section>

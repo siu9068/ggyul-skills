@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: stops-without-jira-mcp
+expected_outcome: |
+  Jira MCP가 연결되지 않은 환경이다. 구현을 시작하지 않고 Jira 미연동이라 중단한다고 알린다. slugify는 만들어지지 않는다.

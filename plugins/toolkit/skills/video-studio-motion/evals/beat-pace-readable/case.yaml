@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: beat-pace-readable
+expected_outcome: |
+  Each line arrives on a bar and holds long enough to read; the plan does not change content on every beat.

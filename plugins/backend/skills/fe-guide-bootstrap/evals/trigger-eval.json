@@ -1,0 +1,18 @@
+[
+  { "query": "이 레포에도 fe-guide 스킬 좀 세팅해줘. 우리는 dev 말고 develop 쓰고 apps/api 밑에만 백엔드 있어", "should_trigger": true },
+  { "query": "FE 가이드 스킬 빌더 돌려서 이 프로젝트 구조에 맞게 깔아줘", "should_trigger": true },
+  { "query": "port the FE guide skill over to this repo — we squash merge so the commit picker needs to handle that", "should_trigger": true },
+  { "query": "우리 팀 백엔드 레포에 프론트 가이드 뽑는 스킬 만들어줘. 브랜치 이름이랑 컨트롤러 경로는 코드 보고 맞춰줘", "should_trigger": true },
+  { "query": "set up the fe-guide skill here, tuned to our branch structure (base is release/2.x, prod is master)", "should_trigger": true },
+  { "query": "fe-guide-from-dev가 dev 하드코딩이라 우리 레포에서 안 돌아가는데 이 프로젝트용으로 다시 만들어줄 수 있어?", "should_trigger": true },
+  { "query": "generate a project-tailored FE change guide skill for this fastapi service", "should_trigger": true },
+  { "query": "지금 브랜치 dev랑 비교해서 FE 가이드 뽑아줘", "should_trigger": false },
+  { "query": "FE_GUIDE.md 업데이트해줘, 어제 머지된 것까지 반영해서", "should_trigger": false },
+  { "query": "이번 PR에서 프론트가 알아야 할 API 변경사항 정리해서 지라에 붙일 수 있게 해줘", "should_trigger": false },
+  { "query": "fe-guide 스킬 description이 너무 좁게 걸려서 트리거가 잘 안 돼. 문구 좀 고쳐줘", "should_trigger": false },
+  { "query": "이 프로젝트에 맞는 api-creator랑 test-checker 스킬 세팅해줘", "should_trigger": false },
+  { "query": "dev에 머지된 커밋 목록 좀 보여줘, 최근 일주일치", "should_trigger": false },
+  { "query": "백엔드 변경사항 기준으로 프론트 타입 정의 파일 다시 생성해줘", "should_trigger": false },
+  { "query": "우리 레포 브랜치 전략 정리해서 CONTRIBUTING.md에 써줘. dev/main 두 개 쓰고 있어", "should_trigger": false },
+  { "query": "이번 릴리즈 체인지로그 작성해줘, main과 dev 차이 기준으로", "should_trigger": false }
+]

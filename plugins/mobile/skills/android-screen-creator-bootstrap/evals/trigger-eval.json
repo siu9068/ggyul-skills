@@ -1,0 +1,93 @@
+{
+  "skill": "android-screen-creator-bootstrap",
+  "method": "Sandbox routing eval, same as toolkit/skills/project-setup/evals/run.sh: the real competing skills copied side by side into a throwaway git repo per sandbox type, `claude -p --max-turns 6`, verdict = first Skill call that is not a session-start process skill. `(none)` on a negative is a pass.",
+  "competitors": "android-bootstrap, ios-bootstrap, ios-screen-creator-bootstrap, native-design-system-import, screen-creator-bootstrap, design-system-import, api-creator-bootstrap, project-setup, feature-builder, skill-ops, plus the generated android-screen-creator and android-component-checker in the android-with-pair sandbox",
+  "sandbox_rule": "empty = CLAUDE.md only; nest-monorepo = pnpm workspace with apps/api (Nest, /ping), apps/web (Next), packages/contracts, root .env.example; android-existing = nest-monorepo plus evals/fixtures/android-sandbox.sh's apps/mobile/android; android-standalone = that Android Gradle root at the repo root, no workspace; android-ios-existing = android-existing plus a minimal apps/mobile/ios; android-with-pair = android-existing plus a generated .claude/skills/android-screen-creator and android-component-checker",
+  "result": "16/16 (positives 8/8, negatives 8/8) on 2026-10-17 via plugins/mobile/evals/route.sh, stale marketplace plugins disabled",
+  "evals": [
+    {
+      "query": "안드로이드 화면 생성 스킬 이 레포에 맞게 만들어줘",
+      "should_trigger": true,
+      "sandbox": "android-existing"
+    },
+    {
+      "query": "set up android-screen-creator here so it follows how our compose app is actually written",
+      "should_trigger": true,
+      "sandbox": "android-existing"
+    },
+    {
+      "query": "컴포즈 컴포넌트 공통화 스킬이랑 화면 만드는 스킬, 우리 안드로이드 앱 기준으로 세팅해줘",
+      "should_trigger": true,
+      "sandbox": "android-existing"
+    },
+    {
+      "query": "bootstrap the Android screen + component checker skills for apps/mobile/android, discover our conventions instead of assuming them",
+      "should_trigger": true,
+      "sandbox": "android-existing"
+    },
+    {
+      "query": "screen-creator-bootstrap 안드로이드 버전 돌려줘",
+      "should_trigger": true,
+      "sandbox": "android-existing"
+    },
+    {
+      "query": "안드로이드 앱 곳곳에 하드코딩된 색이랑 dp 값 정리해서 디자인시스템 문서로 뽑고, 화면 생성 스킬도 같이 깔아줘",
+      "should_trigger": true,
+      "sandbox": "android-existing"
+    },
+    {
+      "query": "make a project-tailored skill that builds new Jetpack Compose screens the way this repo does, plus one that finds duplicate composables",
+      "should_trigger": true,
+      "sandbox": "android-standalone"
+    },
+    {
+      "query": "iOS 쪽 스킬은 이미 만들었어. 이제 안드로이드용 screen-creator 스킬 페어도 이 모노레포에 생성해줘",
+      "should_trigger": true,
+      "sandbox": "android-ios-existing"
+    },
+    {
+      "query": "안드로이드 앱 세팅해줘. 코틀린 컴포즈로, 백엔드는 apps/api에 있어",
+      "should_trigger": false,
+      "sandbox": "nest-monorepo"
+    },
+    {
+      "query": "안드로이드 앱에 주문 내역 화면 하나 추가해줘. 목록이랑 빈 상태 있는 걸로",
+      "should_trigger": false,
+      "sandbox": "android-with-pair"
+    },
+    {
+      "query": "iOS 화면 생성 스킬 이 레포에 맞게 만들어줘",
+      "should_trigger": false,
+      "sandbox": "android-ios-existing"
+    },
+    {
+      "query": "apps/web 기준으로 화면 생성 스킬이랑 컴포넌트 점검 스킬 세팅해줘",
+      "should_trigger": false,
+      "sandbox": "nest-monorepo"
+    },
+    {
+      "query": "이 피그마 레퍼런스 보고 안드로이드 컴포즈 테마랑 모바일 디자인시스템 만들어줘",
+      "should_trigger": false,
+      "sandbox": "android-existing"
+    },
+    {
+      "query": "새 프로젝트 세팅해줘. nest 백엔드랑 안드로이드 앱, 생성기 스킬들까지 한번에",
+      "should_trigger": false,
+      "sandbox": "empty"
+    },
+    {
+      "query": "android-screen-creator 스킬 description이 트리거가 잘 안 되는데 고쳐줘",
+      "should_trigger": false,
+      "sandbox": "android-with-pair"
+    },
+    {
+      "query": "안드로이드 앱에서 중복된 카드 컴포저블 찾아서 공통 컴포넌트로 합쳐줘",
+      "should_trigger": false,
+      "sandbox": "android-with-pair"
+    }
+  ],
+  "behavior_eval": {
+    "runner": "evals/behavior.sh <out-dir> (see its header for env vars and seeds)",
+    "result": "2026-10-17, 3 rounds: r1 21/24 (check.sh pipefail, gradle-cache verify drift), r2 26/26, r3 all checks PASS after a grader fix (last event was not the result); run 2 a no-op from r2 on; run 3 builds an orders screen through the generated creator, gradle gates green, drift 0, R2 emulator render"
+  }
+}

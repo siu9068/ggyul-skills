@@ -1,0 +1,760 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Layout sketch</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --ink: #17181c; --muted: #6b7280;
+    --line: #d8dbe0; --accent: #2563eb; --drop: #e8f0fe; --nest: #eef1f6;
+    --reuse: #16a34a; --new: #d97706; --promote: #7c3aed;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121317; --panel: #1b1d22; --ink: #e8eaed; --muted: #9aa1ab;
+            --line: #333740; --drop: #1e2a44; --nest: #22252b; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif; }
+  header { padding: 20px 24px 12px; }
+  h1 { margin: 0 0 4px; font-size: 17px; }
+  .hint { margin: 0 0 10px; color: var(--muted); font-size: 13px; max-width: 92ch; }
+  .bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  .bar .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  main { display: grid; grid-template-columns: 230px 1fr; gap: 16px; padding: 16px 24px; align-items: start; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  .panel h2 { margin: 0 0 10px; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+
+  /* Tray is narrow, so the note drops to its own line instead of squeezing the name.
+     Placed cells use .head, not .box, so they keep name and note side by side. */
+  .box { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 10px;
+         margin-bottom: 6px; background: var(--panel); border: 1px solid var(--line);
+         border-radius: 8px; cursor: grab; }
+  .box .note { flex: 1 0 100%; padding-left: 16px; }
+  .box:active { cursor: grabbing; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .name { font-weight: 600; font-size: 13px; }
+  .note { color: var(--muted); font-size: 12px; }
+  /* The note is the box's content slot — what goes INSIDE it (columns, fields, labels).
+     Click-to-edit rather than another button: the .ctl row is already six controls wide and a
+     cell can be 1/12 of the canvas. Dashed underline is the only affordance it needs. */
+  .cell .note { flex: 1 0 100%; cursor: text; border-bottom: 1px dashed transparent;
+                white-space: pre-wrap; overflow-wrap: anywhere; }
+  .cell .note:hover, .cell .note:focus { border-bottom-color: var(--line); outline: none; }
+  .cell .note.empty { font-style: italic; opacity: .55; }
+  .note-input { flex: 1 0 100%; font: inherit; font-size: 12px; color: var(--fg);
+                background: var(--bg); border: 1px solid var(--accent); border-radius: 4px;
+                padding: 2px 4px; resize: vertical; min-height: 22px; }
+  .tag-reuse   { background: var(--reuse); }
+  .tag-new     { background: var(--new); }
+  .tag-promote { background: var(--promote); }
+  .role { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+          border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+
+  /* The canvas narrows in mobile view so the wrap you are drawing is the wrap you will get. */
+  #canvas { transition: max-width .15s ease; }
+  #canvas.sm { max-width: 430px; }
+
+  .row { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; background: var(--panel); }
+  .row-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px dashed var(--line);
+             color: var(--muted); font-size: 12px; }
+  .row-bar .spacer { flex: 1; }
+  .cells { display: grid; grid-template-columns: repeat(12, 1fr); gap: 8px; padding: 10px; min-height: 62px; }
+  .cell { display: flex; flex-direction: column; justify-content: center; gap: 4px;
+          border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: var(--bg); cursor: grab; }
+  .cell .head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .ctl { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; flex-wrap: wrap; }
+  .drop-hi { background: var(--drop); border-color: var(--accent); }
+  .newrow { border: 1px dashed var(--line); border-radius: 10px; padding: 14px; text-align: center;
+            color: var(--muted); font-size: 13px; }
+
+  /* Height intent has no pixels in the spec — these are only so the sketch LOOKS like what it says. */
+  .h-fill  .cells { min-height: 128px; background:
+      repeating-linear-gradient(45deg, transparent, transparent 7px, var(--nest) 7px, var(--nest) 8px); }
+  .h-fixed .cells { min-height: 76px; }
+
+  /* A container's children live inside its cell, at the same 12 columns, scoped to the parent. */
+  .cell.has-rows { background: var(--nest); }
+  .kids { margin-top: 6px; padding: 6px; border: 1px dashed var(--line); border-radius: 8px; }
+  .kids .row { margin-bottom: 6px; }
+  .kids .row-bar { font-size: 11px; flex-wrap: nowrap; white-space: nowrap; gap: 4px; padding: 4px 6px; }
+  .kids .row-bar select { max-width: 96px; }
+  .kids .row-bar button { padding: 1px 5px; }
+  .kids .cells { padding: 6px; min-height: 48px; gap: 6px; }
+  .kids .newrow { padding: 8px; font-size: 12px; }
+
+  /* State tabs. Only `success` edits the layout; the others edit presence, so the layout has exactly
+     one source of truth instead of four that can disagree. */
+  .tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .tab { display: inline-flex; align-items: center; gap: 4px; }
+  .hidden-strip { margin-top: 4px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 8px;
+                  color: var(--muted); font-size: 12px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .locked { color: var(--muted); font-size: 12px; }
+
+  button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+           border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; padding: 8px 18px; font-weight: 600; }
+  select { font: inherit; font-size: 12px; border: 1px solid var(--line); background: var(--panel);
+           color: var(--ink); border-radius: 6px; padding: 1px 4px; }
+  footer { padding: 4px 24px 32px; }
+  #status { color: var(--muted); font-size: 13px; }
+  textarea { width: 100%; min-height: 190px; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+             background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+  .empty { color: var(--muted); font-size: 13px; padding: 6px 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1 id="title">Layout sketch</h1>
+  <p class="hint">
+    왼쪽 박스를 행으로 끌어다 놓고, <code>−</code>/<code>+</code>로 폭을, 행 머리에서 높이 의도를,
+    박스에서 시맨틱 역할을 정한 뒤 <b>완성</b>을 누르세요. <code>⊞</code>는 중첩(그 박스가 자기 행을 가짐),
+    <code>◐</code>는 이 상태에서 숨기기. <b>회색 글씨를 클릭하면 그 박스에 들어갈 내용</b>을 적을 수
+    있습니다(컬럼·필드·버튼 라벨 — Enter 저장, Esc 취소, Shift+Enter 줄바꿈).
+    픽셀 좌표는 기록되지 않습니다 —
+    <b>행 순서 · 12칸 폭(데스크톱·모바일) · 높이 의도 · 중첩 · 상태별 표시 · 시맨틱 역할 · 내용</b>만 남습니다.
+  </p>
+  <div class="bar">
+    <span class="label">보기</span>
+    <button id="bp-lg" aria-pressed="true">데스크톱</button>
+    <button id="bp-sm" aria-pressed="false">모바일</button>
+    <span class="note" id="bp-note"></span>
+  </div>
+  <div class="bar tabs">
+    <span class="label">상태</span>
+    <span id="tabs"></span>
+    <select id="add-state" title="이 화면이 가지는 상태를 추가합니다 (Gate 1 결정 #6)"></select>
+    <span class="note" id="state-note"></span>
+  </div>
+</header>
+
+<main>
+  <aside class="panel" id="tray-panel">
+    <h2>미배치</h2>
+    <div id="tray"></div>
+  </aside>
+  <section>
+    <div id="canvas"></div>
+    <div class="hidden-strip" id="hidden-strip" hidden></div>
+  </section>
+</main>
+
+<footer>
+  <div class="bar">
+    <button class="primary" id="done">완성</button>
+    <button id="undo" disabled title="되돌리기 (⌘Z / Ctrl+Z)">되돌리기</button>
+    <button id="load">불러오기</button>
+    <button id="copy" hidden>JSON 복사</button>
+    <span id="status"></span>
+  </div>
+  <textarea id="io" spellcheck="false"
+    placeholder="이전에 완성한 JSON을 여기에 붙여넣고 [불러오기]를 누르면 이어서 편집합니다. [완성]을 누르면 결과가 여기에 나옵니다."></textarea>
+</footer>
+
+<!-- The skill rewrites this JSON block from its Gate 2 component tree before opening the file.
+     One entry per box: id (component name), tag (reuse|new|promote), note.
+     `note` SEEDS the box's editable content slot — write what you believe goes inside it (columns,
+     fields, primary action), not a restatement of the name. The user edits it in place and it comes
+     back as `content` in the completed spec. -->
+<script id="wf-boxes" type="application/json">
+{
+  "screen": "(screen name)",
+  "boxes": [
+    { "id": "ExampleHeader", "tag": "reuse", "note": "제목 + 우측 [새로 만들기]" },
+    { "id": "ExampleList",   "tag": "new",   "note": "컬럼: 이름 / 상태 / 등록일 / 액션" }
+  ]
+}
+</script>
+
+<script>
+const GRID = 12;
+const HEIGHTS = ["auto", "fill", "fixed"];
+const ROLES = ["header", "nav", "main", "aside", "section", "form", "footer"];
+const STATES = ["loading", "empty", "error", "unauthorized"];   // success always exists
+const cfg = JSON.parse(document.getElementById("wf-boxes").textContent);
+const meta = new Map(cfg.boxes.map(b => [b.id, b]));
+
+// model ------------------------------------------------------------------
+//   row  = { h: "auto"|"fill"|"fixed", items: [item] }
+//   item = { id, span, spanSm, role: null|string, off: {state: true}, rows: null | [row] }
+// `rows !== null` makes an item a container; `off` is per-state presence. One recursive shape, so a
+// nested row is the same object a top-level row is and every operation below works at any depth.
+let rows = [];
+let tray = cfg.boxes.map(b => b.id);
+let states = ["success"];                       // which screen states this sketch covers
+let state = "success";                          // active tab
+let bp = "lg";                                  // which breakpoint the canvas draws and ± edits
+let dragId = null;
+let history = [];                               // snapshots for undo, newest last
+
+document.getElementById("title").textContent = `Layout sketch — ${cfg.screen}`;
+document.title = `Layout sketch — ${cfg.screen}`;
+
+const key = () => (bp === "sm" ? "spanSm" : "span");
+const editing = () => state === "success";      // layout is edited in one state only
+const clamp = n => Math.min(GRID, Math.max(1, Number(n) || 1));
+// `content` is seeded from the skill's wf-boxes note and is then the user's to edit — the note is a
+// starting point, not a label. Item-level (not meta-level) so it round-trips through 완성/불러오기
+// and undo like every other field; a box can only be placed once, so there is no copy to keep in sync.
+const noteOf = id => (meta.get(id) || {}).note || "";
+const newItem = id => ({ id, span: 1, spanSm: GRID, role: null, off: {}, rows: null,
+                         content: noteOf(id) });
+const setStatus = t => { document.getElementById("status").textContent = t; };
+
+/* --- undo -------------------------------------------------------------- */
+
+// Snapshot the whole mutable state as text: cheaper to reason about than an inverse for every
+// operation, and the state is a few hundred bytes. Capped so a long session cannot grow unbounded.
+const snap = () => JSON.stringify({ rows, tray, states, state });
+
+function restore(text) {
+  const s = JSON.parse(text);
+  rows = s.rows; tray = s.tray; states = s.states; state = s.state;
+}
+
+// Only record a step that changed something — a refused drop (cycle guard, same row) would otherwise
+// leave an undo press that does nothing and reads as broken.
+function track(fn) {
+  const before = snap();
+  fn();
+  if (snap() === before) return;
+  history.push(before);
+  if (history.length > 60) history.shift();
+}
+
+function undo() {
+  const prev = history.pop();
+  if (!prev) return;
+  restore(prev);
+  render();
+}
+
+/* --- model ------------------------------------------------------------- */
+
+// Desktop spans always sum to GRID, so every drop lands on a valid single-line row and ± only
+// redistributes. Mobile spans deliberately do NOT: a column that stays 12 wraps onto its own line,
+// which is what stacking actually is.
+function rebalance(row) {
+  const n = row.items.length;
+  if (!n) return;
+  const base = Math.floor(GRID / n), rem = GRID - base * n;
+  row.items.forEach((it, i) => { it.span = base + (i < rem ? 1 : 0); });
+}
+
+function eachItem(list, fn) {
+  list.forEach(r => r.items.forEach(it => { fn(it, r, list); if (it.rows) eachItem(it.rows, fn); }));
+}
+
+function findItem(list, id) {
+  let hit = null;
+  eachItem(list, (it, row) => { if (!hit && it.id === id) hit = { it, row }; });
+  return hit;
+}
+
+// Dropping a container into its own descendant would detach the branch you are standing on.
+function holds(item, row) {
+  return (item.rows || []).some(r => r === row || r.items.some(child => holds(child, row)));
+}
+
+// Rows are addressed by reference, never by index: detaching can empty a row, and an index captured
+// before that points at a different row afterwards. The item is returned whole, so a container that
+// moves takes its children with it.
+function detach(id) {
+  tray = tray.filter(x => x !== id);
+  const hit = findItem(rows, id);
+  if (!hit) return null;
+  hit.row.items.splice(hit.row.items.indexOf(hit.it), 1);
+  rebalance(hit.row);                              // the row it left must still sum to GRID
+  return hit.it;
+}
+
+// An empty row is noise, but an empty *container* is a real statement ("children TBD"), so its own
+// drop zone survives while its rows are pruned.
+function prune(list = rows) {
+  list.forEach(r => r.items.forEach(it => { if (it.rows) it.rows = prune(it.rows); }));
+  return list.filter(r => r.items.length);
+}
+
+function toTrayIds(item, out = []) {
+  out.push(item.id);
+  (item.rows || []).forEach(r => r.items.forEach(child => toTrayIds(child, out)));
+  return out;
+}
+
+function dropInto(row, id) {
+  if (!meta.has(id) || !editing()) return;
+  const cur = findItem(rows, id);
+  if (cur && (cur.row === row || holds(cur.it, row))) return;   // same row, or into its own subtree
+  row.items.push(detach(id) || newItem(id));
+  rebalance(row);
+  rows = prune();
+  render();
+}
+
+function dropNewRow(list, id) {
+  if (!meta.has(id) || !editing()) return;
+  const cur = findItem(rows, id);
+  if (cur && cur.it.rows && list.some(r => holds(cur.it, r))) return;
+  const it = detach(id) || newItem(id);
+  it.span = GRID;
+  list.push({ h: "auto", items: [it] });
+  rows = prune();
+  render();
+}
+
+// Returning a container to the tray returns its children too — the tray holds bare ids, so there is
+// nowhere for an orphaned subtree to live.
+function toTray(id) {
+  if (!meta.has(id) || tray.includes(id) || !editing()) return;
+  const it = detach(id);
+  tray.push(...(it ? toTrayIds(it) : [id]));
+  rows = prune();
+  render();
+}
+
+function toggleNest(item) {
+  if (item.rows) {
+    item.rows.forEach(r => r.items.forEach(child => tray.push(...toTrayIds(child))));
+    item.rows = null;
+  } else {
+    item.rows = [];
+  }
+  render();
+}
+
+// Desktop: widening one cell narrows the widest other cell, so the row keeps summing to GRID.
+// Mobile: cells wrap, so a width is just its own number and only needs clamping.
+function adjust(row, item, delta) {
+  if (bp === "sm") {
+    item.spanSm = clamp(item.spanSm + delta);
+    return render();
+  }
+  const others = row.items.filter(x => x !== item).sort((a, b) => b.span - a.span);
+  if (!others.length) return;
+  if (delta > 0) {
+    if (others[0].span <= 1) return;
+    others[0].span--; item.span++;
+  } else {
+    if (item.span <= 1) return;
+    item.span--; others[0].span++;
+  }
+  render();
+}
+
+function moveRow(list, i, delta) {
+  const j = i + delta;
+  if (j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  render();
+}
+
+function clearRow(list, i) {
+  list[i].items.forEach(it => tray.push(...toTrayIds(it)));
+  list.splice(i, 1);
+  render();
+}
+
+/* --- screen states ----------------------------------------------------- */
+
+// Presence, not layout: the boxes and their widths are decided once in `success`, and a state says
+// which of them are on screen. An empty state that "replaces the table" is the table hidden and the
+// EmptyState box shown — same slot, same recorded width, no second layout to keep in sync.
+const shown = it => !it.off[state];
+
+function toggleShown(item) {
+  if (item.off[state]) delete item.off[state];
+  else item.off[state] = true;
+  render();
+}
+
+function addState(s) {
+  if (!STATES.includes(s) || states.includes(s)) return;
+  states.push(s);
+  state = s;
+  render();
+}
+
+function removeState(s) {
+  if (s === "success") return;
+  states = states.filter(x => x !== s);
+  eachItem(rows, it => { delete it.off[s]; });
+  if (state === s) state = "success";
+  render();
+}
+
+/* --- view -------------------------------------------------------------- */
+
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function label(it) {
+  const b = meta.get(it.id);
+  const text = "content" in it ? it.content : (b.note || "");
+  return `<span class="dot tag-${b.tag || "new"}"></span>
+          <span class="name">${b.id}</span>
+          ${it.role ? `<span class="role">${it.role}</span>` : ""}
+          <span class="note${text ? "" : " empty"}">${esc(text || "내용 —")}</span>`;
+}
+
+// Click the note to type what goes inside the box. Enter commits, Esc cancels, Shift+Enter adds a
+// line — a column list wants more than one line often enough that a single-line input is a papercut.
+// A snapshot is pushed only when the text actually changed, so undo never has a dead press in it.
+function editContent(el, it) {
+  if (!el) return;
+  el.tabIndex = 0;
+  el.title = "클릭해서 이 박스에 들어갈 내용을 적으세요 (Enter 저장 · Esc 취소 · Shift+Enter 줄바꿈)";
+
+  const open = () => {
+    const before = it.content || "";
+    const ta = document.createElement("textarea");
+    ta.className = "note-input";
+    ta.value = before;
+    ta.rows = Math.min(5, before.split("\n").length);
+    ta.placeholder = "예) 컬럼: 이름 / 상태 / 등록일 / 액션";
+    const cell = el.closest(".cell");
+    if (cell) cell.draggable = false;         // else drag-selecting the text starts a box drag
+    el.replaceWith(ta);
+    ta.focus(); ta.select();
+
+    let closed = false;
+    const close = commit => {
+      if (closed) return;
+      closed = true;
+      const next = ta.value.trim();
+      if (commit) track(() => { it.content = next; });   // track() no-ops when the text is unchanged
+      render();                               // rebuilds the cell either way — no stale node left
+    };
+    ta.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); close(true); }
+      else if (e.key === "Escape") { e.preventDefault(); close(false); }
+      e.stopPropagation();                    // ⌘Z inside the field is the field's undo, not the canvas's
+    });
+    ta.addEventListener("blur", () => close(true));
+    ta.addEventListener("mousedown", e => e.stopPropagation());   // don't start a drag from the field
+  };
+
+  el.addEventListener("click", e => { e.stopPropagation(); open(); });
+  el.addEventListener("keydown", e => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); }
+  });
+  el.addEventListener("mousedown", e => e.stopPropagation());
+}
+
+function draggable(el, id) {
+  el.draggable = editing();
+  el.addEventListener("dragstart", e => {
+    dragId = id; e.stopPropagation();               // a nested cell must not also drag its parent
+    e.dataTransfer.setData("text/plain", id);
+  });
+}
+
+// stopPropagation is load-bearing once rows nest: without it a drop on an inner row also fires every
+// ancestor's handler, and the box lands in the outermost one that happens to run last.
+function dropZone(el, handler) {
+  el.addEventListener("dragover", e => { e.preventDefault(); e.stopPropagation(); el.classList.add("drop-hi"); });
+  el.addEventListener("dragleave", () => el.classList.remove("drop-hi"));
+  el.addEventListener("drop", e => {
+    e.preventDefault(); e.stopPropagation(); el.classList.remove("drop-hi");
+    track(() => handler(e.dataTransfer.getData("text/plain") || dragId));
+  });
+}
+
+function btn(text, fn, title, disabled) {
+  const b = document.createElement("button");
+  b.textContent = text;
+  b.onclick = () => track(fn);
+  if (title) b.title = title;
+  if (disabled) b.disabled = true;
+  return b;
+}
+
+function picker(options, value, onPick, title, disabled) {
+  const s = document.createElement("select");
+  if (title) s.title = title;
+  s.disabled = !!disabled;
+  options.forEach(([v, t]) => {
+    const o = document.createElement("option");
+    o.value = v; o.textContent = t; o.selected = value === v;
+    s.appendChild(o);
+  });
+  s.onchange = () => track(() => onPick(s.value));
+  return s;
+}
+
+function renderRows(list, host, depth) {
+  const lock = !editing();
+  list.forEach((row, ri) => {
+    const rowEl = document.createElement("div");
+    rowEl.className = `row h-${row.h}`;
+
+    const bar = document.createElement("div");
+    bar.className = "row-bar";
+    bar.innerHTML = `<span>${depth ? "자식 행" : "행"} ${ri + 1}</span>`;
+    bar.appendChild(picker(HEIGHTS.map(h => [h, `높이 ${h}`]), row.h,
+      v => { row.h = v; render(); }, "행 높이 의도 — 픽셀이 아니라 의도만 기록됩니다", lock));
+
+    const spacer = document.createElement("span");
+    spacer.className = "spacer";
+    bar.append(spacer,
+      btn("↑", () => moveRow(list, ri, -1), "위로", lock),
+      btn("↓", () => moveRow(list, ri, 1), "아래로", lock),
+      // a nested cell can be 3/12 wide, and "비우기" wraps to two lines in there
+      btn(depth ? "×" : "비우기", () => clearRow(list, ri), "이 행 비우기", lock));
+    rowEl.appendChild(bar);
+
+    const cells = document.createElement("div");
+    cells.className = "cells";
+    // A hidden box gives its columns back to its row-mates, in proportion — which is what
+    // `flex: <span>` / `fr` does in real code. So `span` is a RATIO within the row, and the drawn
+    // width is that ratio renormalised over whatever is visible in this state. Drawing the raw span
+    // instead would leave a hole no built screen ever has, and the sketch would be showing a layout
+    // the code will not produce. Mobile is exempt: those widths wrap, so renormalising would undo it.
+    const vis = row.items.filter(shown);
+    const total = vis.reduce((a, it) => a + it[key()], 0) || 1;
+    const drawn = new Map();
+    let used = 0;
+    vis.forEach((it, i) => {
+      const w = bp === "sm" ? it.spanSm
+        : i === vis.length - 1 ? Math.max(1, GRID - used)
+        : Math.max(1, Math.round(it.span / total * GRID));
+      used += w;
+      drawn.set(it, w);
+    });
+    vis.forEach(it => {
+      const cell = document.createElement("div");
+      cell.className = "cell" + (it.rows ? " has-rows" : "");
+      cell.style.gridColumn = `span ${drawn.get(it)}`;
+
+      const head = document.createElement("div");
+      head.className = "head"; head.innerHTML = label(it);
+      // Not gated on `lock`: content is one value per box with no state dimension, unlike span/role/
+      // nesting. Gating it on `success` would make a box that is hidden in success — EmptyState, by
+      // definition — the one box whose content can never be typed in.
+      editContent(head.querySelector(".note"), it);
+
+      const ctl = document.createElement("div");
+      ctl.className = "ctl";
+      ctl.append(
+        btn("−", () => adjust(row, it, -1), "폭 줄이기", lock || (bp === "lg" && row.items.length < 2)),
+        (() => {
+          const raw = it[key()], w = drawn.get(it);
+          const t = document.createTextNode(`${raw}/12${bp === "sm" ? " sm" : w !== raw ? ` → ${w}` : ""}`);
+          return t;
+        })(),
+        btn("+", () => adjust(row, it, +1), "폭 늘리기", lock || (bp === "lg" && row.items.length < 2)),
+        picker([["", "역할 —"], ...ROLES.map(r => [r, r])], it.role || "",
+               v => { it.role = v || null; render(); },
+               "시맨틱 역할 — div 대신 랜드마크로 나가게 합니다", lock),
+        btn(it.rows ? "⊟" : "⊞", () => toggleNest(it),
+            it.rows ? "중첩 해제 — 안에 있던 박스는 트레이로" : "이 박스가 자식 행을 갖게 합니다", lock),
+        btn("◐", () => toggleShown(it), `${state} 상태에서 숨기기`));
+      cell.append(head, ctl);
+
+      if (it.rows) {
+        const kids = document.createElement("div");
+        kids.className = "kids";
+        renderRows(it.rows, kids, depth + 1);
+        cell.appendChild(kids);
+      }
+
+      draggable(cell, it.id);
+      cells.appendChild(cell);
+    });
+    dropZone(cells, id => dropInto(row, id));
+    rowEl.appendChild(cells);
+    host.appendChild(rowEl);
+  });
+
+  if (editing()) {
+    const nr = document.createElement("div");
+    nr.className = "newrow";
+    nr.textContent = depth ? "여기에 놓으면 자식 행" : "여기에 놓으면 새 행";
+    dropZone(nr, id => dropNewRow(list, id));
+    host.appendChild(nr);
+  }
+}
+
+function renderTabs() {
+  const host = document.getElementById("tabs");
+  host.innerHTML = "";
+  states.forEach(s => {
+    const wrap = document.createElement("span");
+    wrap.className = "tab";
+    const t = document.createElement("button");
+    t.textContent = s;
+    t.setAttribute("aria-pressed", String(state === s));
+    t.onclick = () => track(() => { state = s; render(); });
+    wrap.appendChild(t);
+    if (s !== "success") wrap.appendChild(btn("×", () => removeState(s), `${s} 상태 제거`));
+    host.appendChild(wrap);
+  });
+
+  const add = document.getElementById("add-state");
+  add.innerHTML = "";
+  [["", "상태 추가 +"], ...STATES.filter(s => !states.includes(s)).map(s => [s, s])]
+    .forEach(([v, t]) => {
+      const o = document.createElement("option");
+      o.value = v; o.textContent = t;
+      add.appendChild(o);
+    });
+  add.value = "";
+  add.disabled = states.length === STATES.length + 1;
+  document.getElementById("state-note").textContent = editing()
+    ? "success에서 배치를 정합니다 — 다른 상태에서는 표시/숨김만 바뀝니다."
+    : `${state} 상태: ◐로 표시/숨김만 바꿉니다. 배치는 success에서.`;
+}
+
+function renderHiddenStrip() {
+  const strip = document.getElementById("hidden-strip");
+  const off = [];
+  eachItem(rows, it => { if (it.off[state]) off.push(it); });
+  strip.hidden = !off.length;
+  strip.innerHTML = `<span>${state} 상태에서 숨김:</span>`;
+  off.forEach(it => strip.appendChild(btn(it.id, () => toggleShown(it), "다시 표시")));
+}
+
+function render() {
+  const trayEl = document.getElementById("tray");
+  trayEl.innerHTML = tray.length ? "" : `<div class="empty">전부 배치했습니다.</div>`;
+  tray.forEach(id => {
+    const el = document.createElement("div");
+    el.className = "box"; el.innerHTML = label({ id, role: null });
+    draggable(el, id);
+    trayEl.appendChild(el);
+  });
+
+  const canvas = document.getElementById("canvas");
+  canvas.innerHTML = "";
+  canvas.className = bp === "sm" ? "sm" : "";
+  renderRows(rows, canvas, 0);
+
+  renderTabs();
+  renderHiddenStrip();
+
+  document.getElementById("bp-lg").setAttribute("aria-pressed", String(bp === "lg"));
+  document.getElementById("bp-sm").setAttribute("aria-pressed", String(bp === "sm"));
+  document.getElementById("bp-note").textContent = bp === "sm"
+    ? "한 행의 폭 합이 12를 넘으면 줄바꿈됩니다 — 12는 곧 한 줄 차지."
+    : "한 행의 폭 합은 항상 12입니다.";
+  document.getElementById("undo").disabled = !history.length;
+
+  let empties = 0;
+  eachItem(rows, it => { if (it.rows && !it.rows.length) empties++; });
+  document.getElementById("done").disabled = tray.length > 0 || rows.length === 0;
+  setStatus(
+    tray.length ? `${tray.length}개가 아직 미배치입니다.`
+    : empties ? `컨테이너 ${empties}개가 비어 있습니다 — 의도한 것이면 그대로 두세요.` : "");
+}
+
+/* --- output / input ---------------------------------------------------- */
+
+// span = desktop width out of 12 (row sums to 12).  spanSm = mobile width out of 12 (wraps).
+// height = auto | fill | fixed, an intent with no number attached.  role = semantic landmark.
+// hiddenIn = screen states this box is absent from.  rows = present only on a container.
+// content = what goes INSIDE the box (columns, fields, labels) — the one thing the boxes cannot show.
+// Every optional field is omitted when unset, so a flat single-state sketch stays small.
+function serialize(list) {
+  return list.map((r, i) => ({
+    order: i + 1,
+    height: r.h,
+    items: r.items.map(it => {
+      const o = { id: it.id, span: it.span, spanSm: it.spanSm };
+      if (it.content) o.content = it.content;
+      if (it.role) o.role = it.role;
+      const off = states.filter(s => it.off[s]);
+      if (off.length) o.hiddenIn = off;
+      if (it.rows) o.rows = serialize(it.rows);
+      return o;
+    })
+  }));
+}
+
+// Reading a spec back is what makes a sketch editable twice. It is deliberately forgiving about
+// everything except identity: an id that is not in this screen's component tree is reported, never
+// invented, because the tree is the authority on what boxes exist.
+function load(text) {
+  let spec;
+  try { spec = JSON.parse(text); } catch { return setStatus("JSON을 읽을 수 없습니다."); }
+  const seen = new Set(), unknown = [];
+  const rebuild = list => (Array.isArray(list) ? list : []).map(r => ({
+    h: HEIGHTS.includes(r.height) ? r.height : "auto",
+    items: (Array.isArray(r.items) ? r.items : []).filter(it => {
+      if (!meta.has(it && it.id)) { unknown.push(it && it.id); return false; }
+      if (seen.has(it.id)) return false;                 // one box cannot be in two places
+      seen.add(it.id); return true;
+    }).map(it => ({
+      id: it.id,
+      span: clamp(it.span), spanSm: clamp(it.spanSm === undefined ? GRID : it.spanSm),
+      role: ROLES.includes(it.role) ? it.role : null,
+      content: typeof it.content === "string" ? it.content : noteOf(it.id),
+      off: Object.fromEntries((it.hiddenIn || []).filter(s => s === "success" || STATES.includes(s))
+                              .map(s => [s, true])),
+      rows: it.rows ? rebuild(it.rows) : null
+    }))
+  })).filter(r => r.items.length);
+
+  const next = rebuild(spec.rows);
+  const declared = (Array.isArray(spec.states) ? spec.states : []).filter(s => STATES.includes(s));
+  const fromBoxes = [];
+  eachItemIn(next, it => Object.keys(it.off).forEach(s => { if (!fromBoxes.includes(s)) fromBoxes.push(s); }));
+  rows = next;
+  states = ["success", ...new Set([...declared, ...fromBoxes.filter(s => s !== "success")])];
+  state = "success";
+  tray = cfg.boxes.map(b => b.id).filter(id => !seen.has(id));
+  history = [];
+  render();
+  setStatus(`불러왔습니다 — 배치 ${seen.size}개, 미배치 ${tray.length}개.`
+    + (unknown.length ? ` 트리에 없는 박스 ${unknown.length}개는 무시: ${[...new Set(unknown)].join(", ")}` : ""));
+}
+
+// eachItem walks the live `rows`; load needs the same walk over a candidate tree before committing.
+function eachItemIn(list, fn) {
+  list.forEach(r => r.items.forEach(it => { fn(it); if (it.rows) eachItemIn(it.rows, fn); }));
+}
+
+document.getElementById("done").onclick = () => {
+  const io = document.getElementById("io");
+  io.value = JSON.stringify({ screen: cfg.screen, grid: GRID, states, rows: serialize(rows) }, null, 2);
+  document.getElementById("copy").hidden = false;
+  setStatus("이 JSON을 대화에 붙여넣으세요. 다음에 [불러오기]로 이어서 편집할 수 있습니다.");
+  io.scrollTop = 0;
+  io.focus(); io.setSelectionRange(0, io.value.length);
+};
+
+document.getElementById("load").onclick = () => {
+  const text = document.getElementById("io").value.trim();
+  if (!text) return setStatus("먼저 JSON을 붙여넣으세요.");
+  load(text);
+};
+
+document.getElementById("copy").onclick = async () => {
+  const io = document.getElementById("io");
+  io.select();
+  try { await navigator.clipboard.writeText(io.value); }
+  catch { document.execCommand("copy"); }
+  setStatus("복사했습니다. 대화에 붙여넣으세요.");
+};
+
+document.getElementById("undo").onclick = undo;
+document.getElementById("add-state").onchange = e => { if (e.target.value) track(() => addState(e.target.value)); };
+document.getElementById("bp-lg").onclick = () => { bp = "lg"; render(); };
+document.getElementById("bp-sm").onclick = () => { bp = "sm"; render(); };
+
+// Typing in the JSON box must not be undone by the editor's own shortcut.
+document.addEventListener("keydown", e => {
+  if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
+  if (e.target && e.target.id === "io") return;
+  e.preventDefault();
+  undo();
+});
+
+// The tray panel survives every render, so its drop handler is registered once — re-registering it
+// inside render() would stack a fresh listener on each redraw.
+dropZone(document.getElementById("tray-panel"), toTray);
+render();
+</script>
+</body>
+</html>

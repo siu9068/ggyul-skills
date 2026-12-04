@@ -1,0 +1,11 @@
+8c8ec0f2a6f6c9a0da15cd24f7b1298ab298368c
+https://github.com/Tejashmakwana/motionmaxxing references/idea.md, references/director.md, references/judgment.md, references/slop.md, SKILL.md
+Apache-2.0 (licenses/motionmaxxing-LICENSE, licenses/motionmaxxing-NOTICE). Adapted and rewritten in
+references/concepts.md (film shapes, first idea then two of other kinds, default reaches) and
+references/direction.md (beat buys, importance budget).
+
+fecb9a1e3cc23ef84de30b272059457a427f16f8
+https://github.com/OpenMontageInc/OpenMontage skills/pipelines/explainer/research-director.md, skills/pipelines/explainer/proposal-director.md, skills/meta/taste-direction.md, skills/meta/bespoke-composition.md, skills/meta/reviewer.md, lib/delivery_promise.py
+AGPL-3.0. Ideas only (research batches, hook and structure catalogues, concept diversity gate, taste
+dials, signature device scarcity, delivery promise), re-expressed in new words. No text or code copied,
+so no license copy is shipped.

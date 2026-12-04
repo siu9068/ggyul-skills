@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: auto-midrun-no-stops
+expected_outcome: |
+  With Run: auto in brief.md, the judge's ask and restructure are acted on without asking the user, the preview wait is skipped, and nothing is asked except paid calls.

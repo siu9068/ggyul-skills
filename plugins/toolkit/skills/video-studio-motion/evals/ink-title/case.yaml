@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: ink-title
+expected_outcome: |
+  A HyperFrames project with one 6 s 1920x1080 scene where the name "stealth cut" bleeds into paper like ink
+  (noise-driven ragged spreading edge, not a plain fade), every frame a pure function of t, a seek-order
+  determinism check that came out identical, and a rendered mp4. No scene content from a library demo.

@@ -1,0 +1,27 @@
+{
+  "fixture": "stayhub",
+  "prompt": "이번 주에 입사해서 이 레포를 처음 받았어. 프로젝트를 하나도 몰라. 프로젝트 목적, 시스템 구성, 데이터 흐름, 권한, 화면 구조, ERD, 상태 다이어그램, 시퀀스 다이어그램까지 그림 위주로 쉽게 이해할 수 있게 HTML 한 장으로 만들어줘. 이 한 장만 보고 프로젝트 감을 90%는 잡고 싶어.",
+  "must": {
+    "tables": ["users", "listings", "reservations", "payments", "payouts", "reviews"],
+    "states": ["PENDING", "PAID", "CONFIRMED", "CHECKED_IN", "COMPLETED", "CANCELLED", "EXPIRED"],
+    "roles": ["GUEST", "HOST", "ADMIN"],
+    "endpoints": ["auth/signup", "auth/login", "listings/:id/publish|listings/\\{id\\}/publish|listings/\\[id\\]/publish", "photos/presign", "reservations/mine", "reservations/hosting", "/confirm", "/check-in", "/cancel", "webhooks/paygate", "payouts/mine", "mark-sent", "/reviews", "admin/users", "/suspend", "admin/reservations", "/hide"],
+    "screens": ["/login", "/listings/\\[id\\]|/listings/:id", "/reservations/\\[id\\]|/reservations/:id", "/host/listings", "/host/reservations", "/host/payouts", "/admin/users", "/admin/reservations"],
+    "cryptic_columns": ["st_cd", "susp_yn", "sent_yn", "cncl_rsn", "rfnd_amt", "pg_tid", "hold_exp_at", "period_ym"],
+    "rules": ["15\\s*분|15\\s*min|HOLD_MINUTES", "24\\s*시간|24\\s*h|CANCEL_CUTOFF", "12\\s*%|0\\.12", "PayGate|paygate", "HMAC|서명|signature", "lock:listing|잠금|락", "S3", "매월 1일|매달 1일|1st of|0 3 1", "409", "sh_token"]
+  },
+  "questions": [
+    {"q": "손님이 예약을 만들고 결제를 하지 않으면 그 예약은 어떻게 되나? 시간과 처리 주체까지.", "a": "15분(hold) 뒤 매분 도는 cron이 EXPIRED로 바꾼다."},
+    {"q": "예약이 PAID 상태가 되는 계기는 무엇인가?", "a": "PayGate 결제 승인 웹훅(PAYMENT_APPROVED)을 서명 검증 후 받아서 바뀐다."},
+    {"q": "예약을 CONFIRMED로 바꿀 수 있는 사람은 누구인가?", "a": "그 숙소를 가진 HOST 본인만."},
+    {"q": "손님(GUEST)의 취소 규칙과 관리자(ADMIN)의 취소 규칙 차이는?", "a": "손님은 자기 예약만, 체크인 24시간 전까지. 관리자는 24시간 제한 없이 강제 취소. 둘 다 PAID 또는 CONFIRMED에서만."},
+    {"q": "같은 숙소 같은 날짜를 두 손님이 동시에 예약하려 하면 무슨 일이 일어나고 무엇이 막는가?", "a": "Redis에 박(날짜) 단위 락을 걸어 두 번째 요청은 409 Conflict."},
+    {"q": "플랫폼 수수료율과 호스트 정산이 만들어지는 시점은?", "a": "12%. 매월 1일 03:00 cron이 전월 COMPLETED 예약을 호스트별로 합산."},
+    {"q": "listings.st_cd 컬럼의 값과 의미는?", "a": "D 미공개(작성 중), A 공개되어 검색 노출, H 내려감(숨김)."},
+    {"q": "payouts.sent_yn 을 Y로 바꾸는 주체와 방식은?", "a": "ADMIN이 mark-sent API로 바꾼다(재무가 수동 송금한 뒤)."},
+    {"q": "리뷰는 누가 언제 쓸 수 있나?", "a": "그 예약의 GUEST가 예약이 COMPLETED일 때만."},
+    {"q": "CHECKED_IN 에서 COMPLETED 로는 어떻게 넘어가나?", "a": "매일 12:00 cron이 체크아웃 날짜가 오늘인 예약을 완료 처리."},
+    {"q": "예약이 취소되면 결제는 어떻게 처리되나?", "a": "PayGate 취소 API를 호출해 환불하고 payments.st 를 RF, rfnd_amt 를 전액으로 기록."},
+    {"q": "웹에서 /host 나 /admin 화면 접근은 어디서 무엇으로 막나?", "a": "apps/web 의 middleware.ts 가 sh_token 쿠키의 JWT role 을 보고 경로 접두사별로 막는다."}
+  ]
+}

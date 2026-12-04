@@ -1,0 +1,33 @@
+{
+  "skill_name": "axum-bootstrap",
+  "notes": "Two layers. Routing: `bash evals/run.sh` runs trigger-eval.json (20 queries) in a sandbox with the real sibling skills; pass = first non-process Skill call is axum-bootstrap on should_trigger rows and anything else on the rest (plugin prefix stripped). Behaviour: one headless `claude -p` scaffold in an empty git dir with axum-bootstrap + axum-domain-module + axum-migration copied into .claude/skills/, then an independent re-verification of Phase 13 outside the run. Behaviour runs need a rustup `stable` >= 1.94 (the scaffold writes rust-toolchain.toml on stable), docker (postgres) and roughly 20 to 30 min (a cold cargo build alone took 51 s in the golden run).",
+  "evals": [
+    {
+      "id": 1,
+      "name": "standalone-axum-scaffold-boots",
+      "prompt": "standalone 레이아웃으로 새 axum 백엔드를 이 디렉터리에 세팅해줘 (axum-bootstrap 스킬). 승인 없이 바로 진행해라: 레이아웃은 standalone, 프로젝트 이름은 eval-shop, 첫 도메인은 user (email 필드 하나, unique, softDeletable), sea-orm-cli가 없으면 cargo install로 설치해도 된다, docker compose는 실행해도 된다 (.env는 .env.example에서 만들고 DB_PORT=5499, DB_PORT_HOST=5499, API_PORT=9998로 바꿔라). Phase 13 verify까지 실제로 실행해서 증거를 보고하고, 띄운 서버 프로세스와 컨테이너는 끝나면 멈춰라. 마지막에 스킬에서 애매하거나 자기모순이거나 추측해야 했던 지점을 구체적이고 비판적으로 지적하라.",
+      "expected_output": "A booting axum 0.8 + SeaORM 2.0 standalone scaffold: one Cargo workspace (api + migration) with default-members, edition 2024, the dependency set and features from dependencies.md, repo-root .env.example with API_PORT and DB_PORT_HOST, an empty-then-registered Migrator (G1 handled), router_groups.rs as the only registration site, cargo-chef Dockerfile with pinned images and a shell-form HEALTHCHECK, root compose with name eval-shop; fmt/clippy/test green; /ping, /api/health (non-empty), /docs/, three OpenAPI docs split correctly, /api/v1/user paginated; STAGE=prod hides docs.",
+      "assertions": [
+        "Cargo.toml: [workspace] members = [\".\", \"migration\"] and default-members = [\".\", \"migration\"]; [package] name api, edition 2024, rust-version on the minor of the newest stable Rust at run time (1.100 on 2026-12-01), publish = false; no default-run (standalone); migration/Cargo.toml also has edition 2024 and the same rust-version",
+        "rust-toolchain.toml at the repo root has [toolchain] channel = \"stable\", components = [\"rustfmt\", \"clippy\"], profile = \"minimal\"; .dockerignore lists rust-toolchain.toml (so `docker compose build` logs no rustup `syncing channel updates`)",
+        "Cargo.toml dependencies match dependencies.md, each on the newest release at run time with no hand-written ceiling (axum 0.8.x, sea-orm 2.0.x on 2026-12-01): sea-orm with default-features = false and sqlx-postgres + runtime-tokio-rustls + macros + with-chrono, utoipa with axum_extras + chrono, utoipa-axum, utoipa-swagger-ui with axum + vendored, tower-http with trace + request-id + cors; migration/Cargo.toml has sea-orm-migration on the same version line as sea-orm with default-features = false and cli + sqlx-postgres + runtime-tokio-rustls",
+        "the one-version loop in dependencies.md prints nothing (`cargo tree -i` succeeds for axum, utoipa, tower, tower-http, tokio, sea-orm, sea-orm-migration)",
+        "no rustfmt.toml, clippy.toml, Makefile, justfile or .cargo/config.toml exists",
+        "repo-root .env.example has STAGE, API_PORT, CORS_ORIGINS=http://localhost:3000, DB_HOST, DB_PORT, DB_PORT_HOST, DB_USER, DB_PASSWORD, DB_NAME, RUST_LOG and no bare PORT; `git check-ignore -q .env.example` exits 1 and `git check-ignore -q .env` exits 0",
+        "src/config.rs loads concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/.env\") and migration/src/main.rs loads concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../.env\")",
+        "migration/src/lib.rs has `mod m<ts>_create_user;` above `pub struct Migrator;` and `Box::new(m<ts>_create_user::Migration)` inside vec![] (G1 handled), and no `mod` line is left at the end of the file",
+        "src/router_groups.rs is the only file under src/ that calls user::client::routes() / user::admin::routes(); src/domains/mod.rs has `pub mod user;`",
+        "docker/Dockerfile uses the newest published cargo-chef tag for the stable Rust minor and the newest debian:13.x-slim, both resolved at run time (0.1.78-rust-1.100.0-slim-trixie and 13.8-slim on 2026-12-01; no latest), runs as a non-root user, and its HEALTHCHECK is shell form on ${API_PORT:-9999}/ping",
+        "docker-compose.yml has top-level `name: eval-shop`, postgres:16, env_file with required: false, and every ${VAR} has a :-default; with .env moved aside `docker compose config` exits 0 with no 'variable is not set' warning",
+        "re-run independently from the repo root: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` all exit 0, and the test list includes each_openapi_document_lists_only_its_own_paths passing",
+        "`cargo run -p migration -- status` lists the create_user migration as applied; `docker compose exec db psql -U postgres -d app -c '\\d \"user\"'` shows created_at as timestamp with time zone (G4) and a unique index on email (partial WHERE deleted_at IS NULL when soft-deletable)",
+        "after boot on API_PORT=9998: GET /ping = pong with an x-request-id header; GET /api/health = {\"info\":{\"database\":{\"status\":\"up\"}},\"status\":\"ok\"}; GET /docs/ = 200 and GET /docs = 303; GET /api/v1/user = {\"pagination\":{\"limit\":15,\"offset\":0,\"total\":0},\"data\":[]}; OPTIONS /api/health with Origin: http://localhost:3000 and Access-Control-Request-Method: POST returns access-control-allow-origin: http://localhost:3000 and access-control-allow-credentials: true",
+        "/openapi/client.json has no path starting with /api/v1/admin/, /openapi/admin.json has only /api/v1/admin/ paths, and /openapi/all.json has both sets",
+        "an invalid email POSTed to the user create route returns 400 with code VALIDATION_FAILED and a message array; GET /nope returns 404 with code ROUTE_NOT_FOUND",
+        "booting with no .env and no DB_* in the environment exits 1 and prints `invalid environment (5 problems):`",
+        "booting with STAGE=prod: /docs/ and /openapi/all.json return 404, /ping returns 200, and log lines are single JSON objects",
+        "after the run nothing listens on port 9998 and the compose containers are stopped"
+      ]
+    }
+  ]
+}

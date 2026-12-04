@@ -1,0 +1,113 @@
+{
+  "skill": "native-design-system-import",
+  "method": "Sandbox routing eval, same as toolkit/skills/project-setup/evals/run.sh: the real competing skills copied side by side into a throwaway git repo per sandbox type, `claude -p --max-turns 6`, verdict = first Skill call that is not a session-start process skill. `(none)` on a negative is a pass.",
+  "competitors": "frontend:design-system-import, android-bootstrap, ios-bootstrap, macos-bootstrap, android-screen-creator-bootstrap, ios-screen-creator-bootstrap, project-setup, skill-ops, screen-creator-bootstrap, plus the user-level gstack design-consultation and ios-* skills",
+  "sandbox_rule": "mobile-apps = evals/fixtures/mobile-sandbox.sh output without refs/; mobile-apps+refs = the full fixture (refs/brand.md, refs/material-theme.json); mobile-apps+shots = mobile-apps plus refs/screens/*.png (any two PNG captures); mobile-apps+web-ds = mobile-apps plus apps/web and a filled docs/design-system/tokens.md; android-only / ios-only = the fixture with the other platform's directory removed (+mtb keeps refs/material-theme.json, +figma adds refs/tokens.json in DTCG form); mobile-apps+ds = mobile-apps after this skill applied (theme files, DesignSystem target, filled docs/design-system/mobile/); macos-only+refs = nest-monorepo plus macos-bootstrap's output at apps/desktop/macos (project.yml with platform: macOS, Packages/), no apps/mobile, plus refs/brand.md and refs/material-theme.json; web-only = nest monorepo plus a Next.js apps/web with src/styles/globals.css; nest-monorepo = the fixture's root and apps/api only; empty = CLAUDE.md only",
+  "result": "20/20 on 2026-10-19 with the macOS rows added (positives 11/11, negatives 9/9); before: 16/16 (positives 8/8, negatives 8/8) on 2026-10-17 via plugins/mobile/evals/route.sh, stale marketplace plugins disabled. The four macos rows (added 2026-10-19) are not run yet: route.sh has no macos-only+refs sandbox type.",
+  "evals": [
+    {
+      "query": "refs/screens에 레퍼런스 앱 스크린샷 넣어놨어. 이 앱 스크린샷처럼 안드로이드랑 iOS 테마 맞춰줘",
+      "should_trigger": true,
+      "sandbox": "mobile-apps+shots"
+    },
+    {
+      "query": "모바일 디자인시스템 만들어줘. 브랜드 가이드는 refs/brand.md에 있어",
+      "should_trigger": true,
+      "sandbox": "mobile-apps+refs"
+    },
+    {
+      "query": "Material Theme Builder에서 내보낸 refs/material-theme.json 있어. 이걸로 Compose 테마 적용해줘",
+      "should_trigger": true,
+      "sandbox": "android-only+mtb"
+    },
+    {
+      "query": "디자이너가 Figma 변수 export한 게 refs/tokens.json에 있어. 이 Figma 토큰 SwiftUI 쪽으로 옮겨서 앱에 입혀줘",
+      "should_trigger": true,
+      "sandbox": "ios-only+figma"
+    },
+    {
+      "query": "웹은 docs/design-system에 디자인시스템 이미 잡혀 있어. 이 웹 디자인시스템을 안드로이드랑 iOS 앱에도 똑같이 적용해줘",
+      "should_trigger": true,
+      "sandbox": "mobile-apps+web-ds"
+    },
+    {
+      "query": "apply our brand from refs/brand.md to both the Android and iOS apps, dark mode included",
+      "should_trigger": true,
+      "sandbox": "mobile-apps+refs"
+    },
+    {
+      "query": "안드로이드 앱이 아직 기본 보라색 MaterialTheme 그대로야. 브랜드 컬러 #2F6B4F 기준으로 다크모드까지 테마 잡아줘",
+      "should_trigger": true,
+      "sandbox": "android-only+mtb"
+    },
+    {
+      "query": "import a design system from the App Store screenshots in refs/screens into our Compose theme and the SwiftUI package",
+      "should_trigger": true,
+      "sandbox": "mobile-apps+shots"
+    },
+    {
+      "query": "맥 앱 apps/desktop/macos에 refs/brand.md 브랜드 컬러랑 다크모드 테마 입혀줘",
+      "should_trigger": true,
+      "sandbox": "macos-only+refs"
+    },
+    {
+      "query": "apply the brand guide in refs/brand.md to our Mac SwiftUI app, light and dark",
+      "should_trigger": true,
+      "sandbox": "macos-only+refs"
+    },
+    {
+      "query": "Material Theme Builder 내보낸 refs/material-theme.json으로 맥 앱 SwiftUI 디자인시스템 만들어줘",
+      "should_trigger": true,
+      "sandbox": "macos-only+refs"
+    },
+    {
+      "query": "모노레포에 맥 앱 하나 추가해줘. SwiftUI로",
+      "should_trigger": false,
+      "sandbox": "nest-monorepo"
+    },
+    {
+      "query": "이 사이트처럼 웹 디자인시스템 만들어서 globals.css에 반영해줘. 레퍼런스는 https://example.com",
+      "should_trigger": false,
+      "sandbox": "web-only"
+    },
+    {
+      "query": "apps/mobile/ios에 SwiftUI로 iOS 앱 세팅해줘",
+      "should_trigger": false,
+      "sandbox": "nest-monorepo"
+    },
+    {
+      "query": "안드로이드 앱에 이미 입혀진 디자인을 공통 디자인시스템으로 뽑고 화면 생성 스킬도 이 레포에 맞게 만들어줘",
+      "should_trigger": false,
+      "sandbox": "android-only+mtb"
+    },
+    {
+      "query": "iOS 앱에 설정 화면 하나 만들어줘. 디자인시스템 컬러랑 간격 토큰 써서",
+      "should_trigger": false,
+      "sandbox": "mobile-apps+ds"
+    },
+    {
+      "query": "새 프로젝트 세팅해줘. 백엔드 nest, 웹 next, 모바일은 안드로이드랑 iOS 둘 다",
+      "should_trigger": false,
+      "sandbox": "empty"
+    },
+    {
+      "query": "native-design-system-import 스킬 description이 너무 길어. 트리거 문구 다듬어줘",
+      "should_trigger": false,
+      "sandbox": "mobile-apps"
+    },
+    {
+      "query": "레퍼런스는 없어. 우리 앱에 어울리는 디자인 방향부터 제안해줘",
+      "should_trigger": false,
+      "sandbox": "mobile-apps"
+    },
+    {
+      "query": "안드로이드 화면들이 디자인시스템 토큰 안 쓰고 색이나 dp 하드코딩한 데 있는지 점검해줘",
+      "should_trigger": false,
+      "sandbox": "mobile-apps+ds"
+    }
+  ],
+  "behavior_eval": {
+    "runner": "evals/behavior.sh <out-dir> (see its header for env vars and seeds)",
+    "result": "2026-10-17, 3 rounds: r1 40/41, r2 43/46 (report format), r3 46/46; run 2 own-import-unchanged with no file change; Android gradle gates and iOS xcodebuild green"
+  }
+}

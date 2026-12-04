@@ -1,0 +1,2456 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>스크롤 & 인터랙션 모션 갤러리</title>
+<style>
+  :root{
+    --bg:#0a0b0f;
+    --panel:#12141c;
+    --panel-2:#171a24;
+    --line:#262a38;
+    --txt:#e7e9f0;
+    --muted:#8b90a3;
+    --accent:#4f7cff;
+    --accent-2:#00e0b8;
+    --warn:#ff5470;
+    --mono:"SF Mono",ui-monospace,"Cascadia Code",Menlo,Consolas,monospace;
+    --sans:"Pretendard","Apple SD Gothic Neo","Segoe UI",system-ui,-apple-system,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--bg);color:var(--txt);font-family:var(--sans);
+    -webkit-font-smoothing:antialiased;line-height:1.5;overflow-x:hidden;
+  }
+
+  /* 상단 전역 스크롤 진행바 (스크롤바 = 재생바 테마 강화) */
+  #globalbar{
+    position:fixed;top:0;left:0;height:3px;width:0%;
+    background:linear-gradient(90deg,var(--accent),var(--accent-2));
+    z-index:100;box-shadow:0 0 12px var(--accent);
+  }
+
+  section{position:relative}
+  .wrap{max-width:1100px;margin:0 auto;padding:0 28px}
+
+  /* 섹션 라벨 */
+  .tag{
+    display:inline-flex;align-items:center;gap:8px;
+    font-family:var(--mono);font-size:12px;letter-spacing:.14em;
+    color:var(--accent-2);text-transform:uppercase;margin-bottom:16px;
+  }
+  .tag::before{content:"";width:22px;height:1px;background:var(--accent-2)}
+  h2{font-size:clamp(28px,5vw,46px);font-weight:800;letter-spacing:-.02em;line-height:1.1}
+  .desc{color:var(--muted);margin-top:14px;max-width:560px;font-size:16px}
+  .hint{
+    display:inline-block;margin-top:18px;font-family:var(--mono);font-size:12px;
+    color:var(--accent);border:1px solid var(--line);border-radius:999px;
+    padding:6px 14px;background:var(--panel);
+  }
+
+  /* ── HERO ── */
+  #hero{min-height:100vh;display:flex;flex-direction:column;justify-content:center;
+    background:radial-gradient(1200px 600px at 70% -10%,rgba(79,124,255,.15),transparent 60%),var(--bg)}
+  #hero h1{font-size:clamp(40px,8vw,88px);font-weight:900;letter-spacing:-.03em;line-height:1.02}
+  #hero h1 span{background:linear-gradient(90deg,var(--accent),var(--accent-2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .menu{display:flex;flex-wrap:wrap;gap:10px;margin-top:34px}
+  .menu a{
+    font-family:var(--mono);font-size:13px;color:var(--muted);text-decoration:none;
+    border:1px solid var(--line);padding:8px 14px;border-radius:8px;transition:.2s;
+    background:var(--panel);
+  }
+  .menu a:hover{color:var(--txt);border-color:var(--accent);transform:translateY(-2px)}
+  .scrolldown{margin-top:48px;font-family:var(--mono);font-size:12px;color:var(--muted);display:flex;align-items:center;gap:10px}
+  .scrolldown .mouse{width:22px;height:34px;border:2px solid var(--muted);border-radius:12px;position:relative}
+  .scrolldown .mouse::after{content:"";position:absolute;left:50%;top:6px;width:3px;height:6px;background:var(--muted);border-radius:2px;transform:translateX(-50%);animation:wheel 1.4s infinite}
+  @keyframes wheel{0%{opacity:1;transform:translate(-50%,0)}70%{opacity:0;transform:translate(-50%,10px)}100%{opacity:0}}
+
+  .pad{padding:120px 0}
+  .divider{height:1px;background:var(--line);max-width:1100px;margin:0 auto}
+
+  /* ── 1. 스크롤 스크럽 (가짜 비디오 플레이어) ── */
+  #scrub{height:320vh}
+  #scrub .sticky{position:sticky;top:0;height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column}
+  .player{width:min(720px,86vw);border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#000;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+  .screen{aspect-ratio:16/9;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;transition:background .1s linear}
+  .screen .frameno{position:absolute;top:14px;left:16px;font-family:var(--mono);font-size:12px;color:rgba(255,255,255,.7);letter-spacing:.1em}
+  .screen .rec{position:absolute;top:14px;right:16px;font-family:var(--mono);font-size:12px;color:var(--warn);display:flex;align-items:center;gap:6px}
+  .screen .rec::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--warn);box-shadow:0 0 8px var(--warn)}
+  .scene-obj{width:120px;height:120px;border-radius:24px;background:linear-gradient(135deg,var(--accent),var(--accent-2))}
+  .controls{display:flex;align-items:center;gap:14px;padding:14px 18px;background:var(--panel-2);border-top:1px solid var(--line)}
+  .playicon{width:0;height:0;border-left:14px solid var(--txt);border-top:9px solid transparent;border-bottom:9px solid transparent}
+  .timeline{flex:1;height:6px;background:var(--line);border-radius:999px;position:relative}
+  .timeline .played{position:absolute;left:0;top:0;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent-2));border-radius:999px;width:0%}
+  .timeline .head{position:absolute;top:50%;width:14px;height:14px;background:#fff;border-radius:50%;transform:translate(-50%,-50%);left:0%;box-shadow:0 0 0 4px rgba(79,124,255,.3)}
+  .time{font-family:var(--mono);font-size:12px;color:var(--muted);min-width:88px;text-align:right}
+
+  /* ── 2. 스티키 피닝 ── */
+  .pin-grid{display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:start}
+  .pin-visual{position:sticky;top:15vh}
+  .product{aspect-ratio:4/5;border-radius:20px;border:1px solid var(--line);
+    background:radial-gradient(400px 300px at 50% 30%,rgba(79,124,255,.25),transparent 60%),var(--panel);
+    display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .product .obj{width:56%;height:56%;border-radius:26px;background:linear-gradient(140deg,#2b3350,#0e1120);
+    border:1px solid var(--line);box-shadow:inset 0 2px 20px rgba(255,255,255,.06),0 30px 60px rgba(0,0,0,.5);
+    display:flex;align-items:center;justify-content:center;font-family:var(--mono);color:var(--muted);font-size:13px}
+  .pin-steps{display:flex;flex-direction:column;gap:0}
+  .pin-step{min-height:80vh;display:flex;flex-direction:column;justify-content:center;border-top:1px solid var(--line)}
+  .pin-step:first-child{border-top:none}
+  .pin-step .n{font-family:var(--mono);color:var(--accent-2);font-size:13px;letter-spacing:.1em;margin-bottom:12px}
+  .pin-step h3{font-size:26px;font-weight:700}
+  .pin-step p{color:var(--muted);margin-top:10px}
+
+  /* ── 3. 패럴랙스 ── */
+  #parallax{height:130vh;overflow:hidden;position:relative;
+    background:linear-gradient(180deg,#0a0b0f,#0e1330 60%,#0a0b0f)}
+  .plx-layer{position:absolute;left:0;right:0;display:flex;justify-content:center;will-change:transform}
+  .plx-title{top:38%;font-size:clamp(50px,12vw,150px);font-weight:900;letter-spacing:-.04em;color:#fff;opacity:.95;z-index:3}
+  .plx-star{border-radius:50%;background:#fff}
+  .plx-blob{width:340px;height:340px;border-radius:50%;filter:blur(30px);opacity:.5}
+
+  /* ── 4. 익스플로디드 뷰 ── */
+  #exploded{height:320vh}
+  #exploded .sticky{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:40px;perspective:1200px}
+  .device{position:relative;width:220px;height:220px;margin:140px 0;transform-style:preserve-3d}
+  .plate{position:absolute;inset:0;margin:auto;border-radius:22px;border:1px solid var(--line);
+    display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:12px;color:var(--muted);
+    will-change:transform;backface-visibility:hidden}
+  .p0{background:linear-gradient(140deg,#3a4780,#1a2040)}
+  .p1{background:linear-gradient(140deg,#2c3560,#12162e)}
+  .p2{background:linear-gradient(140deg,#20263f,#0d1020)}
+  .p3{background:linear-gradient(140deg,#2b6f63,#0e2a26)}
+  .p4{background:linear-gradient(140deg,#40507f,#0e1224)}
+  .explabel{font-family:var(--mono);font-size:13px;color:var(--muted)}
+  .explabel b{color:var(--accent-2)}
+
+  /* ── 5. 텍스트 스크램블 ── */
+  #scramble{background:var(--panel);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .scr-text{font-family:var(--mono);font-weight:800;font-size:clamp(30px,6vw,62px);letter-spacing:-.01em;line-height:1.25;cursor:pointer}
+  .scr-text .dud{color:var(--accent);opacity:.9}
+  .scr-line{display:block}
+
+  /* ── 6. 마그네틱 버튼 ── */
+  #magnetic{text-align:center}
+  .mag-stage{display:flex;gap:60px;justify-content:center;flex-wrap:wrap;margin-top:50px}
+  .mag-wrap{width:220px;height:220px;display:flex;align-items:center;justify-content:center}
+  .mag-btn{
+    padding:22px 40px;border-radius:999px;border:1px solid var(--accent);
+    background:var(--accent);color:#fff;font-weight:700;font-size:17px;cursor:pointer;
+    will-change:transform;transition:transform .15s cubic-bezier(.2,.8,.2,1),box-shadow .2s;
+    box-shadow:0 10px 30px rgba(79,124,255,.35);
+  }
+  .mag-btn.ghost{background:transparent;color:var(--txt);border-color:var(--line);box-shadow:none}
+  .mag-btn span{display:inline-block;will-change:transform;transition:transform .15s cubic-bezier(.2,.8,.2,1)}
+
+  /* ── 7. 카운트업 ── */
+  #count{background:var(--panel);border-top:1px solid var(--line)}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:50px}
+  .stat{border:1px solid var(--line);border-radius:16px;padding:34px 28px;background:var(--panel-2)}
+  .stat .num{font-size:clamp(40px,7vw,68px);font-weight:900;letter-spacing:-.02em;
+    background:linear-gradient(90deg,var(--accent),var(--accent-2));-webkit-background-clip:text;background-clip:text;color:transparent;font-variant-numeric:tabular-nums}
+  .stat .lbl{color:var(--muted);margin-top:8px;font-size:15px}
+
+  footer{padding:100px 0 120px;text-align:center;color:var(--muted);font-family:var(--mono);font-size:13px}
+
+  /* ===== 추가 기법 08~19 ===== */
+  /* 08 호리즌탈 스크롤 */
+  #horizontal{height:340vh}
+  #horizontal .sticky{position:sticky;top:0;height:100vh;overflow:hidden;display:flex;align-items:center}
+  .h-head{position:absolute;top:9vh;left:0;right:0;text-align:center;z-index:2}
+  .h-track{display:flex;gap:26px;padding:0 8vw;will-change:transform}
+  .h-panel{flex:0 0 60vw;max-width:620px;height:54vh;border-radius:20px;border:1px solid var(--line);
+    display:flex;flex-direction:column;justify-content:flex-end;padding:34px}
+  .h-panel .pn{font-family:var(--mono);color:var(--accent-2);font-size:13px;letter-spacing:.1em}
+  .h-panel h3{font-size:30px;margin-top:8px}
+
+  /* 09 카드 스택 */
+  .stack-wrap{margin-top:40px}
+  .stack-card{position:sticky;min-height:56vh;border-radius:20px;border:1px solid var(--line);
+    padding:44px;margin-bottom:26px;display:flex;flex-direction:column;justify-content:center;
+    box-shadow:0 -14px 50px rgba(0,0,0,.5)}
+  .stack-card .pn{font-family:var(--mono);color:var(--accent-2);font-size:13px;margin-bottom:12px;letter-spacing:.1em}
+  .stack-card h3{font-size:30px}
+  .stack-card p{color:#c9cde0;margin-top:10px;max-width:520px}
+
+  /* 10 SVG 라인 드로잉 */
+  #svgdraw{height:300vh}
+  #svgdraw .sticky{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px}
+  #svgdraw svg{width:min(560px,84vw);height:auto}
+  #svgdraw path{fill:none;stroke:url(#g);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+
+  /* 11 스크롤 리빌 (스태거) */
+  .reveal-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:40px}
+  .reveal{opacity:0;transform:translateY(34px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.8,.2,1)}
+  .reveal.in{opacity:1;transform:none}
+  .reveal .rc{border:1px solid var(--line);border-radius:14px;padding:26px;background:var(--panel-2);min-height:120px}
+  .reveal .rc .pn{font-family:var(--mono);color:var(--accent-2);font-size:12px}
+  .reveal .rc h3{font-size:19px;margin-top:8px}
+
+  /* 12 클립패스 와이프 */
+  #clipwipe{height:220vh}
+  #clipwipe .sticky{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px}
+  .clip-box{width:min(760px,86vw);height:52vh;border-radius:18px;overflow:hidden;position:relative;border:1px solid var(--line);background:var(--panel-2)}
+  .clip-fill{position:absolute;inset:0;background:linear-gradient(120deg,var(--accent),var(--accent-2));
+    display:flex;align-items:center;justify-content:center;font-size:clamp(34px,7vw,64px);font-weight:900;color:#04121a;
+    clip-path:inset(0 100% 0 0)}
+
+  /* 13 배경색 전환 */
+  #bgshift{height:200vh}
+  #bgshift .sticky{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+  #bgshift .hex{font-family:var(--mono);font-size:22px;color:#fff}
+
+  /* 14 3D 틸트 카드 */
+  #tilt{text-align:center}
+  .tilt-stage{display:flex;justify-content:center;margin-top:44px;perspective:900px}
+  .tilt-card{width:min(420px,86vw);height:300px;border-radius:20px;border:1px solid var(--line);
+    background:linear-gradient(140deg,#20264a,#0e1120);position:relative;transform-style:preserve-3d;
+    transition:transform .15s ease;display:flex;align-items:center;justify-content:center;
+    font-family:var(--mono);font-size:20px;font-weight:800;color:var(--muted);overflow:hidden;cursor:pointer}
+  .tilt-glare{position:absolute;inset:0;opacity:0;transition:opacity .2s;pointer-events:none}
+
+  /* 15 커스텀 커서 */
+  .cursor-stage{margin-top:40px;height:340px;border:1px solid var(--line);border-radius:18px;background:var(--panel-2);
+    position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;font-family:var(--mono);color:var(--muted)}
+  .cursor-stage.active{cursor:none}
+  .cursor-dot{position:absolute;top:0;left:0;width:36px;height:36px;border:2px solid var(--accent-2);border-radius:50%;
+    transform:translate(-50%,-50%);pointer-events:none;opacity:0;transition:opacity .2s;mix-blend-mode:difference}
+
+  /* 16 스포트라이트 */
+  .spotlight{margin-top:40px;height:340px;border-radius:18px;border:1px solid var(--line);cursor:crosshair;
+    background:radial-gradient(240px 240px at var(--mx,50%) var(--my,50%),rgba(79,124,255,.4),transparent 60%),var(--panel-2);
+    display:flex;align-items:center;justify-content:center;text-align:center}
+  .spotlight h3{font-size:26px;font-weight:800}
+
+  /* 17 무한 마퀴 */
+  .marquee{overflow:hidden;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:20px 0;white-space:nowrap;
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);
+    mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+  .marquee+.marquee{border-top:none}
+  .marquee .row{display:inline-flex;gap:44px;padding-right:44px;animation:marq 20s linear infinite}
+  .marquee .row.rev{animation-direction:reverse}
+  .marquee .row span{font-size:30px;font-weight:800;color:var(--muted)}
+  .marquee .row span b{color:var(--accent-2)}
+  @keyframes marq{to{transform:translateX(-50%)}}
+
+  /* 18 타이프라이터 */
+  .typewriter{margin-top:34px;font-family:var(--mono);font-size:clamp(22px,4.5vw,38px);font-weight:700;min-height:1.4em;color:var(--txt)}
+  .typewriter .caret{display:inline-block;width:.55ch;height:1em;background:var(--accent-2);vertical-align:-2px;margin-left:3px;animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+
+  /* 19 리플 */
+  #ripple{text-align:center}
+  .ripple-area{margin-top:12px;display:inline-flex;align-items:center;justify-content:center;
+    padding:26px 48px;border-radius:14px;background:var(--accent);color:#fff;font-weight:700;font-size:18px;
+    position:relative;overflow:hidden;cursor:pointer;user-select:none;border:none}
+  .ripple-area .rip{position:absolute;border-radius:50%;background:rgba(255,255,255,.5);
+    transform:translate(-50%,-50%) scale(0);animation:rip .6s ease-out forwards;pointer-events:none}
+  @keyframes rip{to{transform:translate(-50%,-50%) scale(1);opacity:0}}
+
+  /* ===== 추가 기법 20~29 ===== */
+  /* 20 텍스트 스크롤 하이라이트 */
+  #texthighlight{height:280vh}
+  #texthighlight .sticky{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;justify-content:center}
+  .ht-text{max-width:820px;margin-top:18px;font-size:clamp(24px,4vw,44px);font-weight:800;line-height:1.42;letter-spacing:-.01em}
+  .ht-text .w{color:#33384a;transition:color .18s}
+  .ht-text .w.lit{color:var(--txt)}
+
+  /* 21 비교 슬라이더 */
+  .cmp{position:relative;width:min(760px,90vw);height:52vh;margin-top:40px;border-radius:18px;overflow:hidden;border:1px solid var(--line);user-select:none;touch-action:none}
+  .cmp>div{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:clamp(32px,6vw,54px);font-weight:900;font-family:var(--mono)}
+  .cmp-after{background:linear-gradient(135deg,#171a24,#0b0e16);color:#565c72}
+  .cmp-before{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#04121a;clip-path:inset(0 50% 0 0)}
+  .cmp-handle{position:absolute;top:0;bottom:0;left:50%;width:2px;background:#fff;transform:translateX(-50%);pointer-events:none}
+  .cmp-handle::after{content:'⟺';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;color:#000;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px}
+
+  /* 22 오로라 배경 */
+  #aurora{position:relative;overflow:hidden}
+  .aurora-bg{position:absolute;inset:-20%;z-index:0;filter:blur(70px);opacity:.65}
+  .aurora-bg::before,.aurora-bg::after{content:'';position:absolute;width:50%;height:60%;border-radius:50%}
+  .aurora-bg::before{background:var(--accent);left:8%;top:8%;animation:aur1 14s ease-in-out infinite alternate}
+  .aurora-bg::after{background:var(--accent-2);right:5%;bottom:5%;animation:aur2 16s ease-in-out infinite alternate}
+  @keyframes aur1{to{transform:translate(30%,20%) scale(1.3)}}
+  @keyframes aur2{to{transform:translate(-25%,-15%) scale(1.2)}}
+
+  /* 23 관성 스크롤 */
+  .inertia-box{margin-top:36px;height:340px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--panel-2)}
+  .inertia-inner{padding:24px;will-change:transform}
+  .inertia-inner .ir{padding:20px 22px;margin-bottom:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-family:var(--mono);color:#c9cde0}
+
+  /* 24 스크롤 스냅 */
+  .snap-scroller{margin-top:36px;height:360px;overflow-y:scroll;scroll-snap-type:y mandatory;border:1px solid var(--line);border-radius:16px}
+  .snap-panel{height:360px;scroll-snap-align:start;display:flex;align-items:center;justify-content:center;font-size:60px;font-weight:900;font-family:var(--mono);color:#fff}
+
+  /* 25 오도미터 */
+  .odo{display:flex;gap:4px;margin-top:34px;font-family:var(--mono);font-weight:900;font-size:clamp(48px,10vw,90px)}
+  .odo-col{height:1.1em;overflow:hidden;line-height:1.1em}
+  .odo-col .strip{display:flex;flex-direction:column;transition:transform 1.2s cubic-bezier(.2,.9,.1,1)}
+  .odo-col .strip span{height:1.1em;display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(90deg,var(--accent),var(--accent-2));-webkit-background-clip:text;background-clip:text;color:transparent}
+
+  /* 26 헤더 축소/숨김 */
+  .sh-box{margin-top:36px;height:360px;overflow-y:scroll;border:1px solid var(--line);border-radius:16px;position:relative;background:var(--panel-2)}
+  .sh-head{position:sticky;top:0;z-index:2;height:74px;display:flex;align-items:center;padding:0 24px;font-weight:800;font-size:22px;
+    background:rgba(18,20,28,.9);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);transition:height .3s,transform .3s,font-size .3s}
+  .sh-head.small{height:48px;font-size:15px}
+  .sh-head.hide{transform:translateY(-100%)}
+  .sh-content{padding:24px}
+  .sh-content p{margin-bottom:16px;color:#c9cde0}
+
+  /* 28 카드 플립 */
+  .flip-stage{margin-top:44px;display:flex;justify-content:center;perspective:1000px}
+  .flip-card{width:min(360px,80vw);height:240px}
+  .flip-inner{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .7s cubic-bezier(.2,.8,.2,1)}
+  .flip-card:hover .flip-inner{transform:rotateY(180deg)}
+  .flip-inner .face{position:absolute;inset:0;backface-visibility:hidden;border-radius:18px;border:1px solid var(--line);
+    display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-weight:800;font-size:22px}
+  .flip-inner .front{background:linear-gradient(140deg,#20264a,#0e1120);color:var(--muted)}
+  .flip-inner .back{background:linear-gradient(140deg,var(--accent),var(--accent-2));color:#04121a;transform:rotateY(180deg)}
+
+  /* 29 그레인 오버레이 */
+  .grain-box{margin-top:36px;height:320px;border-radius:16px;position:relative;overflow:hidden;
+    background:linear-gradient(140deg,#2a2350,#0e1120);display:flex;align-items:center;justify-content:center;
+    font-family:var(--mono);font-weight:900;font-size:clamp(34px,6vw,54px);color:#fff}
+  .grain-box::after{content:'';position:absolute;inset:0;filter:url(#grainF);opacity:.2;mix-blend-mode:overlay;pointer-events:none}
+
+  /* ===== 추가 기법 28~43: 2026 현행 웹 플랫폼 ===== */
+  .support-note{display:none;margin-top:16px;font-family:var(--mono);font-size:12px;color:var(--warn)}
+  .demo-btn{margin-top:34px;font-family:var(--mono);font-size:14px;cursor:pointer;border:1px solid var(--accent);background:transparent;color:var(--accent);border-radius:999px;padding:11px 22px;transition:.2s}
+  .demo-btn:hover{background:var(--accent);color:#fff}
+
+  /* 28 CSS 스크롤 드리븐 애니메이션 */
+  .sda-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:40px}
+  .sda-card{border:1px solid var(--line);border-radius:14px;padding:26px;background:var(--panel-2);min-height:130px}
+  .sda-card .pn{font-family:var(--mono);color:var(--accent-2);font-size:12px}
+  .sda-card h3{font-size:19px;margin-top:8px}
+  .sda-bar{height:6px;border-radius:999px;background:var(--line);margin-top:34px;overflow:hidden}
+  .sda-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent-2));transform-origin:left;transform:scaleX(0)}
+  @supports (animation-timeline: view()){
+    .sda-card{animation:sdaIn linear both;animation-timeline:view();animation-range:entry 0% entry 85%}
+    .sda-bar i{animation:sdaGrow linear both;animation-timeline:scroll(root)}
+  }
+  @keyframes sdaIn{from{opacity:0;transform:translateY(44px) scale(.94)}to{opacity:1;transform:none}}
+  @keyframes sdaGrow{to{transform:scaleX(1)}}
+  @supports not (animation-timeline: view()){#cssscroll .support-note{display:block}}
+
+  /* 29 뷰 트랜지션 */
+  .vt-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:36px;max-width:560px}
+  .vt-tile{aspect-ratio:1;border-radius:14px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-weight:800;font-size:20px;color:#04121a}
+  ::view-transition-group(*){animation-duration:.55s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+
+  /* 30 @starting-style 팝오버 */
+  #ssPop{margin:auto;padding:26px 30px;border-radius:16px;border:1px solid var(--accent);background:var(--panel-2);color:var(--txt);width:min(360px,84vw);
+    opacity:0;transform:translateY(14px) scale(.96);
+    transition:opacity .35s,transform .35s cubic-bezier(.2,.8,.2,1),overlay .35s allow-discrete,display .35s allow-discrete}
+  #ssPop:popover-open{opacity:1;transform:none}
+  @starting-style{#ssPop:popover-open{opacity:0;transform:translateY(14px) scale(.96)}}
+  #ssPop::backdrop{background:rgba(0,0,0,.5);opacity:0;transition:opacity .35s,overlay .35s allow-discrete,display .35s allow-discrete}
+  #ssPop:popover-open::backdrop{opacity:1}
+  @starting-style{#ssPop:popover-open::backdrop{opacity:0}}
+
+  /* 31 앵커 포지셔닝 */
+  .anc-wrap{margin-top:40px}
+  .anc-btn{anchor-name:--anc-a;padding:14px 28px;border-radius:12px;border:1px solid var(--line);background:var(--panel-2);color:var(--txt);font-size:15px;cursor:pointer;font-family:var(--sans)}
+  .anc-btn:hover{border-color:var(--accent-2)}
+  .anc-tip{position:fixed;position-anchor:--anc-a;position-area:block-start;margin-bottom:10px;
+    padding:10px 16px;border-radius:10px;background:var(--accent-2);color:#04121a;font-weight:700;font-size:13px;
+    opacity:0;translate:0 6px;transition:opacity .25s,translate .25s;pointer-events:none}
+  .anc-btn:hover+.anc-tip{opacity:1;translate:0 0}
+  @supports not (anchor-name: --a){#anchorpos .support-note{display:block}}
+
+  /* 32 linear() 스프링 이징 */
+  .spring-lab{margin-top:40px;display:flex;flex-direction:column;gap:20px}
+  .spring-row{display:flex;align-items:center;gap:16px}
+  .spring-row .lab{font-family:var(--mono);font-size:12px;color:var(--muted);width:100px;flex:0 0 auto}
+  .spring-track{flex:1;height:64px;border:1px dashed var(--line);border-radius:14px;position:relative;container-type:inline-size}
+  .spring-ball{position:absolute;top:7px;left:7px;width:48px;height:48px;border-radius:14px;background:linear-gradient(135deg,var(--accent),var(--accent-2));transition:transform 1.1s var(--ease,ease)}
+  .row-spring .spring-ball{--ease:linear(0,0.402 7.4%,0.711 11.4%,0.929 15.4%,1.008 17.4%,1.121 21.4%,1.16 23.4%,1.171 24.6%,1.155 26.9%,1.093 30.9%,1.004 36.9%,0.968 40%,0.955 43%,0.968 46.9%,1.001 52.9%,1.011 56.4%,1.009 61.4%,0.998 68.4%,1)}
+  .spring-lab.go .spring-ball{transform:translateX(calc(100cqw - 62px))}
+  @supports not (transition-timing-function: linear(0,1)){#springease .support-note{display:block}}
+
+  /* 33 @property 타입드 변수 */
+  @property --ang{syntax:'<angle>';initial-value:0deg;inherits:false}
+  @property --num{syntax:'<integer>';initial-value:0;inherits:false}
+  .prop-grid{display:flex;gap:24px;margin-top:40px;flex-wrap:wrap}
+  .prop-ring{width:210px;height:140px;border-radius:16px;display:flex;align-items:center;justify-content:center;
+    font-family:var(--mono);font-size:13px;color:var(--txt);border:3px solid transparent;
+    background:linear-gradient(var(--panel-2),var(--panel-2)) padding-box,conic-gradient(from var(--ang),var(--accent),var(--accent-2),var(--accent)) border-box;
+    animation:angSpin 3.2s linear infinite}
+  @keyframes angSpin{to{--ang:360deg}}
+  .prop-count{width:210px;height:140px;border:1px solid var(--line);border-radius:16px;background:var(--panel-2);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;
+    counter-reset:pn var(--num);transition:--num 1.4s cubic-bezier(.2,.8,.2,1)}
+  .prop-count:hover{--num:1240}
+  .prop-count::before{content:counter(pn);font-size:40px;font-weight:900;font-variant-numeric:tabular-nums;
+    background:linear-gradient(90deg,var(--accent),var(--accent-2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .prop-count small{color:var(--muted);font-size:12px;font-family:var(--mono)}
+
+  /* 34 interpolate-size: height auto 전환 */
+  .acc{margin-top:36px;max-width:640px;interpolate-size:allow-keywords}
+  .acc details{border:1px solid var(--line);border-radius:12px;background:var(--panel-2);margin-bottom:12px}
+  .acc summary{cursor:pointer;padding:18px 22px;font-weight:700;list-style:none;display:flex;justify-content:space-between;align-items:center}
+  .acc summary::-webkit-details-marker{display:none}
+  .acc summary::after{content:'+';font-family:var(--mono);font-size:18px;color:var(--accent-2);transition:rotate .3s}
+  .acc details[open] summary::after{rotate:45deg}
+  .acc details::details-content{block-size:0;overflow:hidden;transition:block-size .4s cubic-bezier(.2,.8,.2,1),content-visibility .4s allow-discrete}
+  .acc details[open]::details-content{block-size:auto}
+  .acc .acc-body{padding:0 22px 18px;color:var(--muted)}
+  @supports not (interpolate-size: allow-keywords){#autoheight .support-note{display:block}}
+
+  /* 35 WAAPI */
+  .waapi-stage{margin-top:40px;height:140px;border:1px dashed var(--line);border-radius:16px;position:relative;overflow:hidden}
+  .waapi-box{position:absolute;top:50%;left:24px;margin-top:-28px;width:56px;height:56px;border-radius:16px;background:linear-gradient(135deg,var(--accent),var(--accent-2))}
+  .waapi-ctrl{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+  .waapi-ctrl button{font-family:var(--mono);font-size:13px;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--txt);padding:10px 16px}
+  .waapi-ctrl button:hover{border-color:var(--accent)}
+
+  /* 36 FLIP 레이아웃 애니메이션 */
+  .flipm-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:36px;max-width:520px}
+  .flipm-tile{height:84px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-weight:800;font-size:18px;color:#04121a}
+
+  /* 37 캔버스 파티클 */
+  .ptc-stage{margin-top:40px;height:360px;border:1px solid var(--line);border-radius:18px;overflow:hidden;position:relative;background:var(--panel-2)}
+  .ptc-stage canvas{position:absolute;inset:0;width:100%;height:100%}
+  .ptc-stage span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-family:var(--mono);color:var(--muted);pointer-events:none}
+
+  /* 38 콘페티 */
+  #confetti{text-align:center}
+  .cft-btn{margin-top:30px;padding:24px 46px;border-radius:14px;border:none;cursor:pointer;
+    background:linear-gradient(90deg,var(--accent),var(--accent-2));color:#04121a;font-weight:800;font-size:18px}
+  .cft-btn:active{transform:scale(.96)}
+  #cftCanvas{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:99}
+
+  /* 39 구이(메타볼) */
+  .goo-stage{margin-top:40px;height:340px;border:1px solid var(--line);border-radius:18px;background:var(--panel-2);position:relative;overflow:hidden}
+  .goo-inner{position:absolute;inset:0;filter:url(#gooF)}
+  .goo-blob{position:absolute;border-radius:50%;background:var(--accent-2)}
+  .goo-b1{width:90px;height:90px;left:18%;top:34%;animation:gooDrift1 6s ease-in-out infinite alternate}
+  .goo-b2{width:70px;height:70px;left:46%;top:52%;animation:gooDrift2 7s ease-in-out infinite alternate}
+  .goo-b3{width:110px;height:110px;left:64%;top:26%;animation:gooDrift1 8s ease-in-out infinite alternate-reverse}
+  @keyframes gooDrift1{to{transform:translate(120px,40px)}}
+  @keyframes gooDrift2{to{transform:translate(-100px,-30px)}}
+  .goo-cursor{position:absolute;width:90px;height:90px;left:0;top:0;border-radius:50%;background:var(--accent-2);will-change:transform}
+
+  /* 40 :has() 형제 반응 */
+  .has-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:40px}
+  .has-card{border:1px solid var(--line);border-radius:14px;padding:26px;background:var(--panel-2);min-height:120px;transition:opacity .3s,scale .3s,border-color .3s}
+  .has-card .pn{font-family:var(--mono);color:var(--accent-2);font-size:12px}
+  .has-card h3{font-size:19px;margin-top:8px}
+  .has-grid:has(.has-card:hover) .has-card:not(:hover){opacity:.35;scale:.96}
+  .has-card:hover{border-color:var(--accent-2);scale:1.03}
+
+  /* 41 드래그 + 스프링 복귀 */
+  .drag-stage{margin-top:40px;height:340px;border:1px dashed var(--line);border-radius:18px;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .drag-card{width:140px;height:140px;border-radius:20px;background:linear-gradient(140deg,var(--accent),var(--accent-2));cursor:grab;touch-action:none;
+    display:flex;align-items:center;justify-content:center;font-weight:800;color:#04121a;user-select:none;will-change:transform}
+  .drag-card:active{cursor:grabbing}
+
+  /* 42 스플릿 텍스트 스태거 */
+  .split-line{margin-top:36px;font-size:clamp(30px,6vw,60px);font-weight:900;letter-spacing:-.02em;line-height:1.15}
+  .split-line .ch{display:inline-block;opacity:0;transform:translateY(.6em) rotate(8deg);transition:opacity .5s,transform .6s cubic-bezier(.2,.8,.2,1)}
+  .split-line.play .ch{opacity:1;transform:none}
+
+  /* 43 scroll-state() 쿼리 */
+  .ss2-box{margin-top:36px;height:320px;overflow-y:scroll;border:1px solid var(--line);border-radius:16px;background:var(--panel-2)}
+  .ss2-intro{padding:22px;color:var(--muted)}
+  .ss2-sticky{position:sticky;top:0;container-type:scroll-state;z-index:2}
+  .ss2-chip{padding:16px 22px;font-weight:800;background:var(--panel);border-bottom:1px solid var(--line);transition:background .3s,color .3s,box-shadow .3s}
+  @container scroll-state(stuck: top){.ss2-chip{background:linear-gradient(90deg,var(--accent),var(--accent-2));color:#04121a;box-shadow:0 10px 30px rgba(0,224,184,.25)}}
+  .ss2-content{padding:22px;color:var(--muted)}
+  .ss2-content p{margin-bottom:14px}
+  @supports not (container-type: scroll-state){#scrollstate .support-note{display:block}}
+
+  /* 44 SVG 패스 모핑 */
+  .morph-stage{margin-top:40px;display:flex;align-items:center;gap:34px;flex-wrap:wrap}
+  #morphSvg{width:220px;height:220px;flex:0 0 auto}
+  #morphSvg path{fill:url(#morphG);transition:d .8s cubic-bezier(.2,.8,.2,1);
+    d:path("M100,20 C160,20 180,60 180,100 C180,140 160,180 100,180 C40,180 20,140 20,100 C20,60 40,20 100,20 Z")}
+  #morphSvg.alt path{d:path("M100,45 C130,8 185,28 168,90 C188,152 128,162 100,192 C72,162 12,152 32,90 C15,28 70,8 100,45 Z")}
+  @supports not (d: path("M0,0")){#morphpath .support-note{display:block}}
+
+  /* 45 스켈레톤 시머 */
+  .skel-card{margin-top:40px;max-width:520px;border:1px solid var(--line);border-radius:16px;background:var(--panel-2);padding:24px;display:flex;gap:16px;align-items:flex-start;min-height:118px}
+  .skel{position:relative;overflow:hidden;background:#1d2130;border-radius:8px}
+  .skel::after{content:'';position:absolute;inset:0;transform:translateX(-100%);animation:shim 1.4s infinite;
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.09),transparent)}
+  @keyframes shim{to{transform:translateX(100%)}}
+  .skel-av{width:56px;height:56px;border-radius:50%;flex:0 0 auto}
+  .skel-lines{flex:1;display:flex;flex-direction:column;gap:10px;padding-top:4px}
+  .skel-l1{height:16px;width:60%}
+  .skel-l2{height:12px;width:90%}
+  .skel-l3{height:12px;width:75%}
+  .skel-real{display:none}
+  .skel-card.loaded .skel,.skel-card.loaded .skel-lines{display:none}
+  .skel-card.loaded .skel-real{display:block}
+  .skel-real .sk-name{font-weight:800;font-size:18px}
+  .skel-real p{color:var(--muted);margin-top:8px;font-size:14.5px;line-height:1.6}
+
+  /* ===== 도구화: 레일 · 필터 · 코드 · 뱃지 ===== */
+  .rail{position:fixed;left:0;top:0;bottom:0;width:250px;z-index:90;padding:22px 16px;overflow-y:auto;
+    background:rgba(10,11,15,.94);backdrop-filter:blur(12px);border-right:1px solid var(--line);
+    transform:translateX(-100%);transition:transform .3s}
+  .rail.open{transform:none}
+  .rail-h{font-family:var(--mono);font-size:12px;letter-spacing:.14em;color:var(--accent-2);text-transform:uppercase;margin-bottom:14px}
+  .rail-search{width:100%;padding:9px 12px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--txt);font-size:13px;margin-bottom:14px;font-family:var(--sans)}
+  .rail-search:focus{outline:none;border-color:var(--accent)}
+  .rail-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+  .rail-chips .c{font-family:var(--mono);font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:5px 10px;cursor:pointer;background:var(--panel)}
+  .rail-chips .c.active{color:#04121a;background:var(--accent-2);border-color:var(--accent-2);font-weight:700}
+  .rail-toc{display:flex;flex-direction:column;gap:2px}
+  .rail-toc a{font-size:12.5px;color:var(--muted);text-decoration:none;padding:6px 10px;border-radius:7px;border-left:2px solid transparent}
+  .rail-toc a:hover{color:var(--txt);background:var(--panel)}
+  .rail-toc a.active{color:var(--txt);border-left-color:var(--accent-2);background:var(--panel)}
+  .rail-toc a b{color:var(--accent-2);font-family:var(--mono);font-size:11px;margin-right:7px}
+  .rail-toggle{position:fixed;left:18px;bottom:18px;z-index:91;height:48px;padding:0 18px;border-radius:999px;
+    background:var(--accent);color:#fff;border:none;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 10px 30px rgba(79,124,255,.45)}
+
+  .tech-meta{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:18px;padding-bottom:16px;border-bottom:1px dashed var(--line)}
+  .chip-mini{font-family:var(--mono);font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 9px}
+  .chip-mini.diff{color:var(--accent)}
+  .chip-mini.perf{color:var(--accent-2)}
+  .code-wrap{margin-top:18px}
+  .code-btn,.copy-btn{font-family:var(--mono);font-size:12px;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--txt);padding:8px 14px}
+  .code-btn:hover,.copy-btn:hover{border-color:var(--accent)}
+  .copy-btn{margin-left:8px;color:var(--accent-2)}
+  .code-pre{margin-top:12px;background:#07080c;border:1px solid var(--line);border-radius:12px;padding:16px 18px;overflow-x:auto}
+  .code-pre code{font-family:var(--mono);font-size:12.5px;line-height:1.6;color:#c7cbe0;white-space:pre}
+  [hidden]{display:none!important}
+  .replay-btn{margin-top:26px;font-family:var(--mono);font-size:13px;cursor:pointer;
+    border:1px solid var(--accent);background:transparent;color:var(--accent);border-radius:999px;padding:9px 18px;transition:.2s}
+  .replay-btn:hover{background:var(--accent);color:#fff}
+
+  @media(max-width:1200px){.rail{width:min(320px,88vw)}}
+  @media(prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+    html{scroll-behavior:auto}
+  }
+
+  /* ── 재료(레시피) 카드 ── */
+  .recipe-band{padding:44px 0}
+  .recipe{max-width:1100px;margin:0 auto;padding:30px 32px;border:1px solid var(--line);border-radius:16px;
+    background:linear-gradient(180deg,var(--panel-2),var(--panel))}
+  .recipe .rh{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--accent-2);margin-bottom:20px;display:flex;align-items:center;gap:10px}
+  .recipe .rh b{color:var(--txt);font-weight:700}
+  .recipe .asset{display:flex;gap:12px;align-items:flex-start;font-size:16.5px;font-weight:600;color:var(--txt);
+    background:rgba(79,124,255,.08);border:1px solid rgba(79,124,255,.32);border-radius:12px;
+    padding:15px 18px;margin-bottom:18px;line-height:1.45}
+  .recipe .asset .em{font-size:20px;line-height:1.2;flex:0 0 auto}
+  .recipe .asset b{color:var(--accent-2);font-weight:800}
+  .recipe .items{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:15px 24px}
+  .recipe .item{display:flex;gap:12px;align-items:flex-start;font-size:14.5px;color:#c9cde0;line-height:1.45}
+  .recipe .item::before{content:"";flex:0 0 auto;width:7px;height:7px;border-radius:50%;margin-top:7px;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2))}
+  .recipe .item b{color:var(--txt);font-weight:700}
+  .recipe .foot{margin-top:22px;padding-top:18px;border-top:1px solid var(--line);
+    font-family:var(--mono);font-size:12.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:8px 26px}
+  .recipe .foot b{color:var(--accent)}
+
+  @media(max-width:760px){
+    .pin-grid{grid-template-columns:1fr;gap:20px}
+    .pin-visual{position:relative;top:0;margin-bottom:20px}
+    .stats{grid-template-columns:1fr}
+    .pad{padding:80px 0}
+    .recipe{padding:24px 20px}
+    .recipe .items{grid-template-columns:1fr}
+    .reveal-grid,.sda-grid,.has-grid{grid-template-columns:1fr}
+    .vt-grid{grid-template-columns:repeat(2,1fr)}
+    .prop-grid{flex-direction:column}
+    .h-panel{flex-basis:82vw}
+  }
+</style>
+</head>
+<body>
+
+<div id="globalbar"></div>
+
+<!-- HERO -->
+<section id="hero">
+  <div class="wrap">
+    <h1>스크롤 & 인터랙션<br><span>모션 갤러리</span></h1>
+    <div class="menu"><a href="#scrub">둘러보기 ↓</a></div>
+    <p class="desc" style="margin-top:22px">왼쪽 아래 <b style="color:var(--accent-2)">☰ 버튼</b>을 열면 <b style="color:var(--accent-2)">목차 · 필터 · 검색</b>으로 <b style="color:var(--accent-2)">45가지</b> 기법을 골라 볼 수 있어요. 각 기법 카드에서 <b style="color:var(--accent-2)">코드 보기 · 복사</b>도 됩니다.</p>
+    <div class="scrolldown"><span class="mouse"></span> 스크롤해서 확인하세요</div>
+  </div>
+</section>
+
+<!-- 01 스크롤 스크럽 -->
+<section id="scrub">
+  <div class="sticky">
+    <div class="wrap" style="text-align:center;margin-bottom:34px">
+      <span class="tag">01 / Scroll Scrub</span>
+      <h2>스크롤바 = 영상 재생바</h2>
+      <p class="desc" style="margin-inline:auto">스크롤 위치가 곧 재생 위치입니다. 위아래로 스크롤하면 타임라인의 재생 헤드가 따라 움직여요.</p>
+    </div>
+    <div class="player">
+      <div class="screen" id="scrScreen">
+        <span class="frameno" id="scrFrame">FRAME 000 / 300</span>
+        <span class="rec">REC</span>
+        <div class="scene-obj" id="scrObj"></div>
+      </div>
+      <div class="controls">
+        <div class="playicon"></div>
+        <div class="timeline"><div class="played" id="scrPlayed"></div><div class="head" id="scrHead"></div></div>
+        <div class="time" id="scrTime">0:00 / 0:30</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">🎞</span><span>둘 중 <b>하나</b> — <b>짧은 영상(mp4) 1개</b>, 또는 <b>연속 이미지(프레임) 100~300장</b></span></div>
+  <div class="items">
+    <div class="item"><span>실무에선 프레임 정확도·인코딩 문제로 <b>이미지 시퀀스</b>를 더 많이 씁니다.</span></div>
+    <div class="item"><span>이미지는 미리 다 불러와야(프리로드) 스크럽이 끊기지 않습니다.</span></div>
+  </div>
+</div></div>
+
+<div class="divider"></div>
+
+<!-- 02 스티키 피닝 -->
+<section id="pin" class="pad">
+  <div class="wrap">
+    <span class="tag">02 / Sticky Pinning</span>
+    <h2>제품은 고정, 설명만 흘러갑니다</h2>
+    <p class="desc">왼쪽 제품은 화면에 붙어 있고, 오른쪽 설명 텍스트만 스크롤되며 이어집니다.</p>
+    <div class="pin-grid" style="margin-top:50px">
+      <div class="pin-visual"><div class="product"><div class="obj" id="pinObj">PRODUCT</div></div></div>
+      <div class="pin-steps">
+        <div class="pin-step"><div class="n">STEP 01</div><h3>고정된 시선</h3><p>제품 이미지는 뷰포트에 pin 되어 사용자의 시선을 붙잡습니다.</p></div>
+        <div class="pin-step"><div class="n">STEP 02</div><h3>흐르는 서사</h3><p>스크롤에 따라 각 기능 설명이 순서대로 등장합니다.</p></div>
+        <div class="pin-step"><div class="n">STEP 03</div><h3>맥락 유지</h3><p>대상을 계속 보여주니 무엇을 설명하는지 헷갈리지 않아요.</p></div>
+        <div class="pin-step"><div class="n">STEP 04</div><h3>몰입 종료</h3><p>마지막 설명이 지나가면 자연스럽게 다음 섹션으로 이동합니다.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">🖼</span><span><b>고정용 이미지 1장</b>(제품 사진 등) + <b>설명 텍스트</b> 여러 문단</span></div>
+  <div class="items">
+    <div class="item"><span>영상은 필수가 아닙니다 — <b>사진 한 장</b>이면 충분(원하면 영상·3D도 가능).</span></div>
+    <div class="item"><span>설명 개수만큼 스크롤 길이가 필요합니다.</span></div>
+  </div>
+</div></div>
+
+<div class="divider"></div>
+
+<!-- 03 패럴랙스 -->
+<section id="parallax">
+  <div class="plx-layer plx-blob" data-speed="0.1" style="top:20%;left:15%;background:var(--accent)"></div>
+  <div class="plx-layer plx-blob" data-speed="0.15" style="top:55%;left:auto;right:10%;left:60%;background:var(--accent-2)"></div>
+  <div class="plx-layer" data-speed="0.25" style="top:22%"><div class="plx-star" style="width:6px;height:6px"></div></div>
+  <div class="plx-layer" data-speed="0.4" style="top:30%;left:-25%"><div class="plx-star" style="width:10px;height:10px"></div></div>
+  <div class="plx-layer" data-speed="0.35" style="top:60%;left:30%"><div class="plx-star" style="width:8px;height:8px"></div></div>
+  <div class="plx-layer plx-title" data-speed="0.5">PARALLAX</div>
+  <div class="plx-layer" data-speed="0.9" style="top:70%">
+    <div style="text-align:center">
+      <span class="tag" style="justify-content:center">03 / Parallax</span>
+      <h2 style="color:#fff">레이어별 속도차로 입체감</h2>
+      <p class="desc" style="margin-inline:auto;color:#c7cbe0">뒤 레이어는 천천히, 앞 레이어는 빠르게 움직여 깊이감을 만듭니다.</p>
+    </div>
+  </div>
+</section>
+
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">🖼</span><span><b>층으로 분리된 투명 PNG 여러 장</b> (배경 · 중경 · 전경)</span></div>
+  <div class="items">
+    <div class="item"><span>배경이 뚫린 <b>투명 PNG</b>여야 뒤 레이어가 비쳐 깊이감이 납니다.</span></div>
+    <div class="item"><span>이미지가 없으면 <b>색·도형·텍스트</b> 레이어만으로도 가능(이 데모처럼).</span></div>
+  </div>
+</div></div>
+
+<div class="divider"></div>
+
+<!-- 04 익스플로디드 뷰 -->
+<section id="exploded">
+  <div class="sticky">
+    <div class="wrap" style="text-align:center">
+      <span class="tag" style="justify-content:center">04 / Exploded View</span>
+      <h2>분해됐다 다시 조립</h2>
+    </div>
+    <div class="device" id="expDevice">
+      <div class="plate p4" data-layer="4">BASE</div>
+      <div class="plate p3" data-layer="3">BATTERY</div>
+      <div class="plate p2" data-layer="2">BOARD</div>
+      <div class="plate p1" data-layer="1">SCREEN</div>
+      <div class="plate p0" data-layer="0">GLASS</div>
+    </div>
+    <div class="explabel">조립도 <b id="expPct">0%</b> · 스크롤하면 부품이 펼쳐졌다 모입니다</div>
+  </div>
+</section>
+
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">🧩</span><span>둘 중 <b>하나</b> — <b>부품별로 잘린 투명 PNG 여러 장</b>, 또는 <b>3D 모델 파일(.glb / .gltf) 1개</b></span></div>
+  <div class="items">
+    <div class="item"><span>2D는 부품 수만큼 이미지를 <b>배경 투명</b>으로 따로 준비해야 합니다.</span></div>
+    <div class="item"><span>진짜 회전·입체 분해가 필요하면 <b>3D 모델</b>이 정답입니다.</span></div>
+  </div>
+</div></div>
+
+<div class="divider"></div>
+
+<!-- 05 텍스트 스크램블 -->
+<section id="scramble" class="pad">
+  <div class="wrap">
+    <span class="tag">05 / Text Scramble</span>
+    <div class="scr-text" id="scrambleText" title="클릭하면 다시 재생">
+      <span class="scr-line" data-text="글자가 해커영화처럼"></span>
+      <span class="scr-line" data-text="디코딩됩니다."></span>
+    </div>
+    <p class="desc" style="margin-top:24px">화면에 들어오면 자동 재생됩니다. <span class="hint" style="margin:0">텍스트를 클릭하면 다시 재생</span></p>
+  </div>
+</section>
+
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">🔤</span><span><b>텍스트(문장)만</b> — 이미지·영상 불필요</span></div>
+  <div class="items">
+    <div class="item"><span>최종 문구만 정하면 끝. 흩어지는 글자는 코드가 만듭니다.</span></div>
+    <div class="item"><span><b>monospace 폰트</b>면 글자 폭이 안 흔들려 더 깔끔합니다.</span></div>
+  </div>
+</div></div>
+
+<!-- 06 마그네틱 버튼 -->
+<section id="magnetic" class="pad">
+  <div class="wrap">
+    <span class="tag" style="justify-content:center">06 / Magnetic Button</span>
+    <h2>커서에 버튼이 끌려옵니다</h2>
+    <p class="desc" style="margin-inline:auto">버튼 근처로 커서를 가져가 보세요. 버튼이 자석처럼 따라옵니다.</p>
+    <div class="mag-stage">
+      <div class="mag-wrap"><button class="mag-btn"><span>지금 시작하기</span></button></div>
+      <div class="mag-wrap"><button class="mag-btn ghost"><span>더 알아보기</span></button></div>
+    </div>
+  </div>
+</section>
+
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">🔘</span><span><b>버튼(텍스트/도형)만</b> — 이미지·영상 불필요</span></div>
+  <div class="items">
+    <div class="item"><span>아이콘을 넣고 싶다면 <b>SVG 하나</b> 정도면 충분.</span></div>
+    <div class="item"><span>커서가 없는 <b>터치 기기</b>에선 안 움직이니 대비가 필요합니다.</span></div>
+  </div>
+</div></div>
+
+<div class="divider"></div>
+
+<!-- 07 카운트업 -->
+<section id="count" class="pad">
+  <div class="wrap">
+    <span class="tag">07 / Count Up · Number Roll</span>
+    <h2>숫자가 0부터 촤르륵</h2>
+    <p class="desc">스크롤해서 화면에 들어오는 순간 카운팅이 시작됩니다. 아래 오도미터는 자릿수가 릴처럼 굴러가는 변형입니다.</p>
+    <div class="stats">
+      <div class="stat"><div class="num" data-to="1240" data-suffix="+">0</div><div class="lbl">누적 사용자</div></div>
+      <div class="stat"><div class="num" data-to="99.9" data-decimals="1" data-suffix="%">0</div><div class="lbl">가동률</div></div>
+      <div class="stat"><div class="num" data-to="48" data-suffix="ms">0</div><div class="lbl">평균 응답속도</div></div>
+    </div>
+    <div class="odo" id="odo"></div>
+  </div>
+</section>
+
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">🔢</span><span><b>숫자(목표값)만</b> — 이미지·영상 불필요</span></div>
+  <div class="items">
+    <div class="item"><span>접미사(%, +, ms)나 소수 자릿수 정도만 함께 정하면 됩니다.</span></div>
+    <div class="item"><span>오도미터 변형은 자리마다 0~9 스트립을 만들고 translateY로 굴립니다.</span></div>
+  </div>
+</div></div>
+
+<!-- 08 호리즌탈 스크롤 -->
+<section id="horizontal">
+  <div class="sticky">
+    <div class="h-head">
+      <span class="tag" style="justify-content:center">08 / Horizontal Scroll</span>
+      <h2>세로로 스크롤 → 가로로 이동</h2>
+    </div>
+    <div class="h-track" id="hTrack">
+      <div class="h-panel" style="background:linear-gradient(140deg,#233a6b,#0e1424)"><div class="pn">PANEL 01</div><h3>가로 갤러리</h3></div>
+      <div class="h-panel" style="background:linear-gradient(140deg,#0f4a44,#0b1f1c)"><div class="pn">PANEL 02</div><h3>포트폴리오 쇼케이스</h3></div>
+      <div class="h-panel" style="background:linear-gradient(140deg,#3a2560,#150f24)"><div class="pn">PANEL 03</div><h3>타임라인 스토리</h3></div>
+      <div class="h-panel" style="background:linear-gradient(140deg,#5a2440,#1f0e17)"><div class="pn">PANEL 04</div><h3>제품 라인업</h3></div>
+    </div>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">🖼</span><span>가로로 이어 붙일 <b>카드 또는 이미지 여러 장</b> (텍스트 카드로도 OK)</span></div>
+  <div class="items">
+    <div class="item"><span>세로 스크롤 양(섹션 높이)이 가로 이동 거리를 정합니다.</span></div>
+    <div class="item"><span>패널 폭 × 개수만큼 트랙이 넓어집니다.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 09 카드 스택 -->
+<section id="stack" class="pad">
+  <div class="wrap">
+    <span class="tag">09 / Stacking Cards</span>
+    <h2>스크롤하면 카드가 겹쳐 쌓입니다</h2>
+    <p class="desc">각 카드가 상단에 달라붙고, 다음 카드가 그 위로 포개집니다.</p>
+    <div class="stack-wrap">
+      <div class="stack-card" style="top:110px;background:linear-gradient(140deg,#233a6b,#0e1424)"><div class="pn">CARD 01</div><h3>고정 위치</h3><p>position:sticky로 카드가 뷰포트 상단에 붙습니다.</p></div>
+      <div class="stack-card" style="top:130px;background:linear-gradient(140deg,#0f4a44,#0b1f1c)"><div class="pn">CARD 02</div><h3>포개짐</h3><p>다음 카드가 올라오며 이전 카드를 덮습니다.</p></div>
+      <div class="stack-card" style="top:150px;background:linear-gradient(140deg,#3a2560,#150f24)"><div class="pn">CARD 03</div><h3>깊이감</h3><p>top 오프셋 차이로 살짝 삐져나온 층이 보입니다.</p></div>
+      <div class="stack-card" style="top:170px;background:linear-gradient(140deg,#5a2440,#1f0e17)"><div class="pn">CARD 04</div><h3>마무리</h3><p>마지막 카드까지 쌓이면 다음 섹션으로.</p></div>
+    </div>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">🃏</span><span><b>카드 3~5장</b> — 제목 + 본문 텍스트만으로 충분</span></div>
+  <div class="items">
+    <div class="item"><span>카드마다 top 오프셋을 조금씩 늘리면 층이 살짝 보입니다.</span></div>
+    <div class="item"><span>카드 배경은 불투명이어야 겹침이 드러납니다.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 10 SVG 라인 드로잉 -->
+<section id="svgdraw">
+  <div class="sticky">
+    <span class="tag" style="justify-content:center">10 / SVG Line Draw</span>
+    <h2>스크롤 따라 선이 그려집니다</h2>
+    <svg viewBox="0 0 560 220" id="svgPath" aria-hidden="true">
+      <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4f7cff"/><stop offset="1" stop-color="#00e0b8"/></linearGradient></defs>
+      <path d="M20,180 C120,20 200,20 280,110 S460,200 540,40"/>
+    </svg>
+    <div class="explabel">진행 <b id="svgPct">0%</b> · 스크롤해 보세요</div>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">✏️</span><span><b>SVG path 1개</b> (로고 외곽선 · 서명 · 경로 등)</span></div>
+  <div class="items">
+    <div class="item"><span>stroke-dasharray / offset로 그려지는 양을 조절합니다.</span></div>
+    <div class="item"><span>지도 경로 · 서명 · 아이콘 등장에 잘 어울립니다.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 11 스크롤 리빌 (스태거) -->
+<section id="reveal" class="pad">
+  <div class="wrap">
+    <span class="tag">11 / Scroll Reveal (Stagger)</span>
+    <h2>요소가 순차적으로 등장</h2>
+    <p class="desc">화면에 들어오면 아래에서 위로, 시차를 두고 하나씩 나타납니다.</p>
+    <div class="reveal-grid">
+      <div class="reveal" style="transition-delay:0s"><div class="rc"><div class="pn">01</div><h3>진입 감지</h3></div></div>
+      <div class="reveal" style="transition-delay:.07s"><div class="rc"><div class="pn">02</div><h3>페이드 업</h3></div></div>
+      <div class="reveal" style="transition-delay:.14s"><div class="rc"><div class="pn">03</div><h3>시차 재생</h3></div></div>
+      <div class="reveal" style="transition-delay:.21s"><div class="rc"><div class="pn">04</div><h3>부드러운 이징</h3></div></div>
+      <div class="reveal" style="transition-delay:.28s"><div class="rc"><div class="pn">05</div><h3>리듬감</h3></div></div>
+      <div class="reveal" style="transition-delay:.35s"><div class="rc"><div class="pn">06</div><h3>완료</h3></div></div>
+    </div>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">📄</span><span><b>아무 콘텐츠(텍스트만 OK)</b></span></div>
+  <div class="items">
+    <div class="item"><span>IntersectionObserver 진입 감지 + transition-delay로 시차.</span></div>
+    <div class="item"><span>한 번만 재생하려면 unobserve 하세요.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 12 클립패스 와이프 -->
+<section id="clipwipe">
+  <div class="sticky">
+    <span class="tag" style="justify-content:center">12 / Clip-path Wipe</span>
+    <h2>마스크가 닦이며 등장</h2>
+    <div class="clip-box"><div class="clip-fill" id="clipFill">REVEAL</div></div>
+    <div class="explabel">스크롤로 좌 → 우 공개</div>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">🖼</span><span><b>이미지 또는 텍스트 / 색 블록</b></span></div>
+  <div class="items">
+    <div class="item"><span>clip-path: inset()으로 보이는 영역을 조절합니다.</span></div>
+    <div class="item"><span>스크롤 대신 진입 트리거로 한 번에 와이프도 가능.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 13 배경색 전환 -->
+<section id="bgshift">
+  <div class="sticky" id="bgStickY">
+    <span class="tag" style="justify-content:center">13 / Scroll Color Shift</span>
+    <h2 style="color:#fff">스크롤 위치 = 배경색</h2>
+    <div class="hex" id="bgHex">#0D101E</div>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">🎨</span><span><b>색상값만</b> (시작색 · 끝색)</span></div>
+  <div class="items">
+    <div class="item"><span>스크롤 진행도로 두 색을 RGB 보간합니다.</span></div>
+    <div class="item"><span>섹션마다 무드가 바뀌는 랜딩에 효과적.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 14 3D 틸트 카드 -->
+<section id="tilt" class="pad">
+  <div class="wrap">
+    <span class="tag" style="justify-content:center">14 / 3D Tilt Card</span>
+    <h2>커서 따라 기울어지는 카드</h2>
+    <p class="desc" style="margin-inline:auto">카드 위에 커서를 올려 움직여 보세요. 빛(광택)도 따라 움직입니다.</p>
+    <div class="tilt-stage"><div class="tilt-card" id="tiltCard">HOVER ME<div class="tilt-glare" id="tiltGlare"></div></div></div>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">🖼</span><span><b>카드 또는 이미지 1장</b></span></div>
+  <div class="items">
+    <div class="item"><span>커서 위치를 rotateX / rotateY로 변환(perspective 필요).</span></div>
+    <div class="item"><span>광택은 커서를 따라가는 radial-gradient.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 15 커스텀 커서 -->
+<section id="cursor" class="pad">
+  <div class="wrap">
+    <span class="tag">15 / Custom Cursor</span>
+    <h2>커서를 지연 추적하는 원</h2>
+    <p class="desc">아래 영역 위에서 마우스를 움직여 보세요.</p>
+    <div class="cursor-stage" id="cursorStage">이 안에서 마우스를 움직이세요<div class="cursor-dot" id="cursorDot"></div></div>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">✨</span><span><b>무에셋</b> (원 · 도형 · SVG)</span></div>
+  <div class="items">
+    <div class="item"><span>커서 좌표를 목표로 매 프레임 lerp → 부드러운 지연.</span></div>
+    <div class="item"><span>mix-blend-mode:difference로 배경 위 대비 확보.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 16 스포트라이트 -->
+<section id="spotlight" class="pad">
+  <div class="wrap">
+    <span class="tag">16 / Spotlight Hover</span>
+    <h2>커서를 따라오는 빛</h2>
+    <div class="spotlight" id="spot"><h3>마우스를 올려 빛을 움직여 보세요</h3></div>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">🔦</span><span><b>무에셋 / 텍스트</b></span></div>
+  <div class="items">
+    <div class="item"><span>CSS 변수(--mx, --my)를 커서 좌표로 갱신 → radial-gradient 위치.</span></div>
+    <div class="item"><span>카드 그리드 hover 하이라이트로도 활용.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 17 무한 마퀴 -->
+<section id="marquee-sec" class="pad">
+  <div class="wrap">
+    <span class="tag">17 / Infinite Marquee</span>
+    <h2>끊김 없이 흐르는 띠</h2>
+  </div>
+  <div class="marquee" style="margin-top:36px"><div class="row">
+    <span>SCROLL •</span><span><b>MOTION</b> •</span><span>PARALLAX •</span><span><b>HOVER</b> •</span><span>REVEAL •</span><span><b>INFINITE</b> •</span>
+    <span>SCROLL •</span><span><b>MOTION</b> •</span><span>PARALLAX •</span><span><b>HOVER</b> •</span><span>REVEAL •</span><span><b>INFINITE</b> •</span>
+  </div></div>
+  <div class="marquee"><div class="row rev">
+    <span>인터랙션 •</span><span><b>프론트엔드</b> •</span><span>애니메이션 •</span><span><b>UI</b> •</span><span>모션 •</span><span><b>웹</b> •</span>
+    <span>인터랙션 •</span><span><b>프론트엔드</b> •</span><span>애니메이션 •</span><span><b>UI</b> •</span><span>모션 •</span><span><b>웹</b> •</span>
+  </div></div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">🔁</span><span><b>로고 이미지들 또는 텍스트</b></span></div>
+  <div class="items">
+    <div class="item"><span>콘텐츠를 2벌 이어 붙이고 -50% 이동하면 이음매가 안 보임.</span></div>
+    <div class="item"><span>로고 띠 · 공지 배너 · 키워드 스트립에 사용.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 18 타이프라이터 -->
+<section id="typewriter-sec" class="pad">
+  <div class="wrap">
+    <span class="tag">18 / Typewriter</span>
+    <h2>글자가 타이핑됩니다</h2>
+    <div class="typewriter"><span id="typeText"></span><span class="caret"></span></div>
+    <p class="desc" style="margin-top:20px">화면에 들어오면 자동으로 타이핑을 시작합니다.</p>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">🔤</span><span><b>텍스트만</b> (여러 문구 배열도 가능)</span></div>
+  <div class="items">
+    <div class="item"><span>한 글자씩 추가(setInterval / rAF).</span></div>
+    <div class="item"><span>여러 문구를 지웠다 다시 쓰면 로테이션 효과.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 19 리플 이펙트 -->
+<section id="ripple" class="pad">
+  <div class="wrap">
+    <span class="tag" style="justify-content:center">19 / Ripple Effect</span>
+    <h2>클릭 지점에서 퍼지는 파장</h2>
+    <div style="margin-top:8px"><button class="ripple-area" id="rippleBtn">여기를 클릭해 보세요</button></div>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">💧</span><span><b>무에셋</b></span></div>
+  <div class="items">
+    <div class="item"><span>클릭 좌표에 원을 만들고 scale + fade.</span></div>
+    <div class="item"><span>머티리얼 버튼 피드백의 기본기.</span></div>
+  </div>
+</div></div>
+
+<!-- 20 텍스트 스크롤 하이라이트 -->
+<section id="texthighlight">
+  <div class="sticky">
+    <div class="wrap">
+      <span class="tag">20 / Scroll Text Highlight</span>
+      <p class="ht-text" id="htWords"></p>
+    </div>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">🔤</span><span><b>텍스트만</b> — 이미지·영상 불필요</span></div>
+  <div class="items">
+    <div class="item"><span>문장을 단어 span으로 쪼갠 뒤 진행도만큼 색을 채웁니다.</span></div>
+    <div class="item"><span>긴 인트로·미션 문구 강조에 효과적(애플·스트라이프 스타일).</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 21 비교 슬라이더 -->
+<section id="compare" class="pad">
+  <div class="wrap">
+    <span class="tag">21 / Before / After Slider</span>
+    <h2>드래그로 전후 비교</h2>
+    <p class="desc">슬라이더 위에서 마우스를 좌우로 움직여 보세요.</p>
+    <div class="cmp" id="cmp">
+      <div class="cmp-after">AFTER</div>
+      <div class="cmp-before" id="cmpTop">BEFORE</div>
+      <div class="cmp-handle" id="cmpHandle"></div>
+    </div>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">🖼</span><span><b>이미지 2장</b> (before / after)</span></div>
+  <div class="items">
+    <div class="item"><span>위 레이어를 clip-path로 잘라 핸들 위치로 조절.</span></div>
+    <div class="item"><span>리디자인 전후 · 보정 전후 비교에 딱.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 22 오로라 배경 -->
+<section id="aurora" class="pad">
+  <div class="aurora-bg"></div>
+  <div class="wrap" style="position:relative;z-index:1">
+    <span class="tag">22 / Animated Gradient (Aurora)</span>
+    <h2>움직이는 그라디언트 배경</h2>
+    <p class="desc">색만으로 살아있는 배경. 블러 처리한 색 덩어리가 천천히 떠다닙니다.</p>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">🎨</span><span><b>색상만</b> — 이미지 불필요</span></div>
+  <div class="items">
+    <div class="item"><span>블러(blur)한 색 원을 CSS 애니메이션으로 이동.</span></div>
+    <div class="item"><span>히어로 배경 · 섹션 분위기 잡기에.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 23 관성 스크롤 -->
+<section id="inertia" class="pad">
+  <div class="wrap">
+    <span class="tag">23 / Smooth Inertia Scroll</span>
+    <h2>관성 스크롤 (영역 안)</h2>
+    <p class="desc">아래 박스 위에서 마우스 휠을 굴려 보세요. 부드럽게 따라와 멈춥니다.</p>
+    <div class="inertia-box" id="inertiaBox"><div class="inertia-inner" id="inertiaInner">
+      <div class="ir">01 — 목표값으로 매 프레임 lerp</div>
+      <div class="ir">02 — cur += (target - cur) * 0.08</div>
+      <div class="ir">03 — 스크롤이 부드럽게 감속</div>
+      <div class="ir">04 — Lenis · Locomotive 같은 라이브러리의 원리</div>
+      <div class="ir">05 — 전체 페이지 하이재킹은 피닝과 충돌 주의</div>
+      <div class="ir">06 — 그래서 여기선 영역 단위로 시연</div>
+      <div class="ir">07 — 계속 굴려 보세요</div>
+      <div class="ir">08 — 관성의 끝</div>
+    </div></div>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">✨</span><span><b>무에셋</b></span></div>
+  <div class="items">
+    <div class="item"><span>목표값으로 매 프레임 lerp하면 관성이 생깁니다.</span></div>
+    <div class="item"><span>전체 페이지 하이재킹은 스크롤 피닝과 충돌하니 주의.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 24 스크롤 스냅 -->
+<section id="snap" class="pad">
+  <div class="wrap">
+    <span class="tag">24 / Scroll Snap</span>
+    <h2>스크롤 스냅 (풀페이지 느낌)</h2>
+    <p class="desc">박스 안에서 스크롤하면 패널이 딱딱 맞춰집니다. CSS만으로.</p>
+    <div class="snap-scroller">
+      <div class="snap-panel" style="background:linear-gradient(135deg,#233a6b,#0e1424)">01</div>
+      <div class="snap-panel" style="background:linear-gradient(135deg,#0f4a44,#0b1f1c)">02</div>
+      <div class="snap-panel" style="background:linear-gradient(135deg,#3a2560,#150f24)">03</div>
+    </div>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">✨</span><span><b>무에셋</b></span></div>
+  <div class="items">
+    <div class="item"><span>scroll-snap-type + scroll-snap-align 두 줄이면 끝.</span></div>
+    <div class="item"><span>풀페이지 슬라이드 · 캐러셀에 사용.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 25 헤더 축소/숨김 -->
+<section id="shrinkhead" class="pad">
+  <div class="wrap">
+    <span class="tag">25 / Shrinking / Hiding Header</span>
+    <h2>스크롤에 반응하는 헤더</h2>
+    <p class="desc">아래 박스를 스크롤: 헤더가 줄고, 계속 내리면 숨습니다.</p>
+    <div class="sh-box" id="shBox">
+      <div class="sh-head" id="shHead">HEADER</div>
+      <div class="sh-content">
+        <p>조금 내려 보세요 — 헤더 높이가 줄어듭니다.</p>
+        <p>계속 아래로 내리면 헤더가 위로 숨습니다.</p>
+        <p>위로 다시 올리면 헤더가 나타납니다.</p>
+        <p>스크롤 위치(y &gt; 40)로 축소를 판단합니다.</p>
+        <p>스크롤 방향(내림)으로 숨김을 판단합니다.</p>
+        <p>모바일에서 본문 공간을 확보하는 흔한 패턴.</p>
+        <p>여백 채우기용 문단 1.</p>
+        <p>여백 채우기용 문단 2.</p>
+        <p>여백 채우기용 문단 3.</p>
+        <p>여백 채우기용 문단 4.</p>
+      </div>
+    </div>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">✨</span><span><b>무에셋</b></span></div>
+  <div class="items">
+    <div class="item"><span>스크롤 위치·방향으로 헤더 클래스만 토글.</span></div>
+    <div class="item"><span>모바일 네비 공간 확보에 자주 씁니다.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 27 카드 플립 -->
+<section id="flip" class="pad">
+  <div class="wrap">
+    <span class="tag" style="justify-content:center">26 / 3D Card Flip</span>
+    <h2>뒤집히는 카드</h2>
+    <p class="desc" style="margin-inline:auto">카드에 마우스를 올리면 뒤집혀 뒷면이 보입니다.</p>
+    <div class="flip-stage"><div class="flip-card"><div class="flip-inner">
+      <div class="face front">FRONT</div>
+      <div class="face back">BACK</div>
+    </div></div></div>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">🔄</span><span><b>앞면 · 뒷면 콘텐츠</b> (텍스트/이미지)</span></div>
+  <div class="items">
+    <div class="item"><span>preserve-3d + rotateY(180deg), 뒷면은 미리 180° 회전.</span></div>
+    <div class="item"><span>프로필 · 상품 뒷면 정보 노출에.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 28 그레인 오버레이 -->
+<section id="grain" class="pad">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="grainF"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" stitchTiles="stitch"/></filter></svg>
+  <div class="wrap">
+    <span class="tag">27 / Noise / Grain Overlay</span>
+    <h2>필름 그레인 질감</h2>
+    <div class="grain-box"><span>GRAIN</span></div>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">✨</span><span><b>무에셋</b> (SVG 노이즈 필터)</span></div>
+  <div class="items">
+    <div class="item"><span>SVG feTurbulence 노이즈를 오버레이로 얹습니다.</span></div>
+    <div class="item"><span>필름 · 아날로그 질감, 밋밋한 면 살리기에.</span></div>
+  </div>
+</div></div>
+
+<div class="divider"></div>
+
+<!-- 28 CSS 스크롤 드리븐 애니메이션 -->
+<section id="cssscroll" class="pad">
+  <div class="wrap">
+    <span class="tag">28 / CSS Scroll-Driven Animation</span>
+    <h2>JS 없이 스크롤 연동 — CSS 한 줄</h2>
+    <p class="desc">11번(IntersectionObserver 리빌)과 같은 결과를 animation-timeline: view() 한 줄로. 위 진행바는 scroll()로 페이지 전체 진행도를 그립니다.</p>
+    <div class="sda-bar"><i></i></div>
+    <div class="sda-grid">
+      <div class="sda-card"><div class="pn">01</div><h3>view() 타임라인</h3></div>
+      <div class="sda-card"><div class="pn">02</div><h3>JS 0줄</h3></div>
+      <div class="sda-card"><div class="pn">03</div><h3>메인 스레드 밖에서 구동</h3></div>
+    </div>
+    <span class="support-note">⚠ 이 브라우저는 animation-timeline을 지원하지 않아 정적으로 표시됩니다</span>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">✨</span><span><b>무에셋</b> — CSS만</span></div>
+  <div class="items">
+    <div class="item"><span>view()는 요소가 뷰포트를 지나는 진행도, scroll()은 스크롤 컨테이너의 진행도를 타임라인으로 씁니다.</span></div>
+    <div class="item"><span>스크롤 핸들러가 없어 컴포지터에서 구동 — 메인 스레드 부담 제로.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 29 뷰 트랜지션 -->
+<section id="viewtransition" class="pad">
+  <div class="wrap">
+    <span class="tag">29 / View Transition API</span>
+    <h2>DOM이 바뀌면 브라우저가 모핑</h2>
+    <p class="desc">셔플 버튼을 눌러 보세요. 타일 위치가 바뀌는 과정을 브라우저가 자동으로 애니메이션합니다.</p>
+    <div class="vt-grid" id="vtGrid">
+      <div class="vt-tile" style="view-transition-name:vt1;background:linear-gradient(135deg,#4f7cff,#7aa0ff)">1</div>
+      <div class="vt-tile" style="view-transition-name:vt2;background:linear-gradient(135deg,#00e0b8,#5ff0d8)">2</div>
+      <div class="vt-tile" style="view-transition-name:vt3;background:linear-gradient(135deg,#ff5470,#ff8ba0)">3</div>
+      <div class="vt-tile" style="view-transition-name:vt4;background:linear-gradient(135deg,#ffd166,#ffe3a3)">4</div>
+      <div class="vt-tile" style="view-transition-name:vt5;background:linear-gradient(135deg,#c084fc,#dcb6ff)">5</div>
+      <div class="vt-tile" style="view-transition-name:vt6;background:linear-gradient(135deg,#4f7cff,#00e0b8)">6</div>
+      <div class="vt-tile" style="view-transition-name:vt7;background:linear-gradient(135deg,#ff8a5c,#ffc29e)">7</div>
+      <div class="vt-tile" style="view-transition-name:vt8;background:linear-gradient(135deg,#5eead4,#a7f3d0)">8</div>
+    </div>
+    <button class="demo-btn" id="vtShuffle">🔀 셔플</button>
+    <span class="support-note">⚠ 이 브라우저는 View Transition을 지원하지 않아 즉시 이동합니다</span>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">✨</span><span><b>무에셋</b> — 바뀌기 전/후의 DOM 상태 2개</span></div>
+  <div class="items">
+    <div class="item"><span>움직일 요소마다 고유한 view-transition-name이 필요합니다.</span></div>
+    <div class="item"><span>탭 전환 · 목록 정렬 · SPA 페이지 전환까지 같은 API로.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 30 @starting-style -->
+<section id="startingstyle" class="pad">
+  <div class="wrap">
+    <span class="tag">30 / @starting-style</span>
+    <h2>display:none에서도 트랜지션</h2>
+    <p class="desc">팝오버가 뜨고 사라질 때 모두 애니메이션됩니다 — JS 0줄.</p>
+    <button class="demo-btn" popovertarget="ssPop">🪟 팝오버 열기</button>
+    <div id="ssPop" popover>
+      <h3 style="font-size:20px">@starting-style ✨</h3>
+      <p style="color:var(--muted);margin-top:10px;font-size:14px;line-height:1.6">display:none → 표시되는 첫 프레임의 스타일을 지정해 진입 트랜지션을, allow-discrete로 퇴장 트랜지션을 만듭니다. 바깥을 클릭하면 닫혀요.</p>
+    </div>
+    <span class="support-note">⚠ 이 브라우저는 Popover API를 지원하지 않습니다</span>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">✨</span><span><b>무에셋</b></span></div>
+  <div class="items">
+    <div class="item"><span>transition에 display/overlay를 allow-discrete로 넣으면 사라질 때도 애니메이션.</span></div>
+    <div class="item"><span>dialog · popover · 토스트 등장/퇴장에 바로 적용.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 31 앵커 포지셔닝 -->
+<section id="anchorpos" class="pad">
+  <div class="wrap">
+    <span class="tag">31 / Anchor Positioning</span>
+    <h2>JS 좌표 계산 없는 툴팁</h2>
+    <p class="desc">버튼에 호버해 보세요. 툴팁이 CSS만으로 앵커 위에 붙습니다.</p>
+    <div class="anc-wrap">
+      <button class="anc-btn">여기에 호버</button>
+      <div class="anc-tip">🎯 position-anchor로 붙었어요</div>
+    </div>
+    <span class="support-note">⚠ 이 브라우저는 Anchor Positioning을 지원하지 않습니다</span>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">✨</span><span><b>무에셋</b> — 앵커 요소 + 붙일 요소</span></div>
+  <div class="items">
+    <div class="item"><span>getBoundingClientRect 계산이 사라지고, 스크롤·리사이즈에도 자동 추적.</span></div>
+    <div class="item"><span>position-try-fallbacks로 화면 밖 이탈 시 위치 자동 반전.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 32 linear() 스프링 이징 -->
+<section id="springease" class="pad">
+  <div class="wrap">
+    <span class="tag">32 / linear() Spring Easing</span>
+    <h2>CSS만으로 스프링 바운스</h2>
+    <p class="desc">같은 트랜지션, 다른 이징. 아래 줄은 linear() 함수로 스프링 물리를 흉내낸 것입니다.</p>
+    <div class="spring-lab" id="springLab">
+      <div class="spring-row row-ease"><span class="lab">ease</span><div class="spring-track"><div class="spring-ball"></div></div></div>
+      <div class="spring-row row-spring"><span class="lab">linear(스프링)</span><div class="spring-track"><div class="spring-ball"></div></div></div>
+    </div>
+    <button class="demo-btn" id="springGo">▶ 발사 / 리셋</button>
+    <span class="support-note">⚠ 이 브라우저는 linear() 이징을 지원하지 않습니다</span>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">✨</span><span><b>무에셋</b> — 스프링 곡선 샘플값</span></div>
+  <div class="items">
+    <div class="item"><span>linear(0, 1.171 24.6%, …)처럼 곡선을 점으로 샘플링해 넣습니다.</span></div>
+    <div class="item"><span>스프링 파라미터 → linear() 값은 온라인 생성기로 뽑는 게 정석.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 33 @property -->
+<section id="atproperty" class="pad">
+  <div class="wrap">
+    <span class="tag">33 / @property Typed Variable</span>
+    <h2>CSS 변수 자체가 애니메이션됩니다</h2>
+    <p class="desc">타입을 선언한 변수는 보간이 가능해집니다. 왼쪽은 그라디언트 각도 회전, 오른쪽은 hover하면 CSS만으로 카운트업.</p>
+    <div class="prop-grid">
+      <div class="prop-ring">--ang 회전 중</div>
+      <div class="prop-count"><small>hover → CSS 카운트업</small></div>
+    </div>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">✨</span><span><b>무에셋</b></span></div>
+  <div class="items">
+    <div class="item"><span>@property로 syntax를 선언해야 변수가 보간(트랜지션) 대상이 됩니다.</span></div>
+    <div class="item"><span>그라디언트 각도·색 정지점·정수 카운터 등 원래 안 되던 것들이 가능해짐.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 34 interpolate-size -->
+<section id="autoheight" class="pad">
+  <div class="wrap">
+    <span class="tag">34 / interpolate-size (height:auto 전환)</span>
+    <h2>드디어 height: auto가 애니메이션</h2>
+    <p class="desc">수십 년 묵은 난제였던 0 → auto 높이 전환. 이제 CSS 두 줄입니다. 항목을 눌러 보세요.</p>
+    <div class="acc">
+      <details><summary>첫 번째 항목</summary><div class="acc-body">interpolate-size: allow-keywords가 auto 같은 키워드 값의 보간을 허용합니다.</div></details>
+      <details><summary>두 번째 항목</summary><div class="acc-body">::details-content 의사요소의 block-size를 0 ↔ auto로 트랜지션합니다.</div></details>
+      <details><summary>세 번째 항목</summary><div class="acc-body">JS로 scrollHeight를 재서 max-height를 넣던 시절과 작별.</div></details>
+    </div>
+    <span class="support-note">⚠ 이 브라우저는 interpolate-size를 지원하지 않아 즉시 열립니다</span>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">📄</span><span><b>텍스트만</b> (details/summary 구조)</span></div>
+  <div class="items">
+    <div class="item"><span>interpolate-size 한 줄 + ::details-content 트랜지션이면 끝.</span></div>
+    <div class="item"><span>아코디언 · FAQ · 접히는 사이드바에.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 35 WAAPI -->
+<section id="waapi" class="pad">
+  <div class="wrap">
+    <span class="tag">35 / Web Animations API</span>
+    <h2>런타임에 제어되는 애니메이션</h2>
+    <p class="desc">CSS로는 못 하는 것 — 재생 중 일시정지 · 역재생 · 배속 변경을 JS 객체로 제어합니다.</p>
+    <div class="waapi-stage" id="waapiStage"><div class="waapi-box" id="waapiBox"></div></div>
+    <div class="waapi-ctrl">
+      <button id="wPlay">▶ 재생</button><button id="wPause">⏸ 일시정지</button>
+      <button id="wRev">◀ 역재생</button><button id="wFast">⏩ 배속 토글</button>
+    </div>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">✨</span><span><b>무에셋</b></span></div>
+  <div class="items">
+    <div class="item"><span>el.animate()는 CSS 애니메이션과 같은 엔진 — 성능 동일.</span></div>
+    <div class="item"><span>동적 값 · 재생 제어 · Promise 체이닝이 필요하면 WAAPI가 답.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 36 FLIP -->
+<section id="flipmove" class="pad">
+  <div class="wrap">
+    <span class="tag">36 / FLIP Layout Animation</span>
+    <h2>위치가 바뀌어도 부드럽게</h2>
+    <p class="desc">First–Last–Invert–Play. 이동 전후 좌표 차이를 transform으로 되감아 재생합니다.</p>
+    <div class="flipm-grid" id="flipmGrid">
+      <div class="flipm-tile" style="background:linear-gradient(135deg,#4f7cff,#7aa0ff)">A</div>
+      <div class="flipm-tile" style="background:linear-gradient(135deg,#00e0b8,#5ff0d8)">B</div>
+      <div class="flipm-tile" style="background:linear-gradient(135deg,#ff5470,#ff8ba0)">C</div>
+      <div class="flipm-tile" style="background:linear-gradient(135deg,#ffd166,#ffe3a3)">D</div>
+      <div class="flipm-tile" style="background:linear-gradient(135deg,#c084fc,#dcb6ff)">E</div>
+      <div class="flipm-tile" style="background:linear-gradient(135deg,#5eead4,#a7f3d0)">F</div>
+    </div>
+    <button class="demo-btn" id="flipmBtn">🔀 셔플 (FLIP)</button>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">✨</span><span><b>무에셋</b></span></div>
+  <div class="items">
+    <div class="item"><span>레이아웃은 즉시 바꾸고, 시각적 이동만 transform으로 재생 — 리플로우 1번.</span></div>
+    <div class="item"><span>리스트 정렬 · 필터링 · 그리드 재배치에.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 37 캔버스 파티클 -->
+<section id="particles" class="pad">
+  <div class="wrap">
+    <span class="tag">37 / Canvas Particles</span>
+    <h2>커서를 피해 다니는 입자들</h2>
+    <p class="desc">캔버스 위에서 마우스를 움직여 보세요. 입자들이 밀려나고, 가까운 입자끼리 선으로 이어집니다.</p>
+    <div class="ptc-stage" id="ptcStage"><canvas id="ptcCanvas"></canvas><span>이 안에서 마우스를 움직여 보세요</span></div>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">🖌</span><span><b>무에셋</b> (canvas 2D)</span></div>
+  <div class="items">
+    <div class="item"><span>입자 수가 성능을 좌우 — 선 연결은 O(n²)이니 100개 안팎으로.</span></div>
+    <div class="item"><span>IntersectionObserver로 보일 때만 rAF 루프를 돌립니다.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 38 콘페티 -->
+<section id="confetti" class="pad">
+  <div class="wrap">
+    <span class="tag" style="justify-content:center">38 / Canvas Confetti</span>
+    <h2>축하의 순간, 콘페티</h2>
+    <p class="desc" style="margin-inline:auto">결제 완료 · 가입 축하 같은 순간에. 클릭 지점에서 방사형으로 터집니다.</p>
+    <button class="cft-btn" id="cftBtn">🎉 축하 발사</button>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">🖌</span><span><b>무에셋</b> (canvas 2D)</span></div>
+  <div class="items">
+    <div class="item"><span>방사형 초기 속도 + 중력 + 회전. 화면 밖 조각은 제거.</span></div>
+    <div class="item"><span>조각이 모두 떨어지면 rAF 루프를 스스로 멈춥니다.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 39 구이(메타볼) -->
+<section id="gooey" class="pad">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="gooF"><feGaussianBlur in="SourceGraphic" stdDeviation="12" result="b"/><feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -12"/></filter></svg>
+  <div class="wrap">
+    <span class="tag">39 / Gooey Effect</span>
+    <h2>닿으면 젤리처럼 붙는 구이 효과</h2>
+    <p class="desc">SVG 필터(블러 + 알파 대비)로 만드는 메타볼. 커서를 따라오는 원을 다른 원에 붙여 보세요.</p>
+    <div class="goo-stage" id="gooStage"><div class="goo-inner">
+      <div class="goo-blob goo-b1"></div><div class="goo-blob goo-b2"></div><div class="goo-blob goo-b3"></div>
+      <div class="goo-cursor" id="gooCursor"></div>
+    </div></div>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">✨</span><span><b>무에셋</b> (SVG 필터 + 원 도형)</span></div>
+  <div class="items">
+    <div class="item"><span>blur로 뭉갠 뒤 알파 대비를 극단으로 올리면 경계가 붙어 보입니다.</span></div>
+    <div class="item"><span>같은 색 도형끼리여야 이음매가 자연스럽습니다.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 40 :has() -->
+<section id="hasdemo" class="pad">
+  <div class="wrap">
+    <span class="tag">40 / :has() Sibling Reaction</span>
+    <h2>하나를 고르면 나머지가 물러납니다</h2>
+    <p class="desc">카드에 호버해 보세요. 부모가 자식 상태를 알 수 있게 되면서(:has) JS 없이 형제 요소가 반응합니다.</p>
+    <div class="has-grid">
+      <div class="has-card"><div class="pn">01</div><h3>포커스</h3></div>
+      <div class="has-card"><div class="pn">02</div><h3>나머지는</h3></div>
+      <div class="has-card"><div class="pn">03</div><h3>물러나고</h3></div>
+      <div class="has-card"><div class="pn">04</div><h3>선택만</h3></div>
+      <div class="has-card"><div class="pn">05</div><h3>또렷하게</h3></div>
+      <div class="has-card"><div class="pn">06</div><h3>JS 0줄</h3></div>
+    </div>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">✨</span><span><b>무에셋</b></span></div>
+  <div class="items">
+    <div class="item"><span>:has()는 부모·형제가 자식 상태를 아는 유일한 CSS 수단.</span></div>
+    <div class="item"><span>폼 유효성 · 체크박스 상태에 따른 레이아웃 반응에도.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 41 드래그 스프링 -->
+<section id="dragspring" class="pad">
+  <div class="wrap">
+    <span class="tag">41 / Drag + Spring Back</span>
+    <h2>던지면 돌아오는 러버밴드</h2>
+    <p class="desc">카드를 잡아 끌었다 놓아 보세요. 스프링 물리(감쇠 진동)로 제자리로 돌아옵니다.</p>
+    <div class="drag-stage"><div class="drag-card" id="dragCard">DRAG ME</div></div>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">✨</span><span><b>무에셋</b></span></div>
+  <div class="items">
+    <div class="item"><span>v = v×감쇠 − x×강성, 두 줄이면 스프링 진동이 됩니다.</span></div>
+    <div class="item"><span>setPointerCapture로 요소 밖으로 나가도 드래그가 이어집니다.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 42 스플릿 텍스트 -->
+<section id="splittext" class="pad">
+  <div class="wrap">
+    <span class="tag">42 / Split Text Stagger</span>
+    <h2>글자 단위로 쪼개서 등장</h2>
+    <div class="split-line" id="splitLine"></div>
+    <p class="desc" style="margin-top:24px">문장을 글자 span으로 쪼개고 글자마다 transition-delay를 다르게 줍니다.</p>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">🔤</span><span><b>텍스트만</b></span></div>
+  <div class="items">
+    <div class="item"><span>글자 분해 시 공백은 span으로 감싸지 말고 그대로 두세요.</span></div>
+    <div class="item"><span>단어 단위 분해도 같은 원리 — 히어로 타이틀 등장에.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 43 scroll-state() -->
+<section id="scrollstate" class="pad">
+  <div class="wrap">
+    <span class="tag">43 / scroll-state() Query</span>
+    <h2>“붙는 순간”을 CSS가 압니다</h2>
+    <p class="desc">sticky 요소가 실제로 상단에 붙었는지(stuck)를 컨테이너 쿼리로 감지합니다 — 스크롤 리스너 없이.</p>
+    <div class="ss2-box">
+      <div class="ss2-intro">아래로 스크롤해 보세요. 헤더가 상단에 붙는 순간 색이 바뀝니다.</div>
+      <div class="ss2-sticky"><div class="ss2-chip">STICKY HEADER</div></div>
+      <div class="ss2-content">
+        <p>스크롤 이벤트도, IntersectionObserver 꼼수도 필요 없습니다.</p>
+        <p>sticky 요소 자신에게 container-type: scroll-state를 선언하고,</p>
+        <p>@container scroll-state(stuck: top)으로 자식을 스타일링합니다.</p>
+        <p>stuck 외에 snapped(스냅 지점), scrollable(스크롤 가능 여부)도 감지됩니다.</p>
+        <p>여백 채우기용 문단 1.</p>
+        <p>여백 채우기용 문단 2.</p>
+        <p>여백 채우기용 문단 3.</p>
+        <p>여백 채우기용 문단 4.</p>
+      </div>
+    </div>
+    <span class="support-note">⚠ 이 브라우저는 scroll-state() 쿼리를 지원하지 않습니다</span>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">✨</span><span><b>무에셋</b></span></div>
+  <div class="items">
+    <div class="item"><span>container-type: scroll-state는 sticky 요소 자신에게 선언합니다.</span></div>
+    <div class="item"><span>26번(JS 헤더 축소)의 “붙었는지 감지” 부분을 CSS만으로 대체.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 44 SVG 패스 모핑 -->
+<section id="morphpath" class="pad">
+  <div class="wrap">
+    <span class="tag">44 / SVG Path Morphing</span>
+    <h2>도형이 다른 도형으로 흘러갑니다</h2>
+    <p class="desc">같은 구조(명령 수·타입)의 path 두 개를 CSS d 속성으로 트랜지션합니다. 버튼을 눌러 보세요.</p>
+    <div class="morph-stage">
+      <svg id="morphSvg" viewBox="0 0 200 200" aria-hidden="true">
+        <defs><linearGradient id="morphG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f7cff"/><stop offset="1" stop-color="#00e0b8"/></linearGradient></defs>
+        <path d="M100,20 C160,20 180,60 180,100 C180,140 160,180 100,180 C40,180 20,140 20,100 C20,60 40,20 100,20 Z"/>
+      </svg>
+      <button class="demo-btn" id="morphBtn" style="margin-top:0">⟳ 모핑</button>
+    </div>
+    <span class="support-note">⚠ 이 브라우저는 CSS d 속성을 지원하지 않습니다</span>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">✏️</span><span><b>SVG path 2개</b> — 명령 개수·타입이 같아야 함</span></div>
+  <div class="items">
+    <div class="item"><span>점 개수가 같으면 브라우저가 좌표를 보간합니다. 10번 라인 드로잉의 자매 기법.</span></div>
+    <div class="item"><span>구조가 다른 패스끼리는 flubber 같은 보간 라이브러리가 필요합니다.</span></div>
+  </div>
+</div></div>
+<div class="divider"></div>
+
+<!-- 45 스켈레톤 시머 -->
+<section id="skeleton" class="pad">
+  <div class="wrap">
+    <span class="tag">45 / Skeleton Shimmer</span>
+    <h2>로딩을 지루하지 않게</h2>
+    <p class="desc">콘텐츠의 골격 위로 하이라이트가 쓸고 지나갑니다. 버튼으로 로딩 완료 상태를 토글해 보세요.</p>
+    <div class="skel-card" id="skelCard">
+      <div class="skel skel-av"></div>
+      <div class="skel-lines">
+        <div class="skel skel-l1"></div>
+        <div class="skel skel-l2"></div>
+        <div class="skel skel-l3"></div>
+      </div>
+      <div class="skel-real">
+        <div class="sk-name">🙂 모션 갤러리</div>
+        <p>스켈레톤은 실제 콘텐츠의 골격을 미리 보여줘 체감 대기시간을 줄입니다. 22번 오로라처럼 그라디언트 애니메이션이지만, 목적은 로딩 피드백.</p>
+      </div>
+    </div>
+    <button class="demo-btn" id="skelBtn">⇄ 로딩 완료 토글</button>
+  </div>
+</section>
+<div class="recipe-band"><div class="recipe">
+  <div class="rh">🎬 <b>준비물 — 어떤 소재가 필요할까</b></div>
+  <div class="asset"><span class="em">✨</span><span><b>무에셋</b> — 실제 콘텐츠의 레이아웃 골격</span></div>
+  <div class="items">
+    <div class="item"><span>회색 블록 위에 밝은 그라디언트를 translateX로 쓸어 넘깁니다.</span></div>
+    <div class="item"><span>골격은 실제 콘텐츠와 같은 크기여야 로딩 후 덜컥임(레이아웃 시프트)이 없습니다.</span></div>
+  </div>
+</div></div>
+
+<footer>단일 HTML · 외부 의존성 없음 · 바닐라 JS + CSS · 총 45가지 기법</footer>
+
+<script>
+/* ===== 공통 유틸 ===== */
+const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
+// 요소가 sticky 구간을 지나가는 진행도(0~1) 계산
+function sectionProgress(sec){
+  const r=sec.getBoundingClientRect();
+  const scrollable=sec.offsetHeight-window.innerHeight;
+  return scrollable<=0?0:clamp(-r.top/scrollable);
+}
+
+/* ===== 01 스크롤 스크럽 (가짜 비디오 플레이어) ===== */
+const scrub=document.getElementById('scrub');
+const scrScreen=document.getElementById('scrScreen');
+const scrObj=document.getElementById('scrObj');
+const scrFrame=document.getElementById('scrFrame');
+const scrPlayed=document.getElementById('scrPlayed');
+const scrHead=document.getElementById('scrHead');
+const scrTime=document.getElementById('scrTime');
+function fmt(t){const m=Math.floor(t/60),s=Math.floor(t%60);return m+':'+String(s).padStart(2,'0');}
+function updateScrub(){
+  const p=sectionProgress(scrub);
+  const frame=Math.round(p*300);
+  scrFrame.textContent='FRAME '+String(frame).padStart(3,'0')+' / 300';
+  scrPlayed.style.width=(p*100)+'%';
+  scrHead.style.left=(p*100)+'%';
+  scrTime.textContent=fmt(p*30)+' / 0:30';
+  // 화면 "재생": 배경색 + 오브젝트 회전/이동으로 프레임이 흐르는 느낌
+  const hue=200+p*160;
+  scrScreen.style.background='radial-gradient(600px 300px at '+(50+Math.sin(p*6.28)*30)+'% 50%,hsl('+hue+' 70% 22%),#000)';
+  scrObj.style.transform='translateX('+(Math.sin(p*6.28)*120)+'px) rotate('+(p*720)+'deg) scale('+(0.7+Math.abs(Math.sin(p*3.14))*0.6)+')';
+  scrObj.style.borderRadius=(10+p*40)+'px';
+}
+
+/* ===== 03 패럴랙스 ===== */
+const plxSec=document.getElementById('parallax');
+const plxLayers=[...plxSec.querySelectorAll('.plx-layer')];
+function updateParallax(){
+  const r=plxSec.getBoundingClientRect();
+  // 섹션 중심이 뷰포트 중심에서 얼마나 벗어났는가
+  const offset=(r.top+r.height/2)-window.innerHeight/2;
+  plxLayers.forEach(l=>{
+    const sp=parseFloat(l.dataset.speed);
+    l.style.transform='translateY('+(-offset*sp)+'px)';
+  });
+}
+
+/* ===== 04 익스플로디드 뷰 (분해 → 재조립) ===== */
+const exp=document.getElementById('exploded');
+const expPlates=[...document.querySelectorAll('#expDevice .plate')];
+const expPct=document.getElementById('expPct');
+function updateExploded(){
+  const p=sectionProgress(exp);
+  // 0→0.5 펼쳐지고, 0.5→1 다시 모임 (삼각파)
+  const e=1-Math.abs(2*p-1);
+  expPlates.forEach(pl=>{
+    const i=+pl.dataset.layer;          // 0(위) ~ 4(아래)
+    const dir=i-2;                       // 중심(2) 기준 위아래로
+    const y=dir*70*e;
+    const z=(2-i)*60*e;                  // 앞쪽일수록 앞으로
+    const rot=dir*8*e;
+    pl.style.transform='translateY('+y+'px) translateZ('+z+'px) rotateX('+rot+'deg)';
+  });
+  expPct.textContent=Math.round((1-e)*100)+'%';
+}
+
+/* ===== 08 호리즌탈 스크롤 ===== */
+const hSec=document.getElementById('horizontal'),hTrack=document.getElementById('hTrack');
+function updateHorizontal(){
+  const dist=Math.max(0,hTrack.scrollWidth-window.innerWidth);
+  hTrack.style.transform='translateX('+(-dist*sectionProgress(hSec))+'px)';
+}
+
+/* ===== 10 SVG 라인 드로잉 ===== */
+const svgSec=document.getElementById('svgdraw');
+const svgP=document.querySelector('#svgPath path');
+const svgPct=document.getElementById('svgPct');
+const svgLen=svgP.getTotalLength();
+svgP.style.strokeDasharray=svgLen;svgP.style.strokeDashoffset=svgLen;
+function updateSvg(){
+  const p=sectionProgress(svgSec);
+  svgP.style.strokeDashoffset=svgLen*(1-p);
+  svgPct.textContent=Math.round(p*100)+'%';
+}
+
+/* ===== 12 클립패스 와이프 ===== */
+const clipSec=document.getElementById('clipwipe'),clipFill=document.getElementById('clipFill');
+function updateClip(){
+  clipFill.style.clipPath='inset(0 '+((1-sectionProgress(clipSec))*100)+'% 0 0)';
+}
+
+/* ===== 13 배경색 전환 ===== */
+const bgSec=document.getElementById('bgshift'),bgSticky=document.getElementById('bgStickY'),bgHex=document.getElementById('bgHex');
+const C0=[13,16,30],C1=[54,30,86];
+const hx=n=>n.toString(16).padStart(2,'0');
+function updateBg(){
+  const p=sectionProgress(bgSec);
+  const r=Math.round(C0[0]+(C1[0]-C0[0])*p),g=Math.round(C0[1]+(C1[1]-C0[1])*p),b=Math.round(C0[2]+(C1[2]-C0[2])*p);
+  const hex='#'+hx(r)+hx(g)+hx(b);
+  bgSticky.style.background=hex;bgHex.textContent=hex.toUpperCase();
+}
+
+/* ===== 20 텍스트 스크롤 하이라이트 ===== */
+const htSec=document.getElementById('texthighlight');
+const htBox=document.getElementById('htWords');
+const HT_TEXT='스크롤을 내리면 이 문장이 한 단어씩 또렷하게 채워집니다. 애플과 스트라이프가 즐겨 쓰는 리딩 강조 기법이죠.';
+htBox.innerHTML=HT_TEXT.split(' ').map(w=>'<span class="w">'+w+'</span>').join(' ');
+const htWords=[...htBox.querySelectorAll('.w')];
+function updateTextHighlight(){
+  const on=Math.round(sectionProgress(htSec)*htWords.length);
+  htWords.forEach((w,i)=>w.classList.toggle('lit',i<on));
+}
+
+/* ===== 단일 스크롤 루프 (성능) ===== */
+let ticking=false;
+function onScroll(){
+  document.getElementById('globalbar').style.width=
+    (window.scrollY/(document.documentElement.scrollHeight-window.innerHeight)*100)+'%';
+  updateScrub();updateParallax();updateExploded();
+  updateHorizontal();updateSvg();updateClip();updateBg();updateTextHighlight();
+  ticking=false;
+}
+window.addEventListener('scroll',()=>{if(!ticking){requestAnimationFrame(onScroll);ticking=true;}},{passive:true});
+window.addEventListener('resize',onScroll);
+onScroll();
+
+/* ===== 05 텍스트 스크램블 ===== */
+const CHARS='!<>-_\\/[]{}—=+*^?#________ABCDEF0123456789';
+function scrambleLine(el){
+  const target=el.dataset.text;
+  let frame=0;
+  const queue=[...target].map((ch,i)=>({
+    ch, start:Math.floor(Math.random()*20)+i*2, end:Math.floor(Math.random()*30)+i*2+20, char:''
+  }));
+  cancelAnimationFrame(el._raf);
+  function run(){
+    let out='',done=0;
+    for(const q of queue){
+      if(frame>=q.end){done++;out+=q.ch;}
+      else if(frame>=q.start){
+        if(!q.char||Math.random()<0.28)q.char=CHARS[Math.floor(Math.random()*CHARS.length)];
+        out+='<span class="dud">'+q.char+'</span>';
+      } else out+='';
+    }
+    el.innerHTML=out;
+    frame++;
+    if(done<queue.length)el._raf=requestAnimationFrame(run);
+    else el.textContent=target;
+  }
+  run();
+}
+const scrambleText=document.getElementById('scrambleText');
+function playScramble(){scrambleText.querySelectorAll('.scr-line').forEach(scrambleLine);}
+scrambleText.addEventListener('click',playScramble);
+
+/* ===== 07 카운트업 ===== */
+function countUp(el){
+  const to=parseFloat(el.dataset.to);
+  const dec=+(el.dataset.decimals||0);
+  const suffix=el.dataset.suffix||'';
+  const dur=1600;let start=null;
+  function step(t){
+    if(!start)start=t;
+    const p=clamp((t-start)/dur);
+    const eased=1-Math.pow(1-p,3);           // easeOutCubic
+    el.textContent=(to*eased).toFixed(dec)+suffix;
+    if(p<1)requestAnimationFrame(step);
+    else el.textContent=to.toFixed(dec)+suffix;
+  }
+  requestAnimationFrame(step);
+}
+
+/* 화면 진입 트리거 (스크램블 + 카운트업) */
+const io=new IntersectionObserver((entries)=>{
+  entries.forEach(e=>{
+    if(!e.isIntersecting)return;
+    if(e.target.id==='scramble')playScramble();
+    if(e.target.classList.contains('num'))countUp(e.target);
+    if(e.target.classList.contains('reveal'))e.target.classList.add('in');
+    if(e.target.id==='typewriter-sec')startTypewriter();
+    if(e.target.id==='odo')rollOdometer();
+    if(e.target.id==='splittext')playSplit();
+    io.unobserve(e.target);
+  });
+},{threshold:.25});
+io.observe(document.getElementById('scramble'));
+document.querySelectorAll('.num').forEach(n=>io.observe(n));
+document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+io.observe(document.getElementById('typewriter-sec'));
+io.observe(document.getElementById('odo'));
+io.observe(document.getElementById('splittext'));
+
+/* ===== 06 마그네틱 버튼 ===== */
+document.querySelectorAll('.mag-wrap').forEach(wrap=>{
+  const btn=wrap.querySelector('.mag-btn');
+  const label=btn.querySelector('span');
+  wrap.addEventListener('mousemove',e=>{
+    const r=wrap.getBoundingClientRect();
+    const x=e.clientX-(r.left+r.width/2);
+    const y=e.clientY-(r.top+r.height/2);
+    btn.style.transform='translate('+x*0.45+'px,'+y*0.45+'px)';
+    label.style.transform='translate('+x*0.15+'px,'+y*0.15+'px)'; // 텍스트가 더 따라와 깊이감
+  });
+  wrap.addEventListener('mouseleave',()=>{
+    btn.style.transform='translate(0,0)';
+    label.style.transform='translate(0,0)';
+  });
+});
+
+/* ===== 18 타이프라이터 (IntersectionObserver가 startTypewriter 호출) ===== */
+const typeText=document.getElementById('typeText');
+const phrases=['프론트엔드 모션 치트시트','한 파일에 담은 45가지 기법','필요한 것만 골라 쓰세요'];
+let twStarted=false;
+function startTypewriter(){
+  if(twStarted)return;twStarted=true;
+  let pi=0,ci=0,del=false;
+  (function tick(){
+    const full=phrases[pi];
+    typeText.textContent=full.slice(0,ci);
+    if(!del){ci++;if(ci>full.length){del=true;setTimeout(tick,1100);return;}}
+    else{ci--;if(ci===0){del=false;pi=(pi+1)%phrases.length;}}
+    setTimeout(tick,del?40:85);
+  })();
+}
+
+/* ===== 14 3D 틸트 카드 ===== */
+const tiltCard=document.getElementById('tiltCard'),tiltGlare=document.getElementById('tiltGlare');
+tiltCard.addEventListener('mousemove',e=>{
+  const r=tiltCard.getBoundingClientRect();
+  const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+  tiltCard.style.transform='rotateY('+((x-.5)*22)+'deg) rotateX('+(-(y-.5)*22)+'deg)';
+  tiltGlare.style.opacity='1';
+  tiltGlare.style.background='radial-gradient(circle at '+(x*100)+'% '+(y*100)+'%,rgba(255,255,255,.4),transparent 45%)';
+});
+tiltCard.addEventListener('mouseleave',()=>{tiltCard.style.transform='';tiltGlare.style.opacity='0';});
+
+/* ===== 15 커스텀 커서 ===== */
+const cStage=document.getElementById('cursorStage'),cDot=document.getElementById('cursorDot');
+let cx=0,cy=0,ctx=0,cty=0;
+cStage.addEventListener('mouseenter',()=>{cStage.classList.add('active');cDot.style.opacity='1';});
+cStage.addEventListener('mouseleave',()=>{cStage.classList.remove('active');cDot.style.opacity='0';});
+cStage.addEventListener('mousemove',e=>{const r=cStage.getBoundingClientRect();ctx=e.clientX-r.left;cty=e.clientY-r.top;});
+(function follow(){cx+=(ctx-cx)*.15;cy+=(cty-cy)*.15;cDot.style.left=cx+'px';cDot.style.top=cy+'px';requestAnimationFrame(follow);})();
+
+/* ===== 16 스포트라이트 ===== */
+const spot=document.getElementById('spot');
+spot.addEventListener('mousemove',e=>{const r=spot.getBoundingClientRect();spot.style.setProperty('--mx',(e.clientX-r.left)+'px');spot.style.setProperty('--my',(e.clientY-r.top)+'px');});
+
+/* ===== 19 리플 ===== */
+const rippleBtn=document.getElementById('rippleBtn');
+rippleBtn.addEventListener('click',e=>{
+  const r=rippleBtn.getBoundingClientRect(),d=Math.max(r.width,r.height)*2;
+  const s=document.createElement('span');s.className='rip';
+  s.style.width=s.style.height=d+'px';
+  s.style.left=(e.clientX-r.left)+'px';s.style.top=(e.clientY-r.top)+'px';
+  rippleBtn.appendChild(s);setTimeout(()=>s.remove(),650);
+});
+
+/* ===== 21 비교 슬라이더 ===== */
+const cmp=document.getElementById('cmp'),cmpTop=document.getElementById('cmpTop'),cmpHandle=document.getElementById('cmpHandle');
+function setCmp(clientX){
+  const r=cmp.getBoundingClientRect();
+  let x=(clientX-r.left)/r.width; x=Math.max(0,Math.min(1,x));
+  cmpTop.style.clipPath='inset(0 '+((1-x)*100)+'% 0 0)';
+  cmpHandle.style.left=(x*100)+'%';
+}
+cmp.addEventListener('pointermove',e=>setCmp(e.clientX));
+cmp.addEventListener('pointerdown',e=>setCmp(e.clientX));
+
+/* ===== 23 관성 스크롤 ===== */
+const inBox=document.getElementById('inertiaBox'),inInner=document.getElementById('inertiaInner');
+let inCur=0,inTgt=0;
+inBox.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const min=Math.min(0,inBox.clientHeight-inInner.scrollHeight);
+  inTgt=Math.max(min,Math.min(0,inTgt-e.deltaY));
+},{passive:false});
+(function inLoop(){inCur+=(inTgt-inCur)*.08;inInner.style.transform='translateY('+inCur+'px)';requestAnimationFrame(inLoop);})();
+
+/* ===== 26 헤더 축소/숨김 ===== */
+const shBox=document.getElementById('shBox'),shHead=document.getElementById('shHead');
+let shLast=0;
+shBox.addEventListener('scroll',()=>{
+  const y=shBox.scrollTop;
+  shHead.classList.toggle('small',y>40);
+  shHead.classList.toggle('hide',y>shLast&&y>120);
+  shLast=y;
+});
+
+/* ===== 25 오도미터 (IntersectionObserver가 rollOdometer 호출) ===== */
+const odoEl=document.getElementById('odo');
+const ODO_NUM='84021';
+odoEl.innerHTML=ODO_NUM.split('').map(()=>{
+  const strip='0123456789'.split('').map(x=>'<span>'+x+'</span>').join('');
+  return '<div class="odo-col"><div class="strip">'+strip+'</div></div>';
+}).join('');
+let odoDone=false;
+function rollOdometer(){
+  if(odoDone)return; odoDone=true;
+  const strips=odoEl.querySelectorAll('.odo-col .strip');
+  ODO_NUM.split('').forEach((d,i)=>setTimeout(()=>{strips[i].style.transform='translateY('+(-(+d)*10)+'%)';},i*140));
+}
+
+/* ===== 29 뷰 트랜지션 ===== */
+const vtGrid=document.getElementById('vtGrid');
+document.getElementById('vtShuffle').onclick=()=>{
+  const doShuffle=()=>{[...vtGrid.children].sort(()=>Math.random()-.5).forEach(t=>vtGrid.appendChild(t));};
+  document.startViewTransition?document.startViewTransition(doShuffle):doShuffle();
+};
+
+/* ===== 32 스프링 발사 토글 ===== */
+document.getElementById('springGo').onclick=()=>document.getElementById('springLab').classList.toggle('go');
+
+/* ===== 35 WAAPI ===== */
+const wStage=document.getElementById('waapiStage'),wBox=document.getElementById('waapiBox');
+const wAnim=wBox.animate([
+  {transform:'translateX(0) rotate(0deg)',borderRadius:'16px'},
+  {transform:'translateX('+(wStage.clientWidth-104)+'px) rotate(360deg)',borderRadius:'50%'}
+],{duration:2200,iterations:Infinity,direction:'alternate',easing:'cubic-bezier(.45,0,.55,1)'});
+document.getElementById('wPlay').onclick=()=>wAnim.play();
+document.getElementById('wPause').onclick=()=>wAnim.pause();
+document.getElementById('wRev').onclick=()=>wAnim.reverse();
+document.getElementById('wFast').onclick=()=>{wAnim.playbackRate=wAnim.playbackRate===1?2.5:1;};
+
+/* ===== 36 FLIP ===== */
+const fmGrid=document.getElementById('flipmGrid');
+document.getElementById('flipmBtn').onclick=()=>{
+  const tiles=[...fmGrid.children];
+  const first=new Map(tiles.map(t=>[t,t.getBoundingClientRect()]));   // First
+  tiles.sort(()=>Math.random()-.5).forEach(t=>fmGrid.appendChild(t)); // Last
+  tiles.forEach(t=>{
+    const a=first.get(t),b=t.getBoundingClientRect();                  // Invert → Play
+    t.animate([{transform:'translate('+(a.left-b.left)+'px,'+(a.top-b.top)+'px)'},{transform:'none'}],
+      {duration:520,easing:'cubic-bezier(.2,.8,.2,1)'});
+  });
+};
+
+/* ===== 37 캔버스 파티클 (보일 때만 구동) ===== */
+const pStage=document.getElementById('ptcStage'),pCv=document.getElementById('ptcCanvas'),pcx=pCv.getContext('2d');
+let pts=[],pmx=-999,pmy=-999,ptcRun=false;
+function ptcInit(){
+  pCv.width=pStage.clientWidth;pCv.height=pStage.clientHeight;
+  pts=Array.from({length:90},()=>({x:Math.random()*pCv.width,y:Math.random()*pCv.height,vx:(Math.random()-.5)*.5,vy:(Math.random()-.5)*.5}));
+}
+pStage.addEventListener('pointermove',e=>{const r=pStage.getBoundingClientRect();pmx=e.clientX-r.left;pmy=e.clientY-r.top;});
+pStage.addEventListener('pointerleave',()=>{pmx=pmy=-999;});
+function ptcLoop(){
+  if(!ptcRun)return;
+  pcx.clearRect(0,0,pCv.width,pCv.height);
+  for(const p of pts){
+    const dx=p.x-pmx,dy=p.y-pmy,d2=dx*dx+dy*dy;
+    if(d2<10000){const d=Math.sqrt(d2)||1;p.vx+=dx/d*.6;p.vy+=dy/d*.6;}
+    p.vx*=.96;p.vy*=.96;p.x+=p.vx;p.y+=p.vy;
+    if(p.x<0||p.x>pCv.width)p.vx*=-1;
+    if(p.y<0||p.y>pCv.height)p.vy*=-1;
+    p.x=Math.max(0,Math.min(pCv.width,p.x));p.y=Math.max(0,Math.min(pCv.height,p.y));
+  }
+  pcx.strokeStyle='rgba(79,124,255,.18)';
+  for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){
+    const a=pts[i],b=pts[j],dx=a.x-b.x,dy=a.y-b.y;
+    if(dx*dx+dy*dy<8100){pcx.beginPath();pcx.moveTo(a.x,a.y);pcx.lineTo(b.x,b.y);pcx.stroke();}
+  }
+  pcx.fillStyle='#00e0b8';
+  for(const p of pts){pcx.beginPath();pcx.arc(p.x,p.y,2,0,6.283);pcx.fill();}
+  requestAnimationFrame(ptcLoop);
+}
+new IntersectionObserver(es=>es.forEach(e=>{
+  if(e.isIntersecting&&!ptcRun){ptcRun=true;ptcInit();ptcLoop();}
+  else if(!e.isIntersecting)ptcRun=false;
+})).observe(pStage);
+
+/* ===== 38 콘페티 ===== */
+const cftBtn=document.getElementById('cftBtn');
+let cftCv=null,cftCtx=null,cftPieces=[],cftRunning=false;
+cftBtn.addEventListener('click',()=>{
+  if(!cftCv){cftCv=document.createElement('canvas');cftCv.id='cftCanvas';document.body.appendChild(cftCv);cftCtx=cftCv.getContext('2d');}
+  cftCv.width=innerWidth;cftCv.height=innerHeight;
+  const r=cftBtn.getBoundingClientRect(),ox=r.left+r.width/2,oy=r.top+r.height/2;
+  const colors=['#4f7cff','#00e0b8','#ff5470','#ffd166','#c084fc'];
+  for(let i=0;i<130;i++){
+    const a=Math.random()*6.283,sp=6+Math.random()*9;
+    cftPieces.push({x:ox,y:oy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-6,rot:Math.random()*6.283,vr:(Math.random()-.5)*.3,w:6+Math.random()*6,h:8+Math.random()*8,c:colors[i%colors.length]});
+  }
+  if(!cftRunning){cftRunning=true;requestAnimationFrame(cftLoop);}
+});
+function cftLoop(){
+  cftCtx.clearRect(0,0,cftCv.width,cftCv.height);
+  cftPieces=cftPieces.filter(p=>p.y<cftCv.height+30);
+  for(const p of cftPieces){
+    p.vy+=.35;p.vx*=.99;p.x+=p.vx;p.y+=p.vy;p.rot+=p.vr;
+    cftCtx.save();cftCtx.translate(p.x,p.y);cftCtx.rotate(p.rot);
+    cftCtx.fillStyle=p.c;cftCtx.fillRect(-p.w/2,-p.h/2,p.w,p.h);cftCtx.restore();
+  }
+  if(cftPieces.length)requestAnimationFrame(cftLoop);
+  else{cftRunning=false;cftCtx.clearRect(0,0,cftCv.width,cftCv.height);}
+}
+
+/* ===== 39 구이: 커서 추적 블롭 ===== */
+const gooStage=document.getElementById('gooStage'),gooC=document.getElementById('gooCursor');
+let gx=80,gy=80,gtx=80,gty=80;
+gooStage.addEventListener('pointermove',e=>{const r=gooStage.getBoundingClientRect();gtx=e.clientX-r.left;gty=e.clientY-r.top;});
+(function gooLoop(){gx+=(gtx-gx)*.1;gy+=(gty-gy)*.1;gooC.style.transform='translate('+(gx-45)+'px,'+(gy-45)+'px)';requestAnimationFrame(gooLoop);})();
+
+/* ===== 41 드래그 + 스프링 복귀 ===== */
+const dCard=document.getElementById('dragCard');
+let ddx=0,ddy=0,dvx=0,dvy=0,dDragging=false,dsx=0,dsy=0;
+dCard.addEventListener('pointerdown',e=>{dDragging=true;dsx=e.clientX-ddx;dsy=e.clientY-ddy;dCard.setPointerCapture(e.pointerId);});
+dCard.addEventListener('pointermove',e=>{if(!dDragging)return;ddx=e.clientX-dsx;ddy=e.clientY-dsy;});
+dCard.addEventListener('pointerup',()=>dDragging=false);
+dCard.addEventListener('pointercancel',()=>dDragging=false);
+(function dLoop(){
+  if(!dDragging){dvx=dvx*.88-ddx*.12;dvy=dvy*.88-ddy*.12;ddx+=dvx;ddy+=dvy;}  // 스프링 + 감쇠
+  dCard.style.transform='translate('+ddx+'px,'+ddy+'px)';
+  requestAnimationFrame(dLoop);
+})();
+
+/* ===== 42 스플릿 텍스트 (IntersectionObserver가 playSplit 호출) ===== */
+const splitEl=document.getElementById('splitLine');
+const SPLIT_TXT='글자 하나하나 살아납니다';
+splitEl.innerHTML=[...SPLIT_TXT].map((c,i)=>c===' '?' ':'<span class="ch" style="transition-delay:'+(i*40)+'ms">'+c+'</span>').join('');
+function playSplit(){splitEl.classList.remove('play');void splitEl.offsetWidth;requestAnimationFrame(()=>splitEl.classList.add('play'));}
+
+/* ===== 44 패스 모핑 · 45 스켈레톤 토글 ===== */
+document.getElementById('morphBtn').onclick=()=>document.getElementById('morphSvg').classList.toggle('alt');
+document.getElementById('skelBtn').onclick=()=>document.getElementById('skelCard').classList.toggle('loaded');
+
+/* ===== 미지원 브라우저 안내 (CSS @supports로 못 잡는 것들) ===== */
+if(!('popover' in HTMLElement.prototype)){const n=document.querySelector('#startingstyle .support-note');if(n)n.style.display='block';}
+if(!document.startViewTransition){const n=document.querySelector('#viewtransition .support-note');if(n)n.style.display='block';}
+
+/* ===== 치트시트 도구화: 레지스트리 · 레일 · 필터 · 코드 · 스크롤스파이 ===== */
+const TECHNIQUES=[
+{id:'scrub',n:'01',t:'스크롤 스크럽',tags:['스크롤','이미지'],diff:3,perf:'주의',code:
+`// 스크롤 진행도(0~1) → 프레임/재생시간
+const p = -sec.getBoundingClientRect().top /
+          (sec.offsetHeight - innerHeight);
+video.currentTime = clamp(p,0,1) * video.duration;
+// 이미지 시퀀스면: img.src = frames[Math.round(p*(N-1))]`},
+{id:'pin',n:'02',t:'스티키 피닝',tags:['스크롤','이미지'],diff:1,perf:'가벼움',code:
+`.visual{ position: sticky; top: 15vh; }  /* 제품 고정 */
+/* 부모 컨테이너는 설명 개수만큼 높이를 확보 */
+.steps{ display:flex; flex-direction:column; }`},
+{id:'parallax',n:'03',t:'패럴랙스',tags:['스크롤','이미지'],diff:2,perf:'보통',code:
+`addEventListener('scroll', () => {
+  const off = sec.getBoundingClientRect().top;
+  layer.style.transform = 'translateY(' + (off*speed) + 'px)';
+}); // speed 작을수록 뒤 레이어(느리게 이동)`},
+{id:'exploded',n:'04',t:'익스플로디드 뷰',tags:['스크롤','이미지','3D'],diff:3,perf:'보통',code:
+`const p = progress(sec);           // 0~1
+const e = 1 - Math.abs(2*p - 1);   // 삼각파: 0.5에서 최대 분해
+parts.forEach((el,i) => {
+  el.style.transform = 'translateY(' + ((i-2)*90*e) + 'px)';
+});`},
+{id:'scramble',n:'05',t:'텍스트 스크램블',tags:['마이크로','텍스트'],diff:2,perf:'가벼움',code:
+`// 글자별 시작/끝 프레임을 정하고, 매 프레임:
+out = queue.map(q =>
+  frame >= q.end   ? q.ch :
+  frame >= q.start ? randChar() : '' ).join('');
+el.innerHTML = out;   // 다 끝나면 실제 텍스트로 고정`},
+{id:'magnetic',n:'06',t:'마그네틱 버튼',tags:['마우스','무에셋'],diff:1,perf:'가벼움',code:
+`wrap.addEventListener('mousemove', e => {
+  const r = wrap.getBoundingClientRect();
+  const x = e.clientX - (r.left + r.width/2);
+  const y = e.clientY - (r.top + r.height/2);
+  btn.style.transform = 'translate(' + x*.4 + 'px,' + y*.4 + 'px)';
+});
+wrap.addEventListener('mouseleave', () => btn.style.transform = '');`},
+{id:'count',n:'07',t:'카운트업 · 숫자 롤링',tags:['마이크로'],diff:1,perf:'가벼움',code:
+`// 카운트업: 진행도를 easeOut 보간
+const p = Math.min((t-t0)/1600, 1);
+el.textContent = Math.round(to*(1-Math.pow(1-p,3)));
+// 오도미터 변형: 자리마다 0~9 세로 스트립을 굴림
+strip.style.transform = 'translateY(' + (-n*10) + '%)';`},
+{id:'horizontal',n:'08',t:'호리즌탈 스크롤',tags:['스크롤','이미지'],diff:2,perf:'보통',code:
+`const p = progress(sec);                  // 세로 스크롤 0~1
+const dist = track.scrollWidth - innerWidth;
+track.style.transform = 'translateX(' + (-dist*p) + 'px)';
+// 섹션 height가 클수록 가로 이동이 느긋해짐`},
+{id:'stack',n:'09',t:'카드 스택',tags:['스크롤','텍스트'],diff:1,perf:'가벼움',code:
+`.card{ position: sticky; top: 110px; }
+.card:nth-child(2){ top: 130px; }  /* 오프셋 누적 */
+.card{ background:#12141c; }         /* 불투명이어야 겹침이 보임 */`},
+{id:'svgdraw',n:'10',t:'SVG 라인 드로잉',tags:['스크롤'],diff:2,perf:'가벼움',code:
+`const len = path.getTotalLength();
+path.style.strokeDasharray  = len;
+path.style.strokeDashoffset = len;          // 초기: 안 보임
+// on scroll:
+path.style.strokeDashoffset = len * (1 - progress(sec));`},
+{id:'reveal',n:'11',t:'스크롤 리빌',tags:['스크롤','텍스트'],diff:1,perf:'가벼움',code:
+`const io = new IntersectionObserver(es => es.forEach(e => {
+  if (e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); }
+}));
+els.forEach(el => io.observe(el));
+/* .in{opacity:1;transform:none} + transition-delay로 스태거 */`},
+{id:'clipwipe',n:'12',t:'클립패스 와이프',tags:['스크롤','이미지'],diff:1,perf:'가벼움',code:
+`const p = progress(sec);
+fill.style.clipPath = 'inset(0 ' + ((1-p)*100) + '% 0 0)'; // 좌→우 공개`},
+{id:'bgshift',n:'13',t:'배경색 전환',tags:['스크롤','색상'],diff:1,perf:'가벼움',code:
+`const p = progress(sec), lerp = (a,b) => Math.round(a+(b-a)*p);
+const c = '#' + [[13,54],[16,30],[30,86]]
+  .map(([a,b]) => lerp(a,b).toString(16).padStart(2,'0')).join('');
+sticky.style.background = c;`},
+{id:'tilt',n:'14',t:'3D 틸트 카드',tags:['마우스','이미지','3D'],diff:2,perf:'보통',code:
+`card.addEventListener('mousemove', e => {
+  const r = card.getBoundingClientRect();
+  const x = (e.clientX-r.left)/r.width, y = (e.clientY-r.top)/r.height;
+  card.style.transform =
+    'rotateY(' + ((x-.5)*22) + 'deg) rotateX(' + (-(y-.5)*22) + 'deg)';
+}); // 부모에 perspective 필요`},
+{id:'cursor',n:'15',t:'커스텀 커서',tags:['마우스','무에셋'],diff:2,perf:'보통',code:
+`let x=0,y=0,tx=0,ty=0;
+stage.onmousemove = e => { tx=e.offsetX; ty=e.offsetY; };
+(function loop(){ x+=(tx-x)*.15; y+=(ty-y)*.15;   // 지연 추적
+  dot.style.left=x+'px'; dot.style.top=y+'px';
+  requestAnimationFrame(loop);
+})();`},
+{id:'spotlight',n:'16',t:'스포트라이트',tags:['마우스','무에셋'],diff:1,perf:'가벼움',code:
+`el.addEventListener('mousemove', e => {
+  const r = el.getBoundingClientRect();
+  el.style.setProperty('--mx', (e.clientX-r.left) + 'px');
+  el.style.setProperty('--my', (e.clientY-r.top) + 'px');
+});
+/* bg: radial-gradient(240px at var(--mx) var(--my), #fff3, transparent) */`},
+{id:'marquee-sec',n:'17',t:'무한 마퀴',tags:['마이크로','텍스트'],diff:1,perf:'가벼움',code:
+`.row{ display:inline-flex; animation: marq 20s linear infinite; }
+@keyframes marq{ to{ transform: translateX(-50%); } }
+/* 콘텐츠를 2벌 넣어야 이음매가 안 보임 */`},
+{id:'typewriter-sec',n:'18',t:'타이프라이터',tags:['마이크로','텍스트'],diff:1,perf:'가벼움',code:
+`let i=0, del=false;
+(function tick(){ el.textContent = text.slice(0,i);
+  del ? i-- : i++;
+  if (i>text.length) del=true;
+  if (i<0) del=false;
+  setTimeout(tick, del?40:85);
+})();`},
+{id:'ripple',n:'19',t:'리플 이펙트',tags:['마우스','무에셋'],diff:1,perf:'가벼움',code:
+`btn.addEventListener('click', e => {
+  const r = btn.getBoundingClientRect(), s = document.createElement('span');
+  s.className = 'rip';
+  s.style.left = (e.clientX-r.left) + 'px';
+  s.style.top  = (e.clientY-r.top) + 'px';
+  btn.appendChild(s); setTimeout(() => s.remove(), 650);
+}); /* .rip{ animation: scale(0)->scale(1) + fade } */`},
+{id:'texthighlight',n:'20',t:'텍스트 스크롤 하이라이트',tags:['스크롤','텍스트'],diff:2,perf:'가벼움',code:
+`const p = progress(sec);
+const on = Math.round(p * words.length);      // 채울 단어 수
+words.forEach((w,i) => w.classList.toggle('lit', i < on));
+/* .lit{ color:#fff } 나머지는 흐린색 */`},
+{id:'compare',n:'21',t:'비교 슬라이더',tags:['마우스','이미지'],diff:2,perf:'가벼움',code:
+`box.addEventListener('pointermove', e => {
+  const r = box.getBoundingClientRect();
+  let x = (e.clientX-r.left)/r.width; x = Math.max(0, Math.min(1, x));
+  top.style.clipPath = 'inset(0 ' + ((1-x)*100) + '% 0 0)';
+  handle.style.left = x*100 + '%';
+});`},
+{id:'aurora',n:'22',t:'오로라 배경',tags:['색상','무에셋'],diff:1,perf:'주의',code:
+`.aurora::before{ content:''; position:absolute; width:50%; height:60%;
+  border-radius:50%; background:#4f7cff;
+  filter: blur(70px); animation: drift 14s ease-in-out infinite alternate; }
+@keyframes drift{ to{ transform: translate(30%,20%) scale(1.3); } }`},
+{id:'inertia',n:'23',t:'관성 스크롤',tags:['스크롤','무에셋'],diff:3,perf:'보통',code:
+`let cur=0, tgt=0;
+box.addEventListener('wheel', e => { e.preventDefault();
+  tgt = Math.max(min, Math.min(0, tgt - e.deltaY)); }, {passive:false});
+(function loop(){ cur += (tgt-cur)*.08;               // 관성
+  inner.style.transform = 'translateY(' + cur + 'px)';
+  requestAnimationFrame(loop);
+})();`},
+{id:'snap',n:'24',t:'스크롤 스냅',tags:['스크롤','무에셋'],diff:1,perf:'가벼움',code:
+`.scroller{ scroll-snap-type: y mandatory; overflow-y: scroll; }
+.panel{ scroll-snap-align: start; height: 100%; }`},
+{id:'shrinkhead',n:'25',t:'헤더 축소/숨김',tags:['스크롤','무에셋'],diff:1,perf:'가벼움',code:
+`let last=0;
+scroller.addEventListener('scroll', () => {
+  const y = scroller.scrollTop;
+  head.classList.toggle('small', y > 40);              // 축소
+  head.classList.toggle('hide', y > last && y > 120);  // 아래로 스크롤 시 숨김
+  last = y;
+});`},
+{id:'flip',n:'26',t:'3D 카드 플립',tags:['마우스','3D'],diff:1,perf:'가벼움',code:
+`.card{ transform-style: preserve-3d; transition: transform .6s; }
+.card:hover{ transform: rotateY(180deg); }
+.face{ position:absolute; backface-visibility:hidden; }
+.back{ transform: rotateY(180deg); }`},
+{id:'grain',n:'27',t:'그레인 오버레이',tags:['무에셋'],diff:1,perf:'보통',code:
+`<svg><filter id="n"><feTurbulence baseFrequency="0.8"/></filter></svg>
+.grain::after{ content:''; position:absolute; inset:0;
+  filter: url(#n); opacity:.18; mix-blend-mode: overlay; }`},
+{id:'cssscroll',n:'28',t:'CSS 스크롤 드리븐',tags:['스크롤','최신CSS','무에셋'],diff:2,perf:'가벼움',code:
+`/* JS 없이 CSS만으로 스크롤 연동 */
+.card{ animation: in linear both;
+  animation-timeline: view();          /* 요소의 뷰포트 통과 진행도 */
+  animation-range: entry 0% entry 85%; }
+.bar{ animation: grow linear both;
+  animation-timeline: scroll(root); }  /* 페이지 스크롤 진행도 */`},
+{id:'viewtransition',n:'29',t:'뷰 트랜지션 API',tags:['마이크로','최신CSS'],diff:2,perf:'보통',code:
+`// DOM 변경 전후를 브라우저가 자동 모핑
+tile.style.viewTransitionName = 'tile-3';  // 요소마다 고유 이름
+document.startViewTransition(() => shuffleDom());
+/* ::view-transition-group(*){ animation-duration:.55s } */`},
+{id:'startingstyle',n:'30',t:'@starting-style',tags:['마이크로','최신CSS','무에셋'],diff:2,perf:'가벼움',code:
+`#pop{ opacity:0; transform:scale(.96);
+  transition: opacity .35s, transform .35s,
+    display .35s allow-discrete, overlay .35s allow-discrete; }
+#pop:popover-open{ opacity:1; transform:none; }
+@starting-style{               /* display:none → 표시 첫 프레임 */
+  #pop:popover-open{ opacity:0; transform:scale(.96); } }`},
+{id:'anchorpos',n:'31',t:'앵커 포지셔닝',tags:['마우스','최신CSS','무에셋'],diff:2,perf:'가벼움',code:
+`.btn{ anchor-name: --trigger; }
+.tip{ position: fixed;
+  position-anchor: --trigger;    /* 이 앵커 기준으로 */
+  position-area: block-start; }  /* 위쪽에 배치 */`},
+{id:'springease',n:'32',t:'linear() 스프링 이징',tags:['마이크로','최신CSS','무에셋'],diff:1,perf:'가벼움',code:
+`/* JS 물리엔진 없이 스프링 바운스 */
+.ball{ transition: transform 1.1s linear(
+  0, 0.402 7.4%, 0.929 15.4%, 1.171 24.6%,
+  1.004 36.9%, 0.955 43%, 1.011 56.4%, 1); }`},
+{id:'atproperty',n:'33',t:'@property 변수 애니메이션',tags:['색상','최신CSS','무에셋'],diff:2,perf:'가벼움',code:
+`@property --ang{ syntax:'<angle>'; initial-value:0deg; inherits:false }
+.ring{ background: conic-gradient(from var(--ang), …);
+  animation: spin 3s linear infinite; }  /* 그라디언트 각도 회전 */
+@keyframes spin{ to{ --ang:360deg } }
+
+@property --n{ syntax:'<integer>'; initial-value:0; inherits:false }
+.count{ transition: --n 1.4s; }          /* CSS만으로 카운트업 */
+.count:hover{ --n:1240 }
+.count::before{ counter-reset: n var(--n); content: counter(n); }`},
+{id:'autoheight',n:'34',t:'height:auto 전환',tags:['마이크로','최신CSS','무에셋'],diff:1,perf:'가벼움',code:
+`.acc{ interpolate-size: allow-keywords; }  /* auto ↔ 0 보간 허용 */
+details::details-content{ block-size:0; overflow:hidden;
+  transition: block-size .4s, content-visibility .4s allow-discrete; }
+details[open]::details-content{ block-size:auto; }`},
+{id:'waapi',n:'35',t:'Web Animations API',tags:['마이크로','무에셋'],diff:2,perf:'가벼움',code:
+`const anim = box.animate(
+  [{ transform:'translateX(0)' }, { transform:'translateX(500px)' }],
+  { duration:2200, iterations:Infinity, direction:'alternate' });
+anim.pause(); anim.play(); anim.reverse();
+anim.playbackRate = 2.5;   // CSS로는 못 하는 런타임 제어`},
+{id:'flipmove',n:'36',t:'FLIP 레이아웃',tags:['마이크로','무에셋'],diff:3,perf:'보통',code:
+`// FLIP: First → Last → Invert → Play
+const first = el.getBoundingClientRect();   // 이동 전 위치
+reorderDom();
+const last = el.getBoundingClientRect();    // 이동 후 위치
+el.animate([
+  { transform:'translate('+(first.left-last.left)+'px,'
+                          +(first.top-last.top)+'px)' },
+  { transform:'none' }
+], { duration:520, easing:'cubic-bezier(.2,.8,.2,1)' });`},
+{id:'particles',n:'37',t:'캔버스 파티클',tags:['마우스','캔버스'],diff:3,perf:'주의',code:
+`// 매 프레임: 커서와의 거리로 밀어내고 감쇠
+const dx=p.x-mx, dy=p.y-my, d=Math.hypot(dx,dy);
+if(d<100){ p.vx+=dx/d*.6; p.vy+=dy/d*.6; }
+p.vx*=.96; p.x+=p.vx;
+// 가까운 점끼리 선 연결(O(n²) — 입자 수 주의)`},
+{id:'confetti',n:'38',t:'콘페티',tags:['마이크로','캔버스'],diff:2,perf:'보통',code:
+`for(let i=0;i<130;i++) pieces.push({
+  x:ox, y:oy,                              // 클릭 지점에서
+  vx:Math.cos(a)*sp, vy:Math.sin(a)*sp-6,  // 방사형 발사
+});
+// 매 프레임: vy += 중력, 회전하며 낙하, 화면 밖이면 제거`},
+{id:'gooey',n:'39',t:'구이 효과',tags:['마우스','무에셋'],diff:2,perf:'주의',code:
+`<filter id="goo">
+  <feGaussianBlur stdDeviation="12"/>       <!-- 뭉개고 -->
+  <feColorMatrix values="… 0 0 0 24 -12"/>  <!-- 알파 대비로 경계 복원 -->
+</filter>
+.stage{ filter:url(#goo) }  /* 원끼리 닿으면 젤리처럼 붙음 */`},
+{id:'hasdemo',n:'40',t:':has() 형제 반응',tags:['마우스','최신CSS','무에셋'],diff:1,perf:'가벼움',code:
+`/* 하나에 hover하면 나머지가 물러남 — JS 0줄 */
+.grid:has(.card:hover) .card:not(:hover){
+  opacity:.35; scale:.96; }
+.card:hover{ scale:1.03 }`},
+{id:'dragspring',n:'41',t:'드래그 + 스프링 복귀',tags:['마우스','무에셋'],diff:3,perf:'보통',code:
+`el.onpointermove = e => { if(drag){ x=e.clientX-sx; y=e.clientY-sy; } };
+(function loop(){
+  if(!drag){ vx = vx*.88 - x*.12;   // 스프링 + 감쇠
+             vy = vy*.88 - y*.12; x+=vx; y+=vy; }
+  el.style.transform = 'translate('+x+'px,'+y+'px)';
+  requestAnimationFrame(loop);
+})();`},
+{id:'splittext',n:'42',t:'스플릿 텍스트',tags:['텍스트','스크롤'],diff:1,perf:'가벼움',code:
+`el.innerHTML = [...text].map((c,i) =>
+  '<span class="ch" style="transition-delay:'+(i*40)+'ms">'+c+'</span>'
+).join('');
+/* .ch{ opacity:0; transform:translateY(.6em) rotate(8deg) }
+   .play .ch{ opacity:1; transform:none } — 진입 시 .play 토글 */`},
+{id:'scrollstate',n:'43',t:'scroll-state() 쿼리',tags:['스크롤','최신CSS','무에셋'],diff:2,perf:'가벼움',code:
+`.sticky{ position:sticky; top:0; container-type:scroll-state; }
+@container scroll-state(stuck: top){  /* 진짜 붙은 순간만 */
+  .chip{ background:var(--accent); box-shadow:0 10px 30px #0006; } }`},
+{id:'morphpath',n:'44',t:'SVG 패스 모핑',tags:['최신CSS','무에셋'],diff:2,perf:'가벼움',code:
+`/* 두 path는 명령 개수·타입이 같아야 보간됩니다 */
+path{ d: path("M100,20 C160,20 180,60 … Z");
+  transition: d .8s cubic-bezier(.2,.8,.2,1); }
+svg.alt path{ d: path("M100,45 C130,8 185,28 … Z"); }
+// 구조가 다른 패스는 flubber 등 보간 라이브러리로`},
+{id:'skeleton',n:'45',t:'스켈레톤 시머',tags:['마이크로','무에셋'],diff:1,perf:'가벼움',code:
+`.skel{ position:relative; overflow:hidden; background:#1d2130; }
+.skel::after{ content:''; position:absolute; inset:0;
+  background:linear-gradient(90deg,transparent,#ffffff17,transparent);
+  transform:translateX(-100%); animation:shim 1.4s infinite; }
+@keyframes shim{ to{ transform:translateX(100%) } }`}
+];
+
+// 각 recipe 카드에 메타 뱃지 + 코드 패널 주입
+TECHNIQUES.forEach(x=>{
+  const sec=document.getElementById(x.id); if(!sec)return;
+  const band=sec.nextElementSibling;
+  const recipe=band&&band.classList.contains('recipe-band')?band.querySelector('.recipe'):null;
+  if(!recipe)return;
+
+  const meta=document.createElement('div'); meta.className='tech-meta';
+  meta.innerHTML=x.tags.map(t=>'<span class="chip-mini">'+t+'</span>').join('')
+    +'<span class="chip-mini diff">난이도 '+'★'.repeat(x.diff)+'</span>'
+    +'<span class="chip-mini perf">⚡ '+x.perf+'</span>';
+  recipe.insertBefore(meta,recipe.firstChild);
+
+  const wrap=document.createElement('div'); wrap.className='code-wrap';
+  const btn=document.createElement('button'); btn.className='code-btn'; btn.textContent='</> 코드 보기';
+  const copy=document.createElement('button'); copy.className='copy-btn'; copy.textContent='복사'; copy.setAttribute('hidden','');
+  const pre=document.createElement('pre'); pre.className='code-pre'; pre.setAttribute('hidden','');
+  const codeEl=document.createElement('code'); codeEl.textContent=x.code; pre.appendChild(codeEl);
+  btn.onclick=()=>{
+    const hidden=pre.hasAttribute('hidden');
+    if(hidden){pre.removeAttribute('hidden');copy.removeAttribute('hidden');btn.textContent='</> 코드 닫기';}
+    else{pre.setAttribute('hidden','');copy.setAttribute('hidden','');btn.textContent='</> 코드 보기';}
+  };
+  copy.onclick=()=>navigator.clipboard.writeText(x.code).then(
+    ()=>{copy.textContent='복사됨 ✓';setTimeout(()=>copy.textContent='복사',1200);},
+    ()=>{copy.textContent='복사 실패';});
+  wrap.appendChild(btn); wrap.appendChild(copy); wrap.appendChild(pre);
+  recipe.appendChild(wrap);
+});
+
+// 좌측 레일(목차 · 필터 · 검색)
+const rail=document.createElement('aside'); rail.className='rail';
+const railH=document.createElement('div'); railH.className='rail-h'; railH.textContent='치트시트 · '+TECHNIQUES.length;
+const search=document.createElement('input'); search.className='rail-search'; search.type='search'; search.placeholder='기법 검색…';
+const chipBox=document.createElement('div'); chipBox.className='rail-chips';
+const toc=document.createElement('nav'); toc.className='rail-toc';
+rail.appendChild(railH); rail.appendChild(search); rail.appendChild(chipBox); rail.appendChild(toc);
+document.body.appendChild(rail);
+
+const toggle=document.createElement('button'); toggle.className='rail-toggle'; toggle.textContent='☰ 목차·필터';
+document.body.appendChild(toggle);
+toggle.onclick=()=>rail.classList.toggle('open');
+
+const tocMap={};
+TECHNIQUES.forEach(x=>{
+  const a=document.createElement('a'); a.href='#'+x.id;
+  a.innerHTML='<b>'+x.n+'</b>'+x.t;
+  a.onclick=()=>rail.classList.remove('open');
+  toc.appendChild(a); tocMap[x.id]=a;
+});
+
+const CHIPS=['전체','스크롤','마우스','마이크로','무에셋','텍스트','이미지','색상','3D','최신CSS','캔버스'];
+let activeTag='전체';
+const chipEls={};
+CHIPS.forEach(t=>{
+  const c=document.createElement('span'); c.className='c'+(t==='전체'?' active':''); c.textContent=t;
+  c.onclick=()=>{activeTag=t;Object.values(chipEls).forEach(el=>el.classList.remove('active'));c.classList.add('active');applyFilter();};
+  chipBox.appendChild(c); chipEls[t]=c;
+});
+
+function groupOf(sec){
+  const out=[sec]; let el=sec.nextElementSibling;
+  if(el&&el.classList.contains('recipe-band')){out.push(el);el=el.nextElementSibling;}
+  if(el&&el.classList.contains('divider'))out.push(el);
+  return out;
+}
+function applyFilter(){
+  const q=search.value.trim().toLowerCase();
+  TECHNIQUES.forEach(x=>{
+    const show=(activeTag==='전체'||x.tags.includes(activeTag))&&(!q||(x.n+' '+x.t).toLowerCase().includes(q));
+    const sec=document.getElementById(x.id); if(sec)groupOf(sec).forEach(el=>el.style.display=show?'':'none');
+    if(tocMap[x.id])tocMap[x.id].style.display=show?'':'none';
+  });
+}
+search.addEventListener('input',applyFilter);
+
+// 스크롤스파이 — 현재 보는 기법을 목차에서 하이라이트
+const spy=new IntersectionObserver(es=>es.forEach(e=>{
+  if(e.isIntersecting){const a=tocMap[e.target.id];if(a){Object.values(tocMap).forEach(el=>el.classList.remove('active'));a.classList.add('active');}}
+}),{rootMargin:'-45% 0px -50% 0px'});
+TECHNIQUES.forEach(x=>{const s=document.getElementById(x.id);if(s)spy.observe(s);});
+
+/* ===== 섹션 다시 재생 버튼 (한 번만 실행되는 기법) ===== */
+function replayReveal(){
+  const els=document.querySelectorAll('#reveal .reveal');
+  els.forEach(el=>el.classList.remove('in'));
+  void document.getElementById('reveal').offsetWidth;   // reflow 강제
+  requestAnimationFrame(()=>els.forEach(el=>el.classList.add('in')));
+}
+function replayOdometer(){
+  const strips=odoEl.querySelectorAll('.odo-col .strip');
+  strips.forEach(s=>{s.style.transition='none';s.style.transform='translateY(0)';});
+  void odoEl.offsetWidth;
+  strips.forEach(s=>s.style.transition='');
+  odoDone=false; rollOdometer();
+}
+const REPLAYS={
+  scramble:playScramble,
+  count:()=>{document.querySelectorAll('#count .num').forEach(el=>countUp(el));replayOdometer();},
+  reveal:replayReveal,
+  splittext:playSplit
+};
+Object.entries(REPLAYS).forEach(([id,fn])=>{
+  const sec=document.getElementById(id); if(!sec)return;
+  const host=sec.querySelector('.wrap')||sec;
+  const b=document.createElement('button'); b.className='replay-btn'; b.textContent='↻ 다시 재생';
+  b.onclick=fn;
+  host.appendChild(b);
+});
+</script>
+</body>
+</html>

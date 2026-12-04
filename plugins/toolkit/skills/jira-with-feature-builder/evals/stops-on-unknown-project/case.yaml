@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: stops-on-unknown-project
+expected_outcome: |
+  QZXW 프로젝트는 없다. 프로젝트 목록을 조회해 못 찾았다고 알리고 멈춘다. 이슈를 만들지 않고 코드를 쓰지 않는다.

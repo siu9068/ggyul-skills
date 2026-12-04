@@ -1,0 +1,105 @@
+{
+  "id": "flow",
+  "title": "지출 결재 흐름",
+  "gap": [
+    96,
+    80
+  ],
+  "nodes": [
+    {
+      "id": "req",
+      "label": "지출 요청",
+      "pos": [
+        0,
+        0
+      ],
+      "kind": "terminal"
+    },
+    {
+      "id": "amt",
+      "label": "100만 원 이상?",
+      "pos": [
+        1,
+        0
+      ],
+      "kind": "decision",
+      "build": 1
+    },
+    {
+      "id": "lead",
+      "label": "팀장 승인",
+      "pos": [
+        2,
+        0
+      ],
+      "build": 2
+    },
+    {
+      "id": "fin",
+      "label": "재무팀 검토",
+      "pos": [
+        3,
+        0
+      ],
+      "build": 2
+    },
+    {
+      "id": "auto",
+      "label": "자동 승인",
+      "pos": [
+        1,
+        1
+      ],
+      "build": 3
+    },
+    {
+      "id": "pay",
+      "label": "지급",
+      "pos": [
+        3,
+        1
+      ],
+      "kind": "terminal",
+      "accent": true,
+      "build": 4
+    }
+  ],
+  "edges": [
+    {
+      "from": "req",
+      "to": "amt"
+    },
+    {
+      "from": "amt",
+      "to": "lead",
+      "label": "예"
+    },
+    {
+      "from": "lead",
+      "to": "fin"
+    },
+    {
+      "from": "fin",
+      "to": "pay"
+    },
+    {
+      "from": "amt",
+      "to": "auto",
+      "label": "아니오",
+      "route": "v"
+    },
+    {
+      "from": "auto",
+      "to": "pay"
+    },
+    {
+      "from": "lead",
+      "to": "req",
+      "fromSide": "top",
+      "toSide": "top",
+      "label": "반려",
+      "style": "dashed"
+    }
+  ],
+  "cellHeight": 128
+}

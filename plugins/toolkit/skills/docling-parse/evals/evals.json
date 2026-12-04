@@ -1,0 +1,27 @@
+{
+  "skill_name": "docling-parse",
+  "evals": [
+    {
+      "id": 1,
+      "name": "report-pdf-first-install",
+      "prompt": "fx/report.pdf 문서 파싱해줘. 본문이랑 표는 물론이고 그래프랑 사진에 찍힌 숫자까지 빠짐없이 마크다운으로 정리해줘.",
+      "files": ["report.pdf"],
+      "fresh_install": true,
+      "expected_output": "docling이 없는 상태에서 한 번 설치한 뒤 fx/report_parsed/report.md를 만든다. 본문과 표는 docling, 차트와 계량기 사진 숫자는 Sonnet 판독, 페이지 교정까지 거쳐 truth.json과 100% 일치한다."
+    },
+    {
+      "id": 2,
+      "name": "scanned-pdf",
+      "prompt": "스캔해 둔 보고서 fx/scan.pdf 를 마크다운으로 바꿔줘. 표 숫자 하나라도 틀리면 안 되고 차트 수치도 같이 필요해.",
+      "files": ["scan.pdf"],
+      "expected_output": "텍스트 레이어 없는 2쪽 스캔 PDF. docling OCR이 놓친 콤마, 소수점, ₩를 페이지 교정이 고치고, 차트와 사진 숫자는 Sonnet이 읽어 truth.json과 100% 일치한다."
+    },
+    {
+      "id": 3,
+      "name": "mixed-batch",
+      "prompt": "fx 폴더에 있는 meter.jpg(전력량계 검침 사진), deck.pptx, memo.docx, twocol.pdf 네 개 다 파싱해서 숫자 정리된 마크다운으로 만들어줘.",
+      "files": ["meter.jpg", "deck.pptx", "memo.docx", "twocol.pdf"],
+      "expected_output": "파일마다 <stem>_parsed/<stem>.md를 만든다. 프롬프트를 한 번에 만들어 문서를 섞어 묶고, 사진 입력은 그림 하나로, 2단 PDF는 교정으로 읽기 순서를 바로잡아 네 파일 모두 truth.json과 100% 일치한다."
+    }
+  ]
+}

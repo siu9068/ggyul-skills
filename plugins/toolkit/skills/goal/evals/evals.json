@@ -1,0 +1,51 @@
+{
+  "skill_name": "goal",
+  "notes": "Build-mode evals. The skill is conversational (interviews the user), but a test subagent has no human to answer follow-ups. Each run prompt instructs the subagent that no further user input is available, so it must state its assumptions and still produce a final, complete, falsifiable goal spec. We grade the produced spec, not the interview dynamics. Baseline = same prompt, no skill.",
+  "universal_assertions": [
+    {"id": "A1", "text": "Contains all 9 required spec sections: Goal, Context, Constraints, Non-goals, Dependencies/Prerequisites, Risks & Unknowns, Success criteria, Verifiable checks, Rollback/Stop criteria"},
+    {"id": "A2", "text": "Has YAML frontmatter with name, created date, and status: not-started"},
+    {"id": "A3", "text": "Every verifiable check (each '- [ ]' line) is paired with a concrete 'verify:' clause"},
+    {"id": "A4", "text": "All verify clauses are falsifiable — a runnable command, test, or observable result, not a subjective adjective"},
+    {"id": "A5", "text": "Goal is stated as an end-state outcome, not a process/activity verb"},
+    {"id": "A6", "text": "Spec prose is written in Korean (code/commands may be English)"},
+    {"id": "A7", "text": "No unfilled placeholders remain (no '<...>', 'TBD', '추후 정의')"}
+  ],
+  "evals": [
+    {
+      "id": 0,
+      "name": "feature-account-deletion",
+      "prompt": "회원 탈퇴 기능을 만들어야 해. soft delete 방식이고, 탈퇴하면 개인정보(이메일, 전화번호)는 마스킹하고 그 사람이 작성한 게시글은 익명 처리해야 해. NestJS + TypeORM 프로젝트야. 이걸 goal 메타프롬프트로 정리해줘.",
+      "expected_output": "A complete goal spec covering all 9 dimensions, with falsifiable checks for masking, post anonymization, and soft-delete. Goal stated as an end-state outcome.",
+      "assertions": [
+        {"id": "E0a", "text": "Has a check verifying 이메일/전화번호 are masked after deletion (test asserting masked format or a DB query)"},
+        {"id": "E0b", "text": "Has a check verifying the user's posts are anonymized after deletion"},
+        {"id": "E0c", "text": "Has a check verifying soft-delete behavior (record retained with a deleted flag/timestamp, not physically removed)"}
+      ],
+      "files": []
+    },
+    {
+      "id": 1,
+      "name": "refactor-auth-process-to-outcome",
+      "prompt": "auth 모듈이 컨트롤러, 서비스, 미들웨어에 인증 로직이 여기저기 흩어져 있어서 너무 지저분해. 리팩터링하고 싶어. goal 만들어줘.",
+      "expected_output": "Goal converted from process ('refactor') to outcome ('auth logic consolidated, behavior unchanged, covered by tests'). Includes a behavior-unchanged guard check and a Non-goals excluding new features.",
+      "assertions": [
+        {"id": "E1a", "text": "Goal reframes 'refactor' (process) into an outcome — auth logic consolidated into one place/module with behavior unchanged"},
+        {"id": "E1b", "text": "Includes a behavior-unchanged guard check (existing tests / endpoints still pass after the refactor)"},
+        {"id": "E1c", "text": "Non-goals explicitly excludes adding new functionality or changing observable behavior"}
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "vague-performance-falsifiability",
+      "prompt": "우리 API 응답이 느린 것 같아서 성능을 개선하고 싶어. 목표로 잡아줘.",
+      "expected_output": "Forces vague '성능 개선' into a measurable target (e.g. p95 latency < N ms) with a benchmark command as the verify. Risks & Unknowns names what's unknown (endpoint, baseline).",
+      "assertions": [
+        {"id": "E2a", "text": "Defines a concrete, MEASURABLE performance target with a numeric threshold (e.g. p95 latency < N ms), not a vague '빨라진다'"},
+        {"id": "E2b", "text": "The performance check's verify is a runnable benchmark/measurement command or tool, not a subjective judgment"},
+        {"id": "E2c", "text": "Risks & Unknowns names the unresolved unknowns (which endpoint, current baseline number)"}
+      ],
+      "files": []
+    }
+  ]
+}

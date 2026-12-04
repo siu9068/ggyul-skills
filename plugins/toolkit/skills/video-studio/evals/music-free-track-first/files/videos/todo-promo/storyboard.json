@@ -1,0 +1,6 @@
+{"fps": 30, "size": [1920, 1080], "languages": ["ko"], "formats": ["16:9"], "total": 28.0,
+ "scenes": [
+  {"id": "s01", "start": 0, "duration": 4, "engine": "hyperframes", "intent": "hook title", "beats": []},
+  {"id": "s02", "start": 4, "duration": 8, "engine": "hyperframes", "intent": "three features, kinetic type", "beats": []},
+  {"id": "s03", "start": 12, "duration": 10, "engine": "hyperframes", "intent": "share flow mock", "beats": []},
+  {"id": "s04", "start": 22, "duration": 6, "engine": "hyperframes", "intent": "logo and CTA", "beats": []}]}

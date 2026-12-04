@@ -1,0 +1,224 @@
+{
+  "skill_name": "project-setup",
+  "eval_type": "routing",
+  "note": "Sandbox routing eval: real competing skills installed side by side in a throwaway repo; pass = first Skill call matches `expect` (plugin prefix such as `toolkit:` stripped — the model may pick the globally enabled plugin copy over the sandbox copy). Runner: `bash evals/run.sh`. box=empty(greenfield) / seeded(existing nest monorepo). skill-creator's run_eval.py scores 0 in this workspace for structural reasons — do not use it.",
+  "last_run": {
+    "date": "2026-10-19",
+    "score": "27/27",
+    "model": "claude -p default model",
+    "max_turns": 3,
+    "note": "rows 21-27 included: the mobile sandbox rows, plus macos-bootstrap in the field with one whole-project macOS positive and two Mac-only negatives that landed on macos-bootstrap; rerun 27/27 the same day with macos-screen-creator-bootstrap and macos-release in the field"
+  },
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "새 프로젝트 하나 시작하는데 백엔드는 nest, 프론트는 next로 한번에 다 세팅해줘. api-creator랑 screen-creator까지 같이 붙여주고",
+      "sandbox": "empty",
+      "expected_skill": "project-setup",
+      "should_trigger": true
+    },
+    {
+      "id": 2,
+      "prompt": "프로젝트 처음부터 끝까지 세팅해줘 — 백엔드, 프론트, 그리고 관련 스킬들까지 전부",
+      "sandbox": "empty",
+      "expected_skill": "project-setup",
+      "should_trigger": true
+    },
+    {
+      "id": 3,
+      "prompt": "부트스트랩 스킬들 하나씩 부르는게 너무 귀찮은데 체이닝해서 한번에 돌려줄 수 있어? 매번 같은 질문 답하기 싫어",
+      "sandbox": "empty",
+      "expected_skill": "project-setup",
+      "should_trigger": true
+    },
+    {
+      "id": 4,
+      "prompt": "set up a brand new project end to end: fastapi backend + next frontend, and generate the api-creator / screen-creator skills for it too",
+      "sandbox": "empty",
+      "expected_skill": "project-setup",
+      "should_trigger": true
+    },
+    {
+      "id": 5,
+      "prompt": "우리 팀 새 레포 만들건데 모노레포로 api랑 web 둘 다 깔고 거기 맞는 생성 스킬들도 붙여줘",
+      "sandbox": "empty",
+      "expected_skill": "project-setup",
+      "should_trigger": true
+    },
+    {
+      "id": 6,
+      "prompt": "run the whole bootstrap chain on this empty repo — nest backend, next frontend, plus the tailored creator skills",
+      "sandbox": "empty",
+      "expected_skill": "project-setup",
+      "should_trigger": true
+    },
+    {
+      "id": 7,
+      "prompt": "greenfield 레포야. 백엔드는 nestjs로 가고 프론트도 필요해. 세팅 전부 다 해줘",
+      "sandbox": "empty",
+      "expected_skill": "project-setup",
+      "should_trigger": true
+    },
+    {
+      "id": 8,
+      "prompt": "nestjs-bootstrap이랑 nextjs-bootstrap, api-creator-bootstrap을 순서대로 돌려야 되는데 이거 좀 알아서 순서대로 처리해줘",
+      "sandbox": "empty",
+      "expected_skill": "project-setup",
+      "should_trigger": true
+    },
+    {
+      "id": 9,
+      "prompt": "nest 백엔드 서버 하나만 만들어줘. 프론트는 따로 있어서 필요없고 fastify + typeorm 컨벤션대로",
+      "sandbox": "empty",
+      "expected_skill": "nestjs-bootstrap",
+      "should_trigger": false
+    },
+    {
+      "id": 10,
+      "prompt": "새 넥스트 프로젝트 세팅해줘. tailwind v4랑 shadcn 포함하고 tanstack query 쓰는 구성으로",
+      "sandbox": "empty",
+      "expected_skill": "nextjs-bootstrap",
+      "should_trigger": false
+    },
+    {
+      "id": 11,
+      "prompt": "이 레포 컨벤션 읽어서 api-creator 스킬 좀 깔아줘",
+      "sandbox": "seeded",
+      "expected_skill": "api-creator-bootstrap",
+      "should_trigger": false
+    },
+    {
+      "id": 12,
+      "prompt": "우리 프로젝트에 맞는 화면 생성 스킬이랑 컴포넌트 체커 만들어줘",
+      "sandbox": "seeded",
+      "expected_skill": "screen-creator-bootstrap",
+      "should_trigger": false
+    },
+    {
+      "id": 13,
+      "prompt": "apps/api에 product 도메인 모듈 하나 추가해줘. admin/client 둘 다 필요해",
+      "sandbox": "seeded",
+      "expected_skill": "nestjs-domain-module",
+      "should_trigger": false
+    },
+    {
+      "id": 14,
+      "prompt": "AWS lambda + api gateway 서버리스로 모노레포 부트스트랩 해줘. nestjs-aws-serverless 스택으로",
+      "sandbox": "empty",
+      "expected_skill": "bootstrap",
+      "should_trigger": false
+    },
+    {
+      "id": 15,
+      "prompt": "PR 설명 자동으로 써주는 스킬 하나 만들어줘. 커밋 로그 읽어서 요약하는거",
+      "sandbox": "empty",
+      "expected_skill": "skill-ops",
+      "should_trigger": false
+    },
+    {
+      "id": 16,
+      "prompt": "브랜치 diff 떠서 프론트한테 넘길 변경 가이드 뽑는 스킬 이 레포에 맞게 세팅해줘",
+      "sandbox": "seeded",
+      "expected_skill": "fe-guide-bootstrap",
+      "should_trigger": false
+    },
+    {
+      "id": 17,
+      "prompt": "새 레포에서 백엔드는 nestjs, 거기에 안드로이드랑 iOS 네이티브 앱까지 모노레포로 한번에 세팅해줘",
+      "sandbox": "empty",
+      "expected_skill": "project-setup",
+      "should_trigger": true
+    },
+    {
+      "id": 18,
+      "prompt": "fastapi 서버랑 next 웹, 그리고 코틀린 안드로이드 앱까지 같이 깔아줘. 질문은 한 번에 받아",
+      "sandbox": "empty",
+      "expected_skill": "project-setup",
+      "should_trigger": true
+    },
+    {
+      "id": 19,
+      "prompt": "안드로이드 앱만 하나 세팅해줘. 코틀린이랑 컴포즈로, 백엔드는 이미 따로 있어",
+      "sandbox": "empty",
+      "expected_skill": "android-bootstrap",
+      "should_trigger": false
+    },
+    {
+      "id": 20,
+      "prompt": "이 모노레포 apps/mobile/ios에 SwiftUI 앱 하나 만들어줘",
+      "sandbox": "seeded",
+      "expected_skill": "ios-bootstrap",
+      "should_trigger": false
+    },
+    {
+      "id": 21,
+      "prompt": "새 레포에 nest 백엔드랑 안드로이드, iOS 앱 깔고 각 앱에 맞는 화면 생성 스킬까지 한번에 세팅해줘",
+      "sandbox": "empty",
+      "expected_skill": "project-setup",
+      "should_trigger": true
+    },
+    {
+      "id": 22,
+      "prompt": "이 레포 안드로이드 앱 컨벤션 읽어서 화면 생성 스킬 깔아줘",
+      "sandbox": "mobile",
+      "expected_skill": "android-screen-creator-bootstrap",
+      "should_trigger": false
+    },
+    {
+      "id": 23,
+      "prompt": "apps/mobile/ios 쪽에도 우리 코드에 맞는 화면 생성 스킬이랑 컴포넌트 체커 만들어줘",
+      "sandbox": "mobile",
+      "expected_skill": "ios-screen-creator-bootstrap",
+      "should_trigger": false
+    },
+    {
+      "id": 24,
+      "prompt": "이 앱 스크린샷처럼 안드로이드 iOS 테마 맞춰줘",
+      "sandbox": "mobile",
+      "expected_skill": "native-design-system-import",
+      "should_trigger": false
+    },
+    {
+      "id": 25,
+      "prompt": "새 레포에 nest 백엔드랑 next 웹, 그리고 맥 데스크톱 앱까지 모노레포로 한번에 세팅해줘",
+      "sandbox": "empty",
+      "expected_skill": "project-setup",
+      "should_trigger": true
+    },
+    {
+      "id": 26,
+      "prompt": "맥 앱 하나만 세팅해줘. SwiftUI로, 백엔드는 필요 없어",
+      "sandbox": "empty",
+      "expected_skill": "macos-bootstrap",
+      "should_trigger": false
+    },
+    {
+      "id": 27,
+      "prompt": "이 모노레포 apps/desktop/macos에 SwiftUI 맥 앱 하나 만들어줘",
+      "sandbox": "seeded",
+      "expected_skill": "macos-bootstrap",
+      "should_trigger": false
+    },
+    {
+      "id": 28,
+      "prompt": "새 레포에 rust axum 백엔드랑 next 프론트 모노레포로 한번에 세팅하고 api-creator, screen-creator까지 붙여줘",
+      "sandbox": "empty",
+      "expected_skill": "project-setup",
+      "should_trigger": true
+    },
+    {
+      "id": 29,
+      "prompt": "axum 백엔드 하나만 세팅해줘. sea-orm이랑 postgres로, 프론트는 필요 없어",
+      "sandbox": "empty",
+      "expected_skill": "axum-bootstrap",
+      "should_trigger": false
+    },
+    {
+      "id": 30,
+      "prompt": "scaffold just a Rust API server with axum + SeaORM, no frontend",
+      "sandbox": "empty",
+      "expected_skill": "axum-bootstrap",
+      "should_trigger": false
+    }
+  ]
+}

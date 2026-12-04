@@ -1,0 +1,174 @@
+{
+  "schema_version": 1,
+  "id": "recipe.black-hole-point-mass-lensing",
+  "revision": 1,
+  "status": "active",
+  "record_kind": "mixed",
+  "title": {
+    "en": "Black hole and point-mass gravitational lensing"
+  },
+  "aliases": {
+    "en": [
+      "black hole",
+      "gravitational lensing",
+      "einstein ring",
+      "event horizon",
+      "schwarzschild radius",
+      "star collapsing into a black hole"
+    ]
+  },
+  "direction_ids": [
+    "astronomy-space"
+  ],
+  "summary": "Shrink a body of fixed mass toward its Schwarzschild radius while a point-mass lens bends the star field behind it into arcs and an Einstein ring.",
+  "objective": "Build a black hole explainer where a star keeps its mass while its radius shrinks, the background sky is lensed by the point-mass lens equation, and a black horizon appears once the radius reaches the Schwarzschild radius.",
+  "tags": [
+    "black hole",
+    "gravitational lensing",
+    "einstein ring",
+    "event horizon",
+    "relativity"
+  ],
+  "subject_terms": [
+    "black hole",
+    "gravitational lens",
+    "lensing",
+    "einstein ring",
+    "einstein angle",
+    "event horizon",
+    "schwarzschild radius",
+    "photon ring",
+    "light bending",
+    "escape",
+    "collapse",
+    "compact mass",
+    "star field"
+  ],
+  "intent_signals": [
+    "Show what would happen if the Sun became a black hole.",
+    "Show how gravity bends starlight around a black hole.",
+    "Explain the event horizon and why light cannot escape."
+  ],
+  "example_prompts": [
+    "Make a 3D scene where the Sun shrinks to 3 km and turns into a black hole while the stars behind it bend.",
+    "Show gravitational lensing of a star field into an Einstein ring around a black hole.",
+    "블랙홀이 빛을 휘게 하는 장면을 3D로 보여줘."
+  ],
+  "negative_signals": [
+    "Not a general-relativity ray tracer: no Kerr spin, frame dragging, accretion-disk physics or redshift are computed.",
+    "Not a stellar-evolution model: how a real star collapses is not simulated."
+  ],
+  "not_for": [
+    "Not a general-relativity ray tracer: no Kerr spin, frame dragging, accretion-disk physics or redshift are computed.",
+    "Not a stellar-evolution model: how a real star collapses is not simulated."
+  ],
+  "entities": [
+    {
+      "name": "Compact mass",
+      "guidance": "One body at a fixed centre with constant mass M. Its drawn radius R shrinks over the scene; the Schwarzschild radius r_s = 2GM/c^2 is fixed by M and drawn as a marker before R reaches it."
+    },
+    {
+      "name": "Lensed sky",
+      "guidance": "A full-screen star field seen through the point-mass lens equation beta = theta - thetaE^2/theta. Reuse templates/rigs/lens-pointmass.js (createLensSky, einsteinAngle2): a pure function of its uniforms, so it seeks."
+    },
+    {
+      "name": "Horizon and ring",
+      "guidance": "Once R reaches r_s the body goes black and the sky pass draws the shadow and a thin ring at its edge; before that the opaque star covers the lensed sky inside its limb."
+    },
+    {
+      "name": "Scale caption",
+      "guidance": "A caption that names the display exaggeration of radius, distance and lens strength, since the real Einstein angle and horizon are far below a pixel at any framing that shows an orbit."
+    }
+  ],
+  "state_contract": {
+    "model": "Mass M is constant for the whole scene. Radius R(t) shrinks monotonically from the star's radius to the Schwarzschild radius r_s = 2GM/c^2 and stops there. Lens strength is the Einstein angle squared thetaE^2 = 2 r_s / D for a source at infinity and lens distance D, times one stated exaggeration factor K; it depends on M and D only, never on R. The shadow appears only when R <= r_s.",
+    "authority": "M, r_s and K own the lens strength and the horizon size. R(t) only decides how much of the lensed sky the opaque body hides; it never changes the bending.",
+    "actions": [
+      "Shrink the radius at fixed mass.",
+      "Move the camera closer to or farther from the lens.",
+      "Reveal the horizon when the radius reaches r_s.",
+      "Reset radius and camera."
+    ]
+  },
+  "physical_contract": {
+    "model": "analytic-field",
+    "scope": "Thin point-mass lens in the small-angle form, evaluated per pixel in a screen-space sky pass.",
+    "state": [
+      "M",
+      "r_s",
+      "R",
+      "D",
+      "K",
+      "thetaE^2",
+      "time"
+    ],
+    "colliders": [
+      "No rigid-body colliders; the opaque star and the horizon are drawn surfaces only."
+    ],
+    "driving": [
+      "Point-mass lens equation beta = theta - thetaE^2/theta with thetaE^2 = K * 2 r_s / D."
+    ],
+    "contact": [
+      "No collision or accretion response."
+    ],
+    "timestep": "R(t), D(t) and K are functions of scene time; the sky is recomputed from them per frame and never integrated.",
+    "checks": [
+      "thetaE^2 is unchanged while R shrinks at fixed D.",
+      "Doubling D halves thetaE^2.",
+      "The shadow is absent while R > r_s."
+    ]
+  },
+  "invariants": [
+    "Mass and therefore r_s and the lens strength at a given distance stay constant while the radius shrinks.",
+    "A star image near the lens is pushed outward and stretched tangentially; a source directly behind the lens images as a ring at the Einstein angle.",
+    "The horizon is black and never shows lensed stars inside it.",
+    "Far from the lens, at angles much larger than the Einstein angle, the sky is undistorted, and an orbit around the same mass is unchanged by the collapse."
+  ],
+  "motion_guidance": [
+    "Drive R(t) with one monotone ease and land the horizon reveal on the narration word that names it.",
+    "Move the camera, not the stars: lensing arcs come from the camera's direction to the lens, so a slow dolly or orbit makes the bending visible.",
+    "Keep K constant within a shot; if a far view needs a calmer lens, ease K with distance and say so in the scale caption."
+  ],
+  "known_limits": [
+    "Schwarzschild (non-rotating) point mass only; no spin, frame dragging, accretion disk, Doppler beaming or redshift.",
+    "The sky pass uses the weak-field lens equation; the shadow and ring are drawn at a stated angular size, not ray traced near the horizon.",
+    "Radius, distance and lens strength are exaggerated for visibility by stated factors.",
+    "Authored from one video build; no numerical calibration against a ray tracer has been run for this recipe."
+  ],
+  "claims": [
+    {
+      "id": "claim.black-hole-light-escape",
+      "statement": "A black hole's gravity is so strong that nothing, not even light, can escape it.",
+      "scope": "General statement about black holes; says nothing about the scene's display scale.",
+      "source_refs": [
+        {
+          "source_id": "source.nasa-black-holes",
+          "locator": "Black hole overview, opening definition"
+        }
+      ]
+    },
+    {
+      "id": "claim.sun-schwarzschild-radius",
+      "statement": "The Schwarzschild radius of a star with the Sun's mass is about 3 km (2 miles).",
+      "scope": "Radius the Sun's mass would need to be compressed within; the real Sun does not become a black hole.",
+      "source_refs": [
+        {
+          "source_id": "source.uoregon-schwarzschild-radius",
+          "locator": "Glossary entry, typical star such as the Sun"
+        }
+      ]
+    }
+  ],
+  "object_craft": [
+    {
+      "family": "Star to black hole",
+      "structure": "A sphere at the lens centre whose radius follows R(t), dimming as it shrinks; after R reaches r_s the sky pass draws the black shadow and a thin ring a few pixels wide at its edge.",
+      "material": "Star written in display colour with limb darkening; black hole pure black with an anti-aliased edge so it reads at any size."
+    },
+    {
+      "family": "Lensed star field",
+      "structure": "Hash-seeded stars on cube-face cells, looked up at the lensed source direction; stretched images widen instead of brightening.",
+      "material": "Mostly dim stars with a few bright ones, slight blue to orange tint; no nebula texture that would hide the bending."
+    }
+  ]
+}

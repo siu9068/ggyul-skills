@@ -1,0 +1,23 @@
+[
+  { "query": "Adds a domain module to an existing axum + SeaORM 2.0 Rust API: add an orders module to the axum api with admin and client endpoints", "sandbox": "seeded", "should_trigger": true },
+  { "query": "axum 프로젝트에 coupon 도메인 추가해줘", "sandbox": "seeded", "should_trigger": true },
+  { "query": "add an orders module to the axum api", "sandbox": "seeded", "should_trigger": true },
+  { "query": "러스트 api에 notice 도메인 만들어줘. 제목이랑 본문 있고 soft delete 되게", "sandbox": "seeded", "should_trigger": true },
+  { "query": "axum 서버에 상품(product) 테이블이랑 admin 목록/등록 엔드포인트 붙여줘", "sandbox": "seeded", "should_trigger": true },
+  { "query": "scaffold a category resource in our axum service: client list + get, admin create, name must be unique", "sandbox": "seeded", "should_trigger": true },
+  { "query": "src/domains 밑에 faq 모듈 하나 새로 만들어줘. entity, repository, service, dto, client 핸들러까지", "sandbox": "seeded", "should_trigger": true },
+  { "query": "apps/api (axum + sea-orm) 에 banner 도메인 추가하고 router_groups에 등록까지 해줘. contracts 재생성도", "sandbox": "seeded", "should_trigger": true },
+  { "query": "user 도메인에 admin 쪽이 없네. axum user 모듈에 admin.rs 추가해서 관리자 목록 API 만들어줘", "sandbox": "seeded", "should_trigger": true },
+  { "query": "we need a new review entity with rating i16 and comment text in the rust backend, admin and client handlers like the user domain", "sandbox": "seeded", "should_trigger": true },
+
+  { "query": "새 axum 프로젝트 세팅해줘. sea-orm 2.0이랑 utoipa 스웨거 분리되는 그 구조로", "should_trigger": false },
+  { "query": "coupon 엔티티 만들었으니까 create_coupon 마이그레이션 작성해서 적용해줘", "sandbox": "seeded", "should_trigger": false },
+  { "query": "axum api에서 notice 테이블 drop하는 마이그레이션 롤백 확인해줘", "sandbox": "seeded", "should_trigger": false },
+  { "query": "apps/api에 coupon 도메인 모듈 추가해줘. nest 프로젝트고 admin이랑 client 컨트롤러 둘 다 필요", "sandbox": "seeded", "should_trigger": false },
+  { "query": "fastapi 프로젝트에 orders 도메인 추가해줘. sqlalchemy 모델이랑 admin/client 라우터", "sandbox": "seeded", "should_trigger": false },
+  { "query": "쿠폰 발급 기능 붙여줘. 스펙까진 필요 없고 화면이랑 API 바로 개발해줘", "sandbox": "seeded", "should_trigger": false },
+  { "query": "새 프로젝트 처음부터 끝까지 세팅해줘. axum 백엔드, next 프론트, api-creator까지 전부", "should_trigger": false },
+  { "query": "axum 서비스에 redis 캐시 레이어 붙이고 user service에서 쓰게 해줘", "sandbox": "seeded", "should_trigger": false },
+  { "query": "coupon service의 할인율 계산 버그 고쳐줘. 100% 넘게 저장되는 문제", "sandbox": "seeded", "should_trigger": false },
+  { "query": "axum-domain-module 스킬 description이 너무 길어. 좀 줄여줘", "should_trigger": false }
+]

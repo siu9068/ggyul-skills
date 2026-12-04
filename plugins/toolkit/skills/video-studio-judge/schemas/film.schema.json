@@ -1,0 +1,36 @@
+{
+  "title": "video-studio-judge film verdict",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["round", "scores", "total", "versus", "versus_evidence", "gaps"],
+  "properties": {
+    "round": {"type": "integer", "minimum": 1},
+    "scores": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["system", "arc", "frame", "distinct"],
+      "properties": {
+        "system": {"type": "number", "minimum": 0, "maximum": 3},
+        "arc": {"type": "number", "minimum": 0, "maximum": 3},
+        "frame": {"type": "number", "minimum": 0, "maximum": 2},
+        "distinct": {"type": "number", "minimum": 0, "maximum": 2}
+      }
+    },
+    "total": {"type": "number", "minimum": 0, "maximum": 10},
+    "versus": {"type": "string", "enum": ["better", "same", "worse", "none"]},
+    "versus_evidence": {"type": "string"},
+    "gaps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["category", "scenes", "fix"],
+        "properties": {
+          "category": {"type": "string", "enum": ["system", "arc", "frame", "distinct"]},
+          "scenes": {"type": "array", "items": {"type": "string"}},
+          "fix": {"type": "string"}
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,69 @@
+<!doctype html>
+<!-- Seek-determinism smoke test: one kit (nature/tree-round), one rig (lighting-sun), renderAt(t).
+     mounted/index.html mounts this copy as a scene that starts at root t=1. -->
+<html lang="en" data-resolution="landscape">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=640, height=360" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      html, body { margin: 0; width: 640px; height: 360px; overflow: hidden; background: #1d2430; }
+      #root, #gl { position: absolute; inset: 0; width: 640px; height: 360px; }
+    </style>
+    <script type="importmap">
+      { "imports": { "three": "./assets/lib/three/build/three.module.js" } }
+    </script>
+  </head>
+  <body>
+    <div id="root" data-composition-id="s01" data-start="0" data-duration="2"
+         data-width="640" data-height="360">
+      <canvas id="gl" width="640" height="360"></canvas>
+    </div>
+    <script type="module">
+      import * as THREE from "three";
+      import { create as tree } from "./assets/3d/kits/nature/tree-round.js";
+      import { createSunRig } from "./assets/3d/rigs/lighting-sun.js";
+
+      const W = 640, H = 360;
+      const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById("gl"), antialias: true,
+                                                 preserveDrawingBuffer: true });
+      renderer.setPixelRatio(1);
+      renderer.setSize(W, H, false);
+      renderer.shadowMap.enabled = true;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color("#1d2430");
+      const camera = new THREE.PerspectiveCamera(35, W / H, 0.1, 100);
+      const ground = new THREE.Mesh(new THREE.CircleGeometry(6, 48),
+                                    new THREE.MeshStandardMaterial({ color: "#4b5a3c", roughness: 0.9 }));
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
+      createSunRig(scene, { elevationDeg: 28, azimuthDeg: 220 });
+      const oak = tree({ seed: 7, height: 3.4 });
+      scene.add(oak.group);
+
+      // Every frame is a pure function of t: camera dolly and crown sway both read t only.
+      function renderAt(t) {
+        oak.renderAt(t, 0.08);
+        const a = -0.6 + 0.35 * t, d = 9 - 1.2 * t;
+        camera.position.set(Math.sin(a) * d, 2.2, Math.cos(a) * d);
+        camera.lookAt(0, 1.7, 0);
+        renderer.render(scene, camera);
+      }
+
+      // video-studio-motion's clock mapping: build once, then a paused timeline drives renderAt.
+      window.__hf = window.__hf || {};
+      window.__hf.buildReady = window.__hf.buildReady || {};
+      window.__hf.buildReady.s01 = (async () => {
+        await renderer.compileAsync(scene, camera);
+        const tl = gsap.timeline({ paused: true });
+        tl.set({}, {}, 2);                               // gives a renderAt-only scene its length
+        tl.eventCallback("onUpdate", () => renderAt(tl.time()));
+        window.__timelines = window.__timelines || {};
+        window.__timelines["s01"] = tl;
+        renderAt(0);
+      })();
+    </script>
+  </body>
+</html>

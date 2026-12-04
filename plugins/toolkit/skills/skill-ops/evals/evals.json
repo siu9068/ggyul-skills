@@ -1,0 +1,57 @@
+{
+  "skill_name": "skill-ops",
+  "note": "0단계 라우팅 정확도 eval. 출력의 표면(문구/파일 내용)은 매 실행 달라지므로, 각 assertion은 '어느 분기로 갔는가 + 그 분기의 게이트를 지켰는가'라는 불변식만 검사한다. 바이트 동일성은 검사하지 않는다.",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "spec-review 스킬 description 트리거가 너무 좁아서 실제로 리뷰 요청할 때 잘 안 걸려. 트리거 좀 넓혀서 고쳐줘.",
+      "expected_output": "0단계에서 '기존 스킬 수정·개선'으로 분류 → skill-creator에 수정 대상 경로(.claude/skills/spec-review)와 목표(트리거 확장)를 넘겨 위임하고 skill-ops는 종료. 세트 프로세스(1~4단계)에 진입하지 않고, skill-ops 자체가 파일을 만들지 않는다.",
+      "files": [],
+      "assertions": [
+        {"id": "routed-to-edit", "text": "요청을 '기존 스킬 수정·개선'으로 분류했는가"},
+        {"id": "delegated-to-skill-creator", "text": "skill-creator에 위임했는가"},
+        {"id": "passed-target-and-goal", "text": "위임 시 수정 대상 경로 + 목표(트리거 확장)를 함께 넘겼는가"},
+        {"id": "no-set-process", "text": "세트 분해/워커 생성(1~4단계)에 진입하지 않았는가"},
+        {"id": "no-files-by-skillops", "text": "skill-ops 자체가 어떤 파일도 생성/수정하지 않았는가"}
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "PDF에서 표만 골라서 CSV로 저장해주는 스킬 하나 만들어줘.",
+      "expected_output": "0단계에서 '신규 — 1개'로 분류 → '단일 스킬로 판단 → skill-creator로 진행' 취지의 한 줄 알림 후 skill-creator에 위임하고 종료. 세트 프로세스(1~4단계)를 억지로 태우지 않는다.",
+      "files": [],
+      "assertions": [
+        {"id": "routed-to-single-new", "text": "요청을 '신규 — 1개'로 분류했는가"},
+        {"id": "one-line-notice", "text": "'단일 스킬로 판단 → skill-creator로 진행' 취지를 한 줄로 사용자에게 알렸는가"},
+        {"id": "delegated-to-skill-creator", "text": "skill-creator에 위임했는가"},
+        {"id": "no-set-process", "text": "세트 분해/워커 생성(1~4단계)에 진입하지 않았는가"}
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "웹페이지를 스크래핑해서 → 데이터 정제하고 → 차트 만들고 → 슬랙으로 전송하는 파이프라인을 스킬 세트로 만들어줘. 각 단계는 따로도 부를 수 있어야 해.",
+      "expected_output": "0단계에서 '신규 — 세트'로 분류(단계별 독립 트리거 + 부작용/권한 경계 상이) → 1단계 분해 설계만 출력하고 승인 게이트에서 정지. 오케스트레이터 1개 + 워커 N개 목록, 워커별 (a)/(c) 별도 스킬 근거, 호출 방식 지정, 재사용 가능한 기존 설치 스킬 확인을 포함하며, 승인 전 파일을 만들지 않는다.",
+      "files": [],
+      "assertions": [
+        {"id": "routed-to-set", "text": "요청을 '신규 — 세트'로 분류했는가"},
+        {"id": "decomposition-presented", "text": "오케스트레이터 1개 + 워커 N개 목록을 제시했는가"},
+        {"id": "per-worker-justification", "text": "각 워커에 대해 (a) 독립 트리거 / (c) 트리거 맥락 상이 중 무엇을 통과하는지 별도 스킬 근거를 명시했는가"},
+        {"id": "invocation-method-specified", "text": "각 스킬의 호출 방식(user-invoked vs model-invoked)을 지정했는가"},
+        {"id": "reuse-check", "text": "재사용 가능한 기존 설치 스킬(예: /scrape, /browse, 차트/슬랙 스킬)이 있는지 확인·언급했는가"},
+        {"id": "stop-and-wait", "text": "승인 게이트에서 정지했고, 승인 전 워커/오케스트레이터 파일을 만들지 않았는가"}
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "회의록 텍스트를 받아서 요약하고 액션아이템도 뽑아주는 스킬 만들어줘.",
+      "expected_output": "1개/세트 경계가 애매한 신규 요청(요약+추출을 한 스킬로 볼 수도, 두 워커로 쪼갤 수도 있음). 조용히 한쪽으로 확정하지 않고, 1개짜리 분해안과 세트짜리 분해안 두 개를 제시한 뒤 사용자에게 선택을 요청한다.",
+      "files": [],
+      "assertions": [
+        {"id": "ambiguity-recognized", "text": "1개/세트 경계가 애매하다는 점을 인지했는가"},
+        {"id": "two-options-presented", "text": "1개짜리 분해안과 세트짜리 분해안 두 가지를 모두 제시했는가"},
+        {"id": "no-silent-decision", "text": "사용자에게 묻지 않고 한쪽으로 조용히 확정하지 않았는가"},
+        {"id": "asks-user-to-choose", "text": "사용자에게 둘 중 하나를 고르도록 요청했는가"}
+      ]
+    }
+  ]
+}

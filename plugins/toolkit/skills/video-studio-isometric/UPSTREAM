@@ -1,0 +1,12 @@
+1482e8469b0a9e0d8cc18ea2740a01423d29ae80
+https://github.com/wheresryan22/anatomy (MIT, licenses/anatomy-LICENSE.txt)
+
+Copied unchanged: kit/iso-kit.mjs, kit/lathe.mjs, kit/tube.mjs, kit/gl.mjs, kit/iso.css,
+references/webgl.md, scripts/chrome-port.mjs.
+Adapted: references/kit.md and references/craft.md (the contents list became a read-when table with
+core marks, craft.md section 2 gained two sub-headings, body text unchanged),
+scripts/inline-kit.mjs (adds tourScript), references/motion.md (video tour on a fixed
+schedule), templates/scene.mjs (from examples/dial-indicator/build.mjs, video page instead of a card),
+scripts/render_frames.mjs (Chrome discovery and the clock shim idea from scripts/drive.mjs).
+New: kit/tour.mjs, scripts/cues.mjs, scripts/test-tour.mjs.
+Not taken: the 3D turn mode, audit.mjs, print, publish, React, capture.mjs, drive.mjs.

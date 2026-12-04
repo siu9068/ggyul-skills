@@ -1,0 +1,80 @@
+{
+  "id": "current",
+  "title": "CSR과 원천 문서의 관계",
+  "height": 400,
+  "gap": [
+    160,
+    40
+  ],
+  "nodes": [
+    {
+      "id": "protocol",
+      "label": "Protocol",
+      "pos": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "sap",
+      "label": "SAP",
+      "pos": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "tlf",
+      "label": "TLF",
+      "pos": [
+        0,
+        2
+      ]
+    },
+    {
+      "id": "csr",
+      "label": "CSR",
+      "pos": [
+        2,
+        1
+      ],
+      "accent": true
+    }
+  ],
+  "edges": [
+    {
+      "from": "protocol",
+      "to": "csr",
+      "label": "목적, 대상자, 평가변수",
+      "route": "hv",
+      "toSide": "top"
+    },
+    {
+      "from": "sap",
+      "to": "csr",
+      "label": "계획된 분석",
+      "route": "h"
+    },
+    {
+      "from": "tlf",
+      "to": "csr",
+      "label": "대상자 수, 결과 수치",
+      "route": "hv",
+      "flow": true,
+      "toSide": "bottom"
+    }
+  ],
+  "groups": [
+    {
+      "label": "원천 문서",
+      "from": [
+        0,
+        0
+      ],
+      "to": [
+        0,
+        2
+      ]
+    }
+  ]
+}

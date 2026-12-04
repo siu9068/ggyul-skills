@@ -1,0 +1,248 @@
+{
+  "target": "spec-implementer",
+  "model": "opus",
+  "passed": 25,
+  "total": 25,
+  "results": [
+    {
+      "i": 0,
+      "query": "docs/specs/checkout-v2.md 여기 작업 표대로 이제 만들어줘. 웨이브 1차부터 순서대로.",
+      "should_trigger": true,
+      "fired": "spec-implementer",
+      "all": [
+        "spec-implementer"
+      ],
+      "pass": true
+    },
+    {
+      "i": 1,
+      "query": "스펙 다 썼으니까 이제 구현 들어가자. 동시에 돌릴 수 있는 태스크는 같이 돌려줘",
+      "should_trigger": true,
+      "fired": "spec-implementer",
+      "all": [
+        "spec-implementer"
+      ],
+      "pass": true
+    },
+    {
+      "i": 2,
+      "query": "T3까지는 저번 주에 끝냈고 T4부터 이어서 개발해줘. 스펙은 docs/specs/notification.md",
+      "should_trigger": true,
+      "fired": "spec-implementer",
+      "all": [
+        "spec-implementer"
+      ],
+      "pass": true
+    },
+    {
+      "i": 3,
+      "query": "implement the spec at docs/specs/notification-settings.md — fan out subagents per wave and",
+      "should_trigger": true,
+      "fired": "spec-implementer",
+      "all": [
+        "spec-implementer"
+      ],
+      "pass": true
+    },
+    {
+      "i": 4,
+      "query": "어제 정리한 기획 문서 docs/specs/ 에 있는 거 있잖아, 그거 작업 목록대로 개발 시작해줘",
+      "should_trigger": true,
+      "fired": "spec-implementer",
+      "all": [
+        "spec-implementer"
+      ],
+      "pass": true
+    },
+    {
+      "i": 5,
+      "query": "스펙에 태스크가 12개나 되는데 하나씩 하면 너무 오래 걸려. 스펙에 적힌 대로 병렬로 갈 수 있는 것부터 같이 돌리자",
+      "should_trigger": true,
+      "fired": "spec-implementer",
+      "all": [
+        "spec-implementer"
+      ],
+      "pass": true
+    },
+    {
+      "i": 6,
+      "query": "웨이브 2차 태스크들 병렬로 붙여줘. 백엔드는 api-creator 쓰고 화면은 screen-creator로",
+      "should_trigger": true,
+      "fired": "spec-implementer",
+      "all": [
+        "spec-implementer"
+      ],
+      "pass": true
+    },
+    {
+      "i": 7,
+      "query": "ok the spec is signed off. build it — backend tasks through api-creator, screens through s",
+      "should_trigger": true,
+      "fired": "spec-implementer",
+      "all": [
+        "spec-implementer"
+      ],
+      "pass": true
+    },
+    {
+      "i": 8,
+      "query": "지난번에 스펙 구현하다가 T7에서 테스트 깨져서 멈췄었는데, 거기서부터 다시 이어서 해줄래",
+      "should_trigger": true,
+      "fired": "spec-implementer",
+      "all": [
+        "spec-implementer"
+      ],
+      "pass": true
+    },
+    {
+      "i": 9,
+      "query": "docs/specs/order-history.md 구현해줘. 주문 내역 API 태스크랑 안드로이드, iOS 화면 태스크가 웨이브로 나뉘어 있어",
+      "should_trigger": true,
+      "fired": "spec-implementer",
+      "all": [
+        "spec-implementer"
+      ],
+      "pass": true
+    },
+    {
+      "i": 10,
+      "query": "스펙 1차 웨이브 백엔드는 끝났어. 2차의 안드로이드 화면이랑 iOS 화면 태스크를 병렬로 붙여줘",
+      "should_trigger": true,
+      "fired": "spec-implementer",
+      "all": [
+        "spec-implementer"
+      ],
+      "pass": true
+    },
+    {
+      "i": 11,
+      "query": "docs/specs/order-history.md 작업 표에서 맥 앱 화면 태스크 T4 차례야. apps/desktop/macos 쪽이고 선행인 API는 끝났어",
+      "should_trigger": true,
+      "fired": "spec-implementer",
+      "all": [
+        "spec-implementer"
+      ],
+      "pass": true
+    },
+    {
+      "i": 12,
+      "query": "스펙 2차 웨이브에 iOS 주문 내역 화면이랑 Mac 앱 주문 내역 화면 태스크가 같이 있는데 둘 다 병렬로 붙여줘",
+      "should_trigger": true,
+      "fired": "spec-implementer",
+      "all": [
+        "spec-implementer"
+      ],
+      "pass": true
+    },
+    {
+      "i": 13,
+      "query": "결제 기능 기획서 좀 같이 만들자. 뭐부터 정해야 되는지도 잘 모르겠어서 물어봐주면 좋겠어",
+      "should_trigger": false,
+      "fired": "superpowers:brainstorming",
+      "all": [
+        "superpowers:brainstorming"
+      ],
+      "pass": true
+    },
+    {
+      "i": 14,
+      "query": "docs/specs/ 밑에 새 스펙 하나 써줘. 알림 설정 기능이고 요구사항이랑 작업 쪼개는 것까지",
+      "should_trigger": false,
+      "fired": null,
+      "all": [],
+      "pass": true
+    },
+    {
+      "i": 15,
+      "query": "docs/specs/checkout.md 한 번 봐줘. 빠진 요구사항이나 애매한 부분 없는지 검토 좀",
+      "should_trigger": false,
+      "fired": "spec-review",
+      "all": [
+        "spec-review"
+      ],
+      "pass": true
+    },
+    {
+      "i": 16,
+      "query": "이 스펙 요구사항 번호랑 작업 표 매칭이 제대로 됐는지 감사해줘. 아무 태스크도 안 건드리는 R이 있는지 보고싶어",
+      "should_trigger": false,
+      "fired": "spec-review",
+      "all": [
+        "spec-review"
+      ],
+      "pass": true
+    },
+    {
+      "i": 17,
+      "query": "스펙 문서 받아서 구현까지 자동으로 돌려주는 스킬을 하나 만들어줘. 서브에이전트 병렬로 돌게",
+      "should_trigger": false,
+      "fired": null,
+      "all": [],
+      "pass": true
+    },
+    {
+      "i": 18,
+      "query": "이 백엔드 레포에 api-creator랑 test-checker 스킬 세팅해줘. 우리 컨벤션 읽어서 맞춰서",
+      "should_trigger": false,
+      "fired": "api-creator-bootstrap",
+      "all": [
+        "api-creator-bootstrap"
+      ],
+      "pass": true
+    },
+    {
+      "i": 19,
+      "query": "상품 목록 API 하나 만들어줘. 페이지네이션이랑 카테고리 필터 포함해서",
+      "should_trigger": false,
+      "fired": null,
+      "all": [],
+      "pass": true
+    },
+    {
+      "i": 20,
+      "query": "안드로이드 주문 상세 화면 하나만 만들어줘",
+      "should_trigger": false,
+      "fired": "android-screen-creator",
+      "all": [
+        "android-screen-creator"
+      ],
+      "pass": true
+    },
+    {
+      "i": 21,
+      "query": "맥 앱 주문 상세 화면 하나만 만들어줘. 사이드바에 항목 추가해서",
+      "should_trigger": false,
+      "fired": "macos-screen-creator",
+      "all": [
+        "macos-screen-creator"
+      ],
+      "pass": true
+    },
+    {
+      "i": 22,
+      "query": "이 작업을 검증 가능한 목표로 정의해줘. 뭐가 되면 끝인지 체크 항목까지 뽑아서 .claude/goals에 저장",
+      "should_trigger": false,
+      "fired": "goal",
+      "all": [
+        "goal"
+      ],
+      "pass": true
+    },
+    {
+      "i": 23,
+      "query": "docs/specs/checkout.md 읽고 세 줄로 요약해줘. 팀 슬랙에 공유하려고",
+      "should_trigger": false,
+      "fired": null,
+      "all": [],
+      "pass": true
+    },
+    {
+      "i": 24,
+      "query": "우리 배포 웨이브 전략 어떻게 가져가는 게 좋을까? 카나리부터 할지 리전별로 나눌지",
+      "should_trigger": false,
+      "fired": null,
+      "all": [],
+      "pass": true
+    }
+  ]
+}

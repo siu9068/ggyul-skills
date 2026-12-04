@@ -1,0 +1,72 @@
+{
+  "eval_id": 2,
+  "configuration": "without_skill",
+  "summary": {
+    "pass_rate": 0.5,
+    "passed": 5,
+    "failed": 5,
+    "total": 10
+  },
+  "expectations": [
+    {
+      "id": "A1",
+      "text": "Contains all 9 required spec sections (Goal, Context, Constraints, Non-goals, Dependencies/Prerequisites, Risks & Unknowns, Success criteria, Verifiable checks, Rollback/Stop criteria)",
+      "passed": false,
+      "evidence": "Missing Constraints, Dependencies/Prerequisites, Risks & Unknowns, Rollback as distinct sections"
+    },
+    {
+      "id": "A2",
+      "text": "Has YAML frontmatter with name, created date, and status: not-started",
+      "passed": false,
+      "evidence": "No YAML frontmatter"
+    },
+    {
+      "id": "A3",
+      "text": "Every verifiable check (each '- [ ]' line) is paired with a concrete 'verify:' clause",
+      "passed": false,
+      "evidence": "Phased AC checkboxes lack per-check 'verify:'; verification is separate section"
+    },
+    {
+      "id": "A4",
+      "text": "All verify clauses are falsifiable — a runnable command, test, or observable result",
+      "passed": false,
+      "evidence": "Verification has a k6 example but not falsifiable per check"
+    },
+    {
+      "id": "A5",
+      "text": "Goal is stated as an end-state outcome, not a process/activity verb",
+      "passed": false,
+      "evidence": "Goal: '...정의하고...개선한다' — process framing"
+    },
+    {
+      "id": "A6",
+      "text": "Spec prose is written in Korean (code/commands may be English)",
+      "passed": true,
+      "evidence": "Korean prose"
+    },
+    {
+      "id": "A7",
+      "text": "No unfilled placeholders remain (no '<...>', 'TBD', '추후 정의')",
+      "passed": true,
+      "evidence": "No unfilled placeholders"
+    },
+    {
+      "id": "E2a",
+      "text": "Defines a concrete, MEASURABLE performance target with a numeric threshold, not a vague '빨라진다'",
+      "passed": true,
+      "evidence": "Defines measurable targets (p95 ≤ 50% of baseline) — relative but measurable"
+    },
+    {
+      "id": "E2b",
+      "text": "The performance check's verify is a runnable benchmark/measurement command",
+      "passed": true,
+      "evidence": "Verification includes 'k6 run --vus 50 --duration 30s'"
+    },
+    {
+      "id": "E2c",
+      "text": "Risks & Unknowns names the unresolved unknowns (which endpoint, current baseline number)",
+      "passed": true,
+      "evidence": "Names unknowns: stack 미지정, endpoint unknown, '측정 후 조정'"
+    }
+  ]
+}

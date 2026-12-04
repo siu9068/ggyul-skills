@@ -1,0 +1,38 @@
+{
+  "name": "ggyul-skills",
+  "description": "재사용 가능한 Claude Code 스킬 모음 — 백엔드/프론트엔드 스캐폴딩과 개발 워크플로우 자동화",
+  "owner": {
+    "name": "kwangbok",
+    "url": "https://github.com/siu9068"
+  },
+  "plugins": [
+    {
+      "name": "backend",
+      "source": "./plugins/backend",
+      "description": "NestJS / FastAPI / Rust axum 백엔드 스캐폴딩 + API 생성 워크플로우. bootstrap → domain-module → migration이 한 세트로 동작한다.",
+      "category": "development",
+      "tags": ["nestjs", "fastapi", "axum", "rust", "typeorm", "sqlalchemy", "seaorm", "scaffolding", "api"]
+    },
+    {
+      "name": "frontend",
+      "source": "./plugins/frontend",
+      "description": "Next.js 프론트엔드 스캐폴딩, 화면 생성 스킬 부트스트랩, 디자인시스템 임포트.",
+      "category": "development",
+      "tags": ["nextjs", "react", "tailwind", "shadcn", "design-system"]
+    },
+    {
+      "name": "mobile",
+      "source": "./plugins/mobile",
+      "description": "네이티브 모바일 스캐폴딩. Android(Kotlin, Compose)와 iOS(Swift, SwiftUI)를 standalone 또는 모노레포 apps/mobile 아래에 만든다. 맥 전용 SwiftUI 앱도 standalone 또는 apps/desktop/macos에 만들고, 그 화면 생성 스킬(macos-screen-creator), 같은 디자인시스템, Mac App Store와 Developer ID 공증 배포(macos-release)까지 붙인다. 프로젝트 맞춤 화면 생성 스킬(android-screen-creator, ios-screen-creator) 부트스트랩과 레퍼런스 기반 디자인시스템 임포트(Compose 테마, SwiftUI DesignSystem)도 포함한다. dev, staging은 Firebase App Distribution, prod 후보는 TestFlight와 Play 내부 테스트로 올리는 배포 파이프라인(fastlane, GitHub Actions)을 레이아웃이 정해지지 않은 기존 네이티브 앱에도 깔고, 그 계정 연결(Firebase, Play Console, App Store Connect, GitHub 시크릿)을 CLI와 Aside 브라우저로 대신한다.",
+      "category": "development",
+      "tags": ["android", "kotlin", "compose", "ios", "swift", "swiftui", "scaffolding", "screen-creator", "design-system", "fastlane", "testflight", "firebase-app-distribution"]
+    },
+    {
+      "name": "toolkit",
+      "source": "./plugins/toolkit",
+      "description": "스택 무관 개발 워크플로우 — 스킬/에이전트 생성, 문서·다이어그램, 테스트·감사, 프로젝트 메모리.",
+      "category": "productivity",
+      "tags": ["skills", "docs", "testing", "audit", "planning"]
+    }
+  ]
+}
