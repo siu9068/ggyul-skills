@@ -6,9 +6,9 @@
 
 새 프로젝트 세팅부터 API, 화면, 테스트, 문서, 배포, 영상, 마케팅까지
 
-[![Claude Code Plugin](https://img.shields.io/badge/Claude_Code-plugin_marketplace-D97757?style=flat-square)](https://docs.anthropic.com/en/docs/claude-code) [![Plugins](https://img.shields.io/badge/plugins-4-2ea44f?style=flat-square)](#플러그인) [![Skills](https://img.shields.io/badge/skills-79-0969da?style=flat-square)](#플러그인) [![Codex CLI](https://img.shields.io/badge/Codex_CLI-compatible-555?style=flat-square)](#codex-cli)
+[![Claude Code Plugin](https://img.shields.io/badge/Claude_Code-plugin_marketplace-D97757?style=flat-square)](https://docs.anthropic.com/en/docs/claude-code) [![Plugins](https://img.shields.io/badge/plugins-4-2ea44f?style=flat-square)](#플러그인) [![Skills](https://img.shields.io/badge/skills-79-0969da?style=flat-square)](#플러그인) [![Codex CLI](https://img.shields.io/badge/Codex_CLI-compatible-555?style=flat-square)](#codex-cli) [![License](https://img.shields.io/badge/license-PolyForm_Noncommercial-8250df?style=flat-square)](#라이선스)
 
-[빠른 시작](#빠른-시작) · [플러그인](#플러그인) · [대표 흐름](#대표-흐름) · [레포 구조](#레포-구조) · [기여](#기여)
+[빠른 시작](#빠른-시작) · [플러그인](#플러그인) · [대표 흐름](#대표-흐름) · [레포 구조](#레포-구조) · [기여](#기여) · [라이선스](#라이선스)
 
 </div>
 
@@ -299,3 +299,9 @@ ggyul-skills/
 ## 기여
 
 이슈와 PR을 환영합니다. 스킬 추가 방법과 커밋 훅은 [CONTRIBUTING.md](CONTRIBUTING.md)에 있습니다.
+
+## 라이선스
+
+[PolyForm Noncommercial 1.0.0](LICENSE). 개인, 학습, 연구, 비영리 용도로는 자유롭게 쓰고 고칠 수 있고, 상업적 용도는 허용하지 않습니다.
+
+외부 프로젝트에서 가져온 impeccable, video-studio 일부 자료는 원래 라이선스를 따릅니다. 목록은 [NOTICE.md](NOTICE.md)에 있습니다.
