@@ -1,28 +1,42 @@
+<div align="center">
+
 # ggyul-skills
 
-반복되는 개발 작업을 맡기는 Claude Code 스킬 모음입니다. 플러그인 마켓플레이스로 배포합니다.
+**반복되는 개발 작업을 Claude Code에 맡기는 스킬 마켓플레이스**
 
-- 플러그인 단위로 설치합니다. 서로 호출하는 스킬은 같은 플러그인에 있어 함께 설치됩니다.
-- 설치한 스킬은 `backend:nestjs-bootstrap`처럼 `플러그인:스킬` 이름으로 보입니다.
+새 프로젝트 세팅부터 API, 화면, 테스트, 문서, 배포, 영상, 마케팅까지
 
-## 설치
+[![Claude Code Plugin](https://img.shields.io/badge/Claude_Code-plugin_marketplace-D97757?style=flat-square)](https://docs.anthropic.com/en/docs/claude-code) [![Plugins](https://img.shields.io/badge/plugins-4-2ea44f?style=flat-square)](#플러그인) [![Skills](https://img.shields.io/badge/skills-79-0969da?style=flat-square)](#플러그인) [![Codex CLI](https://img.shields.io/badge/Codex_CLI-compatible-555?style=flat-square)](#codex-cli)
 
-필요한 것: [Claude Code](https://docs.anthropic.com/en/docs/claude-code), Git
+[빠른 시작](#빠른-시작) · [플러그인](#플러그인) · [대표 흐름](#대표-흐름) · [레포 구조](#레포-구조) · [기여](#기여)
+
+</div>
+
+---
+
+## 빠른 시작
 
 ```bash
-# 마켓플레이스 등록 (최초 1회)
+# 1. 마켓플레이스 등록 (최초 1회)
 claude plugin marketplace add siu9068/ggyul-skills
 
-# 필요한 플러그인만 설치
-claude plugin install backend@ggyul-skills --scope project
-claude plugin install frontend@ggyul-skills --scope project
-claude plugin install mobile@ggyul-skills --scope project
+# 2. 필요한 플러그인만 설치
 claude plugin install toolkit@ggyul-skills --scope project
 
-# 이 레포가 바뀐 뒤 반영
-claude plugin update backend
+# 3. 레포가 바뀌면 반영
+claude plugin update toolkit
 ```
 
+설치 뒤에는 평소처럼 요청하면 됩니다. 맞는 스킬이 알아서 켜집니다.
+
+```text
+> 새 프로젝트 세팅해줘
+> 쿠폰 발급 기능 붙여줘
+> 프로젝트 온보딩 문서 HTML로 만들어줘
+```
+
+- 스킬은 `backend:nestjs-bootstrap`처럼 `플러그인:스킬` 이름으로 보입니다.
+- 서로 호출하는 스킬은 같은 플러그인에 있어 함께 설치됩니다.
 - `--scope project`는 그 프로젝트의 `.claude/settings.json`에만 기록합니다. 프로젝트마다 조합을 다르게 쓸 수 있습니다.
 
 ### Codex CLI
@@ -33,20 +47,39 @@ codex plugin add backend@ggyul-skills
 ```
 
 - 같은 `marketplace.json`을 읽고 같은 이름으로 스킬이 보입니다.
-- Codex는 프로젝트 스킬을 `.codex/skills/`에서 찾습니다. 스킬을 생성하는 부트스트랩 스킬은 `codex`가 PATH에 있으면 `.codex/skills`를 `.claude/skills`로 링크해 한 벌로 양쪽을 맞춥니다.
+- 스킬을 생성하는 부트스트랩 스킬은 `codex`가 PATH에 있으면 `.codex/skills`를 `.claude/skills`로 링크해 한 벌로 양쪽을 맞춥니다.
 
 ## 플러그인
 
-| 플러그인 | 범위 | 스킬 수 |
-|---|---|---|
-| `backend` | NestJS, FastAPI, Rust axum 스캐폴딩과 API 생성 | 11 |
-| `frontend` | Next.js 스캐폴딩, 화면 생성, 디자인시스템, 모션 | 9 |
-| `mobile` | Android, iOS, macOS 앱 스캐폴딩, 화면 생성, 배포 | 10 |
-| `toolkit` | 스택 무관 작업: 기획, 구현, 테스트, 문서, 영상, 마케팅 | 49 |
+| 플러그인 | 이런 일을 합니다 | 스킬 |
+|---|---|:---:|
+| [`backend`](#backend) | NestJS, FastAPI, Rust axum 백엔드 스캐폴딩과 API 생성 | 11 |
+| [`frontend`](#frontend) | Next.js 스캐폴딩, 화면 생성, 디자인시스템, 모션 | 9 |
+| [`mobile`](#mobile) | Android, iOS, macOS 앱 스캐폴딩, 화면 생성, 스토어 배포 | 10 |
+| [`toolkit`](#toolkit) | 스택 무관: 기획, 구현, 테스트, 문서, 영상, 마케팅 | 49 |
+
+## 대표 흐름
+
+질문 한 번으로 프로젝트를 세우고, 그 레포에 맞춘 생성 스킬로 기능을 붙입니다.
+
+```mermaid
+flowchart LR
+    A["project-setup<br/>질문 한 번"] --> B["bootstrap<br/>nestjs, fastapi, axum,<br/>nextjs, android, ios, macos"]
+    B --> C["creator-bootstrap<br/>레포 맞춤 생성 스킬"]
+    C --> D["api-creator<br/>screen-creator"]
+    E["feature-builder<br/>spec-implementer"] -->|백엔드| D
+    E -->|화면| D
+```
+
+- `api-creator`, `screen-creator`는 이 레포가 아니라 각 프로젝트 안에 생성되는 스킬입니다. 그 레포의 계층, 인증, 테스트 방식을 따릅니다.
+- `feature-builder`는 한 줄 요청을, `spec-implementer`는 스펙 문서의 작업 표를 받아 웨이브 단위로 병렬 구현합니다.
 
 ## backend
 
-NestJS, FastAPI, axum마다 `bootstrap`, `domain-module`, `migration` 세 스킬이 한 세트입니다. 서로 직접 호출하므로 따로 떼어 쓸 수 없습니다.
+NestJS, FastAPI, axum마다 `bootstrap`, `domain-module`, `migration` 세 스킬이 한 세트입니다. 서로 직접 호출하므로 함께 씁니다.
+
+<details>
+<summary><b>스킬 목록</b> (11)</summary>
 
 | 스킬 | 하는 일 | 예시 요청 |
 |---|---|---|
@@ -62,9 +95,14 @@ NestJS, FastAPI, axum마다 `bootstrap`, `domain-module`, `migration` 세 스킬
 | `api-creator-bootstrap` | 레포 맞춤 `api-creator`, `test-checker` 스킬 생성 | `api-creator 세팅해줘` |
 | `fe-guide-bootstrap` | 백엔드 diff로 FE 가이드를 뽑는 `fe-guide` 스킬 생성 | `프론트 가이드 뽑는 스킬 만들어줘` |
 
+</details>
+
 ## frontend
 
 Next.js 프로젝트를 만들고, 화면 생성 스킬과 디자인시스템, 모션을 붙입니다.
+
+<details>
+<summary><b>스킬 목록</b> (9)</summary>
 
 | 스킬 | 하는 일 | 예시 요청 |
 |---|---|---|
@@ -78,12 +116,17 @@ Next.js 프로젝트를 만들고, 화면 생성 스킬과 디자인시스템, �
 | `motion-sweep` | 레포 전체 모션을 토큰과 공용 코드로 정리 | `앱 전반 모션 통일해줘` |
 | `motion-audit` | 모션 문제 진단만, 코드는 고치지 않음 | `모션 감사해줘` |
 
+</details>
+
 - `impeccable`은 [pbakaus/impeccable](https://github.com/pbakaus/impeccable)을 들여온 것입니다(Apache-2.0).
 - 엔진은 `engine/impeccable/install.sh`로 빌드하고, 보조 에이전트 4개는 `plugins/frontend/agents/`에 있습니다.
 
 ## mobile
 
 Android(Kotlin, Compose), iOS(Swift, SwiftUI), macOS(SwiftUI) 네이티브 앱을 만들고 배포까지 붙입니다.
+
+<details>
+<summary><b>스킬 목록</b> (10)</summary>
 
 | 스킬 | 하는 일 | 예시 요청 |
 |---|---|---|
@@ -98,6 +141,8 @@ Android(Kotlin, Compose), iOS(Swift, SwiftUI), macOS(SwiftUI) 네이티브 앱�
 | `macos-release` | Mac App Store, Developer ID 공증 배포 구성 | `맥 앱 배포 세팅해줘` |
 | `mobile-release-connect` | 배포 계정과 시크릿 연결을 대신 진행 | `배포 계정 연결해줘` |
 
+</details>
+
 - 앱 위치는 standalone 또는 모노레포의 `apps/mobile/android`, `apps/mobile/ios`, `apps/desktop/macos`입니다.
 - `mobile-release`는 기존 Gradle, Xcode 앱에도 깔립니다. 레이아웃은 스스로 찾습니다.
 - 배포 스킬은 계정 없이 먼저 깔고, 계정은 나중에 `mobile-release-connect`로 연결합니다.
@@ -105,9 +150,10 @@ Android(Kotlin, Compose), iOS(Swift, SwiftUI), macOS(SwiftUI) 네이티브 앱�
 
 ## toolkit
 
-스택과 상관없이 쓰는 스킬입니다. 용도별로 나눴습니다.
+스택과 상관없이 쓰는 스킬입니다. 용도별로 접어 두었습니다.
 
-### 기획과 구현
+<details>
+<summary><b>기획과 구현</b> (9)</summary>
 
 | 스킬 | 하는 일 | 예시 요청 |
 |---|---|---|
@@ -125,7 +171,10 @@ Android(Kotlin, Compose), iOS(Swift, SwiftUI), macOS(SwiftUI) 네이티브 앱�
 - `feature-builder`와 `spec-implementer`는 백엔드를 `api-creator`에, 화면을 각 플랫폼의 `screen-creator`에 맡깁니다.
 - `project-setup`에서 `MOBILE`, `DESKTOP`을 고르면 앱 스캐폴딩과 화면 생성 스킬까지 같은 체인에서 깔립니다.
 
-### 디자인 링크로 앱 만들기
+</details>
+
+<details>
+<summary><b>디자인 링크로 앱 만들기</b> (9)</summary>
 
 | 스킬 | 하는 일 | 예시 요청 |
 |---|---|---|
@@ -142,7 +191,10 @@ Android(Kotlin, Compose), iOS(Swift, SwiftUI), macOS(SwiftUI) 네이티브 앱�
 - 디자인 소스: Claude 아티팩트, Claude Design 캔버스, Claude Docs, Figma, Open Design
 - `artifact-sync-*`는 Claude Design 캔버스 전용입니다.
 
-### 테스트와 점검
+</details>
+
+<details>
+<summary><b>테스트와 점검</b> (4)</summary>
 
 | 스킬 | 하는 일 | 예시 요청 |
 |---|---|---|
@@ -151,7 +203,10 @@ Android(Kotlin, Compose), iOS(Swift, SwiftUI), macOS(SwiftUI) 네이티브 앱�
 | `convention-audit` | 컨벤션 파일 기준 위반 검사, 승인 후 수정 | `컨벤션 검사해줘` |
 | `project-memory-init` | AGENTS.md, docs 구조, IMPACT_MAP, 훅 설치 | `프로젝트 기억 세팅해줘` |
 
-### 문서와 시각화
+</details>
+
+<details>
+<summary><b>문서와 시각화</b> (7)</summary>
 
 | 스킬 | 하는 일 | 예시 요청 |
 |---|---|---|
@@ -163,7 +218,10 @@ Android(Kotlin, Compose), iOS(Swift, SwiftUI), macOS(SwiftUI) 네이티브 앱�
 | `deslop` | 디스크에 있는 문서에서 AI 티 제거 | `AI 티 제거해줘` |
 | `deslop-style` | 새로 쓰는 글을 AI 티 없이 작성 | `사람이 쓴 것처럼 써줘` |
 
-### 영상
+</details>
+
+<details>
+<summary><b>영상</b> (12)</summary>
 
 `video-studio`가 전체를 맡고, 단계마다 아래 워커를 부릅니다. 워커는 단독으로도 씁니다.
 
@@ -184,7 +242,10 @@ Android(Kotlin, Compose), iOS(Swift, SwiftUI), macOS(SwiftUI) 네이티브 앱�
 
 - 내레이션은 DeepInfra TTS를 씁니다. 키는 환경 변수로 넣습니다.
 
-### 마케팅
+</details>
+
+<details>
+<summary><b>마케팅</b> (5)</summary>
 
 | 스킬 | 하는 일 | 예시 요청 |
 |---|---|---|
@@ -196,7 +257,10 @@ Android(Kotlin, Compose), iOS(Swift, SwiftUI), macOS(SwiftUI) 네이티브 앱�
 
 - 게시는 하지 않습니다. 검수 PASS가 아닌 글은 내놓지 않습니다.
 
-### 그 밖
+</details>
+
+<details>
+<summary><b>그 밖</b> (3)</summary>
 
 | 스킬 | 하는 일 | 예시 요청 |
 |---|---|---|
@@ -205,6 +269,8 @@ Android(Kotlin, Compose), iOS(Swift, SwiftUI), macOS(SwiftUI) 네이티브 앱�
 | `auto-commit-push` | 작업 브랜치, 한글 커밋 메시지, 푸시와 PR | `커밋해줘` |
 
 - `skill-ops`는 스킬 하나를 만들거나 고치는 일을 이 레포 밖의 `anthropic-skills:skill-creator`에 넘깁니다. 오케스트레이터와 워커 세트는 직접 만듭니다.
+
+</details>
 
 ## 레포 구조
 
@@ -232,4 +298,4 @@ ggyul-skills/
 
 ## 기여
 
-[CONTRIBUTING.md](CONTRIBUTING.md)를 참고해 주세요.
+이슈와 PR을 환영합니다. 스킬 추가 방법과 커밋 훅은 [CONTRIBUTING.md](CONTRIBUTING.md)에 있습니다.
