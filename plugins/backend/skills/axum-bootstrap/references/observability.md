@@ -22,16 +22,42 @@ pub enum AppError {
     #[error("validation failed: {0:?}")]
     Validation(Vec<String>),
     #[error("{message}")]
+    Unauthorized { code: &'static str, message: String },
+    #[error("{message}")]
+    Forbidden { code: &'static str, message: String },
+    #[error("{message}")]
     NotFound { code: &'static str, message: String },
+    #[error("method not allowed")]
+    MethodNotAllowed,
+    #[error("request timed out")]
+    Timeout,
     #[error("{message}")]
     Conflict { code: &'static str, message: String },
     #[error("database error")]
     Db(#[from] DbErr),
+    #[error("internal error")]
+    Internal(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
 impl AppError {
     pub fn bad_request(code: &'static str, message: impl Into<String>) -> Self {
         AppError::BadRequest {
+            code,
+            message: message.into(),
+        }
+    }
+
+    /// 401: the caller is not signed in. The auth layer raises `UNAUTHORIZED`.
+    pub fn unauthorized(code: &'static str, message: impl Into<String>) -> Self {
+        AppError::Unauthorized {
+            code,
+            message: message.into(),
+        }
+    }
+
+    /// 403: the caller is signed in but may not do this. The auth layer raises `FORBIDDEN`.
+    pub fn forbidden(code: &'static str, message: impl Into<String>) -> Self {
+        AppError::Forbidden {
             code,
             message: message.into(),
         }
@@ -49,6 +75,12 @@ impl AppError {
             code,
             message: message.into(),
         }
+    }
+
+    /// A failure that is not the caller's fault and has no code of its own (an outbound call, IO).
+    /// Logged with its source chain and answered as a generic 500: `.map_err(AppError::internal)?`.
+    pub fn internal(err: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
+        AppError::Internal(err.into())
     }
 }
 
@@ -86,13 +118,30 @@ impl IntoResponse for AppError {
                 "VALIDATION_FAILED",
                 ErrorMessage::Many(messages),
             ),
+            AppError::Unauthorized { code, message } => {
+                (StatusCode::UNAUTHORIZED, code, ErrorMessage::One(message))
+            }
+            AppError::Forbidden { code, message } => {
+                (StatusCode::FORBIDDEN, code, ErrorMessage::One(message))
+            }
             AppError::NotFound { code, message } => {
                 (StatusCode::NOT_FOUND, code, ErrorMessage::One(message))
             }
+            AppError::MethodNotAllowed => (
+                StatusCode::METHOD_NOT_ALLOWED,
+                "METHOD_NOT_ALLOWED",
+                ErrorMessage::One("허용되지 않는 메서드입니다".to_string()),
+            ),
+            AppError::Timeout => (
+                StatusCode::REQUEST_TIMEOUT,
+                "REQUEST_TIMEOUT",
+                ErrorMessage::One("요청 처리 시간이 초과되었습니다".to_string()),
+            ),
             AppError::Conflict { code, message } => {
                 (StatusCode::CONFLICT, code, ErrorMessage::One(message))
             }
             AppError::Db(err) => db_error_parts(err),
+            AppError::Internal(err) => internal_error_parts(err.as_ref()),
         };
 
         let body = ErrorBody {
@@ -122,9 +171,12 @@ fn db_error_parts(err: DbErr) -> (StatusCode, &'static str, ErrorMessage) {
             ErrorMessage::One("대상을 찾을 수 없습니다".to_string()),
         );
     }
+    internal_error_parts(&err)
+}
 
-    // 5xx must leave a trail: log the whole source chain, return a generic message.
-    tracing::error!(error = %err, source_chain = %source_chain(&err), "unhandled database error");
+/// 5xx must leave a trail: log the whole source chain, return a generic message.
+fn internal_error_parts(err: &dyn std::error::Error) -> (StatusCode, &'static str, ErrorMessage) {
+    tracing::error!(error = %err, source_chain = %source_chain(err), "unhandled error");
     (
         StatusCode::INTERNAL_SERVER_ERROR,
         "INTERNAL_ERROR",
@@ -163,14 +215,25 @@ identifies the request instead.
 | `VALIDATION_FAILED` | 400 | `ValidatedJson` / `ValidatedQuery` rule violations (common.md) |
 | `INVALID_BODY` | 400 | malformed or wrongly typed JSON body |
 | `INVALID_QUERY` | 400 | query string that does not deserialize |
+| `INVALID_PATH` | 400 | a path parameter that does not parse, `ApiPath` (common.md) |
+| `UNAUTHORIZED` | 401 | the auth layer a project adds: no or invalid credentials |
+| `FORBIDDEN` | 403 | the auth layer a project adds: signed in, not allowed |
 | `ROUTE_NOT_FOUND` | 404 | the fallback in `lib.rs` |
+| `METHOD_NOT_ALLOWED` | 405 | a known path called with another method, `lib.rs` |
+| `REQUEST_TIMEOUT` | 408 | no answer within 30 s, `lib.rs` |
 | `NOT_FOUND` | 404 | an unmapped `DbErr::RecordNotFound` |
 | `DUPLICATE` | 409 | an unmapped unique violation |
-| `INTERNAL_ERROR` | 500 | any other `DbErr`, logged with its source chain |
+| `INTERNAL_ERROR` | 500 | any other `DbErr`, `AppError::internal(..)`, a handler panic; logged with the source chain |
 | `<DOMAIN>_<REASON>` | 4xx | services, e.g. `USER_NOT_FOUND`, `USER_EMAIL_TAKEN` |
 
 Domain codes are `&'static str` constants written in the service, uppercase
 `<DOMAIN>_<REASON>`. The frontend branches on `code`, never on `message`.
+
+The scaffold never returns 401 or 403: auth is out of scope. `AppError::unauthorized` and
+`AppError::forbidden` are there so the auth layer a project adds raises the same variants
+and the two codes above instead of inventing its own. `AppError::internal` is for a failure
+that is not a `DbErr` and not the caller's fault, such as an outbound call or IO:
+`.map_err(AppError::internal)?` logs the source chain and answers the generic 500.
 
 ## src/telemetry.rs
 

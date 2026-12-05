@@ -25,7 +25,7 @@ the files. Only two phases delegate to other skills; the rest you execute inline
 
 ## Operating principles
 
-- **Sequential with gates.** Do phases 0→13 in order. Each phase ends with a
+- **Sequential with gates.** Do phases 0 to 14 in order. Each phase ends with a
   gate; only advance when it passes. A later phase depends on earlier ones (you
   can't wire `app.module` before the config layer exists).
 - **Idempotent.** Before writing, check whether the artifact already exists. If
@@ -58,6 +58,7 @@ the files. Only two phases delegate to other skills; the rest you execute inline
 | 11 | Test setup | `references/testing.md` | vitest config (`.mts`) + e2e `ready()` note + test-DB split | — |
 | 12 | First domain | — | domain files created + registered in shared arrays | **Skill: backend:nestjs-domain-module**, then **Skill: backend:nestjs-migration** |
 | 13 | Verify | — | app boots, `/api/health` green, `/docs` loads | — |
+| 14 | Agent rules | `references/agent-rules.md` | repo-root `AGENTS.md` holds the `nestjs-api` section once, earlier text kept; `CLAUDE.md` imports it | |
 
 Create one todo per phase so progress is visible and resumable.
 
@@ -88,7 +89,7 @@ NestJS 12 itself runs on Node 22.12+ (or 20.19+), and so does the `nest` CLI (`@
 ts-node included, ran on 26.14.0 with no engine warning (measured 2026-12-01).
 
 Then decide the **layout**
-— it changes phases 1, 2, 10, 12, 13 and nothing else:
+— it changes phases 1, 2, 10, 12, 13, the `Scope` line of 14 and nothing else:
 
 - **monorepo** — the api at `apps/api` in a pnpm workspace, with `packages/contracts`.
 - **standalone** — one Nest package; the repo root *is* the api.
@@ -236,7 +237,7 @@ Where the runtime has no `Skill(...)` call, read that sibling skill's own `SKILL
 plugin and follow it inline with the same inputs.
 Gate: domain files exist, arrays updated, migration generated + reviewed.
 
-**13 · Verify.** The final gate — prove it actually runs, don't just assert it:
+**13 · Verify.** The run gate — prove it actually runs, don't just assert it:
 ```
 pnpm install
 docker compose up -d db     # from the repo root — where compose lives; or full stack
@@ -253,6 +254,13 @@ object (not `{}` — the excludeAll trap, observability.md); `/docs` loads (prov
 passed with evidence. *Fallback:* if boot fails, report the stack trace and the
 phase most likely responsible — do not claim completion. (Common first-boot crash:
 `@fastify/static` missing → dies at Swagger setup before `listen`.)
+
+**14 · Agent rules.** Read `references/agent-rules.md`. Write its section into the repo-root
+`AGENTS.md` between the `nestjs-api` markers (append to an existing file, replace only
+between existing markers), with `Scope` set to the layout's api root, and make sure the
+repo-root `CLAUDE.md` holds `@AGENTS.md`. This is what later agent sessions and
+`convention-audit` read: the convention is otherwise visible in code only. Gate: both
+markers appear once, whatever was in `AGENTS.md` before is still there, `CLAUDE.md` imports it.
 
 ## Delegation contracts (quick reference)
 

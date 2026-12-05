@@ -7,7 +7,7 @@ struct, and the HTTP tests drive the real router from `build_app` in-process wit
 ## Layout
 
 - `src/**`: unit tests in `#[cfg(test)] mod tests` next to the code, only for pure logic
-  (the config test in `config.rs` is the one in the scaffold).
+  (the scaffold has four: two in `config.rs`, two in `common/extract.rs`).
 - `tests/common/mod.rs`: helpers shared by every integration test file.
 - `tests/http.rs`: app-level HTTP tests (this phase).
 - `tests/<domain>.rs`: one per domain, written by `axum-domain-module` (a service test and
@@ -242,6 +242,17 @@ async fn cors_preflight_from_an_allowed_origin_is_answered() {
 }
 
 #[tokio::test]
+async fn wrong_method_on_a_known_path_answers_the_error_body() {
+    let app = test_app(test_db("wrong_method_on_a_known_path_answers_the_error_body").await);
+    let request = Request::post("/ping").body(Body::empty()).unwrap();
+
+    let (status, body) = send(&app, request).await;
+
+    assert_eq!(status, StatusCode::METHOD_NOT_ALLOWED);
+    assert_eq!(body["code"], "METHOD_NOT_ALLOWED");
+}
+
+#[tokio::test]
 async fn each_openapi_document_lists_only_its_own_paths() {
     let app = test_app(test_db("each_openapi_document_lists_only_its_own_paths").await);
 
@@ -275,7 +286,7 @@ With the db up (`docker compose up -d db` from the repo root, `.env` from phase 
 
 ```bash
 cargo test --no-run                                                  # every test target compiles
-cargo test -- --skip each_openapi_document_lists_only_its_own_paths   # 2 config unit + ping, health, cors preflight
+cargo test -- --skip each_openapi_document_lists_only_its_own_paths   # 4 unit + ping, health, cors preflight, 405
 cargo clippy --all-targets -- -D warnings
 ```
 

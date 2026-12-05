@@ -3,8 +3,8 @@ name: axum-domain-module
 description: >-
   Adds a domain module to an existing axum + SeaORM 2.0 Rust API: "axum 프로젝트에 coupon 도메인
   추가해줘", "add an orders module to the axum api". Scaffolds src/domains/NAME in the house
-  DDD-lite layout (SeaORM entity, concrete repository, service with domain error codes, utoipa
-  DTOs, admin and client handlers), registers it in src/domains/mod.rs and src/router_groups.rs
+  DDD-lite layout (SeaORM entity, concrete repository, one service and one utoipa DTO file per
+  interface, admin and client handlers), registers it in src/domains/mod.rs and src/router_groups.rs
   (router plus client/admin/all OpenAPI docs), and seeds a service test and an HTTP test. Use
   whenever a request on a Rust axum codebase names a new resource or table: "러스트 api에 notice
   도메인 만들어줘". Also for adding the missing admin or client side to an existing domain ("user
@@ -18,20 +18,25 @@ description: >-
 # axum Domain Module (Admin/Client dual-interface, DDD-lite)
 
 Generate one vertical slice of a domain in a project bootstrapped by **axum-bootstrap**. Admin and
-Client are split at the file level (`admin.rs`, `client.rs`) because their auth model and response
-shape diverge. Inside the domain, each file owns one layer, so a reader always knows where to look:
+Client are split at the file level, handlers, service and DTOs alike, because their auth model,
+rules and response shape diverge. It is the same split `nestjs-domain-module` and
+`fastapi-domain-module` make. Inside the domain, each file owns one layer:
 
 | File | Owns |
 |------|------|
 | `entity.rs` | The SeaORM 2.0 table model. Columns only, no logic. |
-| `repository.rs` | A concrete struct holding every query on the table. Soft-delete filtering lives only here (`active()`), and every update sets `updated_at`. |
-| `service.rs` | Use-cases and domain rules. Maps DB errors such as `SqlErr::UniqueConstraintViolation` to `<DOMAIN>_<REASON>` codes. No SQL. |
-| `dto.rs` | Request and response types with utoipa `ToSchema` (plus `Validate` on requests). The client response hides internal fields. |
-| `admin.rs` / `client.rs` | Handlers with `#[utoipa::path]`, and the `routes()` that returns their `OpenApiRouter`. No business rules. |
+| `repository.rs` | A concrete struct holding every query on the table. Each function takes `db: &impl ConnectionTrait`, the pool or a transaction. Soft-delete filtering lives only here (`active()`), and every update sets `updated_at`. |
+| `admin_service.rs` / `client_service.rs` | One interface's use-cases and domain rules, returning that interface's response DTOs. Holds the pool and opens the transaction when a use-case writes more than once. Maps DB errors such as `SqlErr::UniqueConstraintViolation` to `<DOMAIN>_<REASON>` codes. No SQL, no branch on who is calling. |
+| `service.rs` | Optional. Functions both services need, and only non-trivial ones: a rule, a state transition, a lookup that raises a domain error. A one-line repository call is not shared logic and stays in each service. |
+| `types.rs` | Only when a field is an enum: the domain's string-backed enums, used by the entity and the DTOs. |
+| `admin_dto.rs` / `client_dto.rs` | One interface's request and response types with utoipa `ToSchema` (plus `Validate` on requests). The client response hides internal fields. |
+| `admin.rs` / `client.rs` | Handlers with `#[utoipa::path]`, and the `routes()` that returns their `OpenApiRouter`. Each calls its own interface's service. No business rules. |
 | `mod.rs` | `pub mod` for the files above. |
 
-No trait repositories, no mocks, no generics of our own: the service owns a concrete repository, and
-tests run it against a real Postgres.
+No trait repositories, no mocks, no generics of our own: a service calls a concrete repository,
+and tests run it against a real Postgres. The one `impl Trait` argument is `db: &impl
+ConnectionTrait` on repository functions: it lets the same query run on the pool or inside a
+transaction (see Transaction rule).
 
 ## Inputs (contract)
 
@@ -42,7 +47,8 @@ tests run it against a real Postgres.
   "entity": {
     "softDeletable": true,             // adds deleted_at, active() filter, soft delete
     "fields": [
-      { "name": "code", "type": "String", "unique": true, "nullable": false }
+      { "name": "code", "type": "String", "unique": true, "nullable": false },
+      { "name": "status", "type": "enum", "values": ["active", "sold_out"] }
     ]
   },
   "exportContracts": false             // monorepo only, see Registration
@@ -63,7 +69,7 @@ From one `domainName` (examples for `order_item`):
 |-----|------|---------|
 | Rust module, folder, table name, test file | snake_case | `order_item`, `src/domains/order_item/`, table `order_item`, `tests/order_item.rs` |
 | URL path segment | kebab-case | `/order-item`, `/admin/order-item` |
-| Types | PascalCase | `OrderItemService`, `ClientOrderItemRes` |
+| Types | PascalCase | `AdminOrderItemService`, `ClientOrderItemRes` |
 | Error-code prefix | UPPER_SNAKE | `ORDER_ITEM_NOT_FOUND` |
 | OpenAPI `tag`, messages | Korean noun | `"주문 항목"` |
 
@@ -78,13 +84,21 @@ under `src/` (`common`, `error`, ...).
 
 `type` is the Rust type. Accepted without Cargo changes (the bootstrap enables only `with-chrono`):
 
-| `type` | entity.rs | dto.rs | Request validation |
+| `type` | entity.rs | DTO files | Request validation |
 |--------|-----------|--------|--------------------|
 | `String` | `String` | `String` | `length(min = 1, ...)`; a field named `email` or `*_email` gets `email(...)` instead |
 | `i16` / `i32` / `i64` | same | same | none unless the caller gives a range |
 | `f64` | `f64` | `f64` | none; drop `Eq` from the entity derive (floats are not `Eq`) |
 | `bool` | `bool` | `bool` | none |
 | `DateTimeUtc` | `DateTimeUtc` | `DateTime<Utc>` | none |
+| `enum` with `values` | the enum from `types.rs` | the same enum | none: a value outside the list is `INVALID_BODY` |
+
+An enum field becomes a Rust enum in `types.rs`, named `<Domain><Field>` (`CouponStatus` for
+`coupon.status`), one PascalCase variant per value. `values` are snake_case and are the spelling
+both in the database and on the wire. The column is text, not a Postgres enum type: a new value is
+a code change with no migration. OpenAPI publishes it as a named string enum, so `api.d.ts` gets a
+union of the values. A field holding a fixed set of states (status, kind, role) is an enum, not a
+`String`.
 
 `nullable: true` wraps both sides in `Option<...>` (a missing JSON key becomes `None`). Other types
 (Decimal, Uuid, Json) need a sea-orm feature in Cargo.toml: stop and ask before adding one.
@@ -118,11 +132,16 @@ tests it writes go green once the migration is applied.
 2. **Verify the convention exists**: `src/router_groups.rs`, `src/domains/mod.rs`,
    `src/common/extract.rs`, `src/common/pagination.rs`, `src/error.rs` and `tests/common/mod.rs`.
    If any is missing, the project was not bootstrapped with this convention. Stop and point at
-   **axum-bootstrap**; do not invent the layout.
+   **axum-bootstrap**; do not invent the layout. A project bootstrapped before 2026-12-05 has no
+   `ApiPath` in `src/common/extract.rs`, repositories that hold the connection
+   (`Repository::new(db)`), and one `service.rs` plus one `dto.rs` shared by both interfaces: write
+   the new domain the way its existing domains are written (axum `Path`, `&self` repository, a
+   single service and DTO file) instead of mixing two styles, and say so in the report.
 3. **Verify the target is free.** If `src/domains/<domain>/` exists, do not overwrite anything in
-   it. Adding a missing interface is fine: write the missing `admin.rs` or `client.rs`, add its
-   `pub mod` line to the domain's `mod.rs`, append the response struct (and any repository or
-   service method it needs) without rewriting existing items, and register it. That case reports
+   it. Adding a missing interface is fine: write the missing handler file with its service and DTO
+   file (`admin.rs`, `admin_service.rs`, `admin_dto.rs`, or the three `client` ones), add their
+   `pub mod` lines to the domain's `mod.rs`, append any repository function it needs without
+   rewriting existing items, and register it. That case reports
    `migrationNeeded: false`.
 4. **Decide the endpoints** (the default slice; build anything else the caller names with the same
    handler pattern):
@@ -132,13 +151,16 @@ tests it writes go green once the migration is applied.
    | client | `GET /<path>` list, `GET /<path>/{id}` one |
    | admin | `GET /admin/<path>` list, `POST /admin/<path>` create, `DELETE /admin/<path>/{id}` soft delete (only when `softDeletable`) |
 
-   With client only, `POST /<path>` create moves to `client.rs` (the `user` domain's sign-up is
-   that shape). With admin only, there is no get-one endpoint.
-5. **Write the files** from `references/templates.md`: `mod.rs`, `entity.rs`, `repository.rs`,
-   `service.rs`, `dto.rs`, then `admin.rs` and/or `client.rs`. Entities use the SeaORM 2.0 format:
+   With client only, `POST /<path>` create moves to `client.rs`, `client_service.rs` and
+   `client_dto.rs`. With admin only, there is no get-one endpoint.
+5. **Write the files** from `references/templates.md`: `mod.rs`, `entity.rs`, `types.rs` when a
+   field is an enum, `repository.rs`, then per requested interface its DTO file, its service and
+   its handler file (`admin_dto.rs`, `admin_service.rs`, `admin.rs`; `client_dto.rs`,
+   `client_service.rs`, `client.rs`). Write the shared `service.rs` only in the case the template
+   names: soft-deletable with both interfaces. Entities use the SeaORM 2.0 format:
    `#[sea_orm::model]` above `#[derive(.., DeriveEntityModel)]`. A 1.x-style entity fails with
    ``cannot find type `Relation` in this scope``. A bare `Expr::col(..).eq(..)` in a query needs
-   `use sea_orm::ExprTrait` (column methods come from `ColumnTrait`). `///` on a `dto.rs` type or
+   `use sea_orm::ExprTrait` (column methods come from `ColumnTrait`). `///` on a DTO type or
    field is published as its OpenAPI description, so it is Korean text for the API reader;
    developer notes go in `//`.
 6. **Register** in `src/domains/mod.rs` and `src/router_groups.rs` (see Registration).
@@ -172,13 +194,29 @@ there and below follow the Naming rule table: `{{domain}}` snake_case, `{{path}}
   noun-form `summary`. Every 4xx is declared as `body = ErrorBody, description = "<CODE>, ..."`
   listing the codes it can return. The frontend branches on `code`.
 - Error codes are `{{DOMAIN}}_<REASON>` (`COUPON_NOT_FOUND`, `COUPON_CODE_TAKEN`); messages are
-  Korean. Shared codes (`VALIDATION_FAILED`, `INVALID_BODY`, `INVALID_QUERY`) come from
-  `common::extract`.
+  Korean. Shared codes (`VALIDATION_FAILED`, `INVALID_BODY`, `INVALID_QUERY`, `INVALID_PATH`) come
+  from `common::extract`.
+- Path parameters are read with `ApiPath` (`crate::common::extract`), never axum's `Path`, whose
+  rejection is `text/plain` instead of `ErrorBody`. Every handler with a path parameter declares
+  `(status = 400, body = ErrorBody, description = "INVALID_PATH")`.
+- A failure that is not a `DbErr` and has no domain code (an outbound call, IO) goes through
+  `.map_err(AppError::internal)?`: logged with its source chain, answered as the generic 500.
 - No `///` on handler functions unless it is Korean text for the API reader: utoipa publishes it
   as the operation description.
 - Register each handler exactly once. Putting the same handler in two `routes!` calls (or merging
   a `routes()` twice) panics at boot: ``Overlapping method route. Handler for `GET /...` already
   exists``.
+
+## Transaction rule
+
+A use-case that writes more than once opens one transaction in the service and passes it to every
+repository call: `let txn = self.db.begin().await?; ... txn.commit().await?;` (snippet in
+`references/templates.md`, Transactions). An early `?` drops `txn` without a commit, which rolls
+everything back. Inside a transaction, another domain's table is reached through that domain's
+repository (`crate::domains::<other>::repository::<Other>Repository`), not its admin or client
+service: those run on the pool and cannot join `txn`. A function in a shared `service.rs` takes
+`db`, so it can be called with `&txn`. The default slice needs no transaction; each of its
+use-cases is one statement or a read followed by one write.
 
 ## Test rules
 
@@ -188,7 +226,8 @@ test (`build_app` driven with `oneshot` through `tests/common`).
 - Test function names start with `{{domain}}_` and the `test_db("..")` argument is the function's
   own name. Each name becomes a Postgres schema `test_<name>`, so it must be unique across `tests/`
   and at most 58 characters (Postgres cuts identifiers at 63 bytes).
-- The exact-JSON assertion on the client response is what proves internal fields stay hidden.
+- The exact-JSON assertion on the client response is what proves internal fields stay hidden. An
+  admin-only domain has no client response and asserts field by field.
 - Keep `each_openapi_document_lists_only_its_own_paths` in `tests/http.rs`. An admin route merged
   into the client group does not panic; that test is what catches it.
 

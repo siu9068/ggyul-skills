@@ -26,6 +26,8 @@
         "an invalid email POSTed to the user create route returns 400 with code VALIDATION_FAILED and a message array; GET /nope returns 404 with code ROUTE_NOT_FOUND",
         "booting with no .env and no DB_* in the environment exits 1 and prints `invalid environment (5 problems):`",
         "booting with STAGE=prod: /docs/ and /openapi/all.json return 404, /ping returns 200, and log lines are single JSON objects",
+        "POST /ping returns 405 with code METHOD_NOT_ALLOWED and an allow header; GET /api/v1/user/abc returns 400 with code INVALID_PATH as JSON (not text/plain)",
+        "repo-root AGENTS.md holds one section between `<!-- axum-api:start -->` and `<!-- axum-api:end -->` whose Scope line says the repo root, and CLAUDE.md contains `@AGENTS.md`",
         "after the run nothing listens on port 9998 and the compose containers are stopped"
       ]
     }

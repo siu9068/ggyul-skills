@@ -46,16 +46,19 @@ directory with a `package.json`.
 │   ├── common/{mod,pagination,extract}.rs   # phase 9
 │   └── domains/
 │       ├── mod.rs             # phase 6, empty; one `pub mod <d>;` per domain
-│       └── <d>/{mod,entity,repository,service,dto,admin,client}.rs   # phase 12, axum-domain-module
+│       └── <d>/{mod,entity,repository}.rs + {admin,client}{,_service,_dto}.rs   # phase 12, axum-domain-module (+ types.rs for enums, service.rs for shared logic)
 └── tests/
     ├── common/mod.rs          # phase 11
     └── http.rs                # phase 11
 ```
 
 A domain is DDD-lite: `entity.rs` (SeaORM model), `repository.rs` (a concrete struct
-over `DatabaseConnection`, no trait), `service.rs` (rules and error mapping),
-`dto.rs` (request/response types with `ToSchema`), `client.rs` and `admin.rs` (the two
-route sets). No repository trait and no mocks: tests run against a real Postgres
+whose functions take the pool or a transaction, no trait), then one set per interface:
+`client.rs` and `admin.rs` (the two route sets), `client_service.rs` and `admin_service.rs`
+(rules and error mapping), `client_dto.rs` and `admin_dto.rs` (request/response types with
+`ToSchema`). An optional `service.rs` holds non-trivial logic both services share, and
+`types.rs` exists when a field is an enum (a string-backed enum shared by the entity and
+the DTOs). No repository trait and no mocks: tests run against a real Postgres
 (testing.md). This skill writes none of those files. Phase 12 delegates them.
 
 ## Cargo.toml header (api root)

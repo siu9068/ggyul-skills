@@ -37,6 +37,10 @@ The CORS layer and `CORS_ORIGINS` were added afterwards and checked the same way
 stripped copy only. The toolchain files (`rust-toolchain.toml`, `rust-version`) and the
 cross-platform `shutdown_signal` came last: build, clippy and the tests passed on rustc
 1.94.1 and 1.100.1, the Docker image was rebuilt and reached `healthy` (2026-11-30).
+The 405 fallback, the request timeout, the panic handler, `ApiPath`, the 401/403/internal
+`AppError` variants and repositories that take `db` were added 2026-12-05 and checked on the
+golden `user` project and on the empty skeleton with fmt, clippy, the tests and a
+prod-stage boot (rustc 1.100.1); the Docker image was not rebuilt for them.
 
 ## Operating principles
 
@@ -48,7 +52,7 @@ cross-platform `shutdown_signal` came last: build, clippy and the tests passed o
   reference marks as layout-dependent (`.env` paths, Dockerfile `COPY`, compose
   `dockerfile:`, the project slug). A retyped block is how `fmt --check` and clippy start
   failing.
-- **Sequential with gates.** Do phases 0 to 13 in order. Each phase ends with a gate;
+- **Sequential with gates.** Do phases 0 to 14 in order. Each phase ends with a gate;
   only advance when it passes. `lib.rs` (phase 6) names modules from phases 7 to 9, so
   the first full compile is phase 9's gate.
 - **Idempotent.** Before writing, check whether the file already exists. If it matches
@@ -71,7 +75,7 @@ cross-platform `shutdown_signal` came last: build, clippy and the tests passed o
 | 3 | Build config | `references/build-config.md` | `cargo metadata` shows edition 2024, `rust_version` = `RUST_STABLE`'s minor and both crates in default members; no rustfmt/clippy config, no Makefile/justfile | |
 | 4 | Config / env | `references/config-env.md` | `stage.rs` + `config.rs` + **repo-root** `.env.example` (`API_PORT`, `CORS_ORIGINS`, no bare `PORT`) + `.gitignore`, keys agree both ways | |
 | 5 | Persistence | `references/persistence.md` | `db.rs`, `migration/src/lib.rs` with an **empty** `Migrator`, `migration/src/main.rs` with the layout's `.env` path | |
-| 6 | App bootstrap | `references/bootstrap-app.md` | `main.rs`, `lib.rs` (CORS outermost), `state.rs`, empty `router_groups.rs` and `domains/mod.rs` | |
+| 6 | App bootstrap | `references/bootstrap-app.md` | `main.rs`, `lib.rs` (CORS outermost, 404 and 405 fallbacks, request timeout, panic handler), `state.rs`, empty `router_groups.rs` and `domains/mod.rs` | |
 | 7 | Observability | `references/observability.md` | `error.rs` (nest-compatible body), `telemetry.rs` (G10), `health.rs` | |
 | 8 | OpenAPI | `references/openapi.md` | `openapi.rs` builds three docs from `router_groups`; `/docs` only local-like; monorepo: `export-openapi` + `default-run` + `codegen:api` | |
 | 9 | Common | `references/common.md` | **first compile**: `cargo build`, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --lib` | |
@@ -79,6 +83,7 @@ cross-platform `shutdown_signal` came last: build, clippy and the tests passed o
 | 11 | Test setup | `references/testing.md` | `tests/common` + `tests/http.rs`; `cargo test --no-run`; with db up, all but the OpenAPI-split test pass | |
 | 12 | First domain | | domain files exist, registered in `domains/mod.rs` + `router_groups.rs`, migration generated, registered and reviewed | **Skill: backend:axum-domain-module**, then **Skill: backend:axum-migration** |
 | 13 | Verify | | fmt, clippy, tests, migration, boot, endpoints, prod stage all checked with evidence | |
+| 14 | Agent rules | `references/agent-rules.md` | repo-root `AGENTS.md` holds the `axum-api` section once, earlier text kept; `CLAUDE.md` imports it | |
 
 Create one todo per phase so progress is visible and resumable.
 
@@ -122,7 +127,7 @@ every DB-backed gate is reported `not verified`, never passed.
 
 Monorepo only: `pnpm -v` (the root `codegen:api` script and the workspace).
 
-Then decide the **layout**. It changes phases 1, 4, 5, 8, 10 and the commands in 13:
+Then decide the **layout**. It changes phases 1, 4, 5, 8, 10, the commands in 13 and the `Scope` line in 14:
 
 - **standalone**: one Cargo workspace at the repo root (`api` + `migration`).
 - **monorepo**: the same workspace at `apps/api`, inside a pnpm workspace with
@@ -183,7 +188,8 @@ migration must be registered by hand; later ones register themselves. Also **G2*
 
 **6. App bootstrap.** Read `references/bootstrap-app.md`. Write `src/main.rs` (config,
 logging, pool, app, serve with graceful shutdown, in that order), `src/lib.rs`
-(`build_app`, the 404 fallback, the CORS layer for `CORS_ORIGINS` as the outermost layer),
+(`build_app`, the 404 and 405 fallbacks, the 30 s request timeout and the panic handler
+inside the trace layer, the CORS layer for `CORS_ORIGINS` as the outermost layer),
 `src/state.rs`, `src/router_groups.rs` with empty `client_routes()` / `admin_routes()`, and
 an empty `src/domains/mod.rs`. Gate: the files
 exist and `router_groups.rs` is the only place domain routes will be listed (`lib.rs` and
@@ -191,7 +197,8 @@ exist and `router_groups.rs` is the only place domain routes will be listed (`li
 
 **7. Observability.** Read `references/observability.md`. Write `src/error.rs` (`AppError`
 and `ErrorBody` with `statusCode`, `code`, `message`, `timestamp`, the NestJS
-`AllExceptionsFilter` shape minus `path`, G16), `src/telemetry.rs` (request id, one span
+`AllExceptionsFilter` shape minus `path`, G16; 401 and 403 variants for the auth layer a
+project adds later, `AppError::internal` for failures that are not a `DbErr`), `src/telemetry.rs` (request id, one span
 per request, human-readable logs only for the local and test stages and JSON everywhere else,
 the docker stage included, with
 `.flatten_event(true).with_span_list(false)`, G10), and `src/health.rs` (`/ping`,
@@ -207,9 +214,10 @@ in `Cargo.toml`, and the root `codegen:api` script. Gate: the documents come fro
 
 **9. Common.** Read `references/common.md`. Write `src/common/{mod,pagination,extract}.rs`:
 `PaginationQuery` (limit 1 to 100, default 15), generic `Paginated<T>`, and
-`ValidatedJson` / `ValidatedQuery` that turn every rejection into an `AppError` 400. Gate,
+`ValidatedJson` / `ValidatedQuery` / `ApiPath` that turn every rejection into an `AppError`
+400. Gate,
 the first full compile: `cargo build`, `cargo fmt --check`,
-`cargo clippy --all-targets -- -D warnings` and `cargo test --lib` (3 passed) all exit 0.
+`cargo clippy --all-targets -- -D warnings` and `cargo test --lib` (4 passed) all exit 0.
 A failure here is a copy error in phases 4 to 9; fix it there, never with `#[allow]`.
 
 **10. Infra.** Read `references/infra.md`. Write `docker/Dockerfile` (cargo-chef stages,
@@ -234,8 +242,8 @@ answers `pong`.
 gives each test its own schema `test_<fn name>` in `<DB_NAME>_test`, created once under an
 advisory lock, fully migrated) and `tests/http.rs` (ping, health, OpenAPI split). Gate:
 `cargo test --no-run` exits 0; with `docker compose up -d db` running,
-`cargo test -- --skip each_openapi_document_lists_only_its_own_paths` passes (config, ping,
-health, CORS preflight). The skipped test is red until phase 12 registers a domain, by design: it is the
+`cargo test -- --skip each_openapi_document_lists_only_its_own_paths` passes (unit tests, ping,
+health, CORS preflight, 405). The skipped test is red until phase 12 registers a domain, by design: it is the
 G14 guard. A connection failure after 5 s with ``cannot connect to postgres (is `docker
 compose up -d db` running?)`` is G13, the intended message: start the db.
 
@@ -260,7 +268,7 @@ skill's directory, wherever the skills are installed) and follow it inline with 
 Gate: domain files exist under `src/domains/<domain>/`, the two registration files list
 it, and a reviewed migration file is registered in `migration/src/lib.rs`.
 
-**13. Verify.** The final gate: prove it runs, don't assert it. From the api root
+**13. Verify.** The run gate: prove it runs, don't assert it. From the api root
 (monorepo: `cd apps/api`, compose commands from the repo root):
 
 ```bash
@@ -286,6 +294,9 @@ Then check against the running server, with the evidence in the report:
 - `curl -s localhost:$API_PORT/api/v1/<domain>`:
   `{"pagination":{"limit":15,"offset":0,"total":0},"data":[]}`.
 - `curl -s localhost:$API_PORT/nope`: 404 with `"code":"ROUTE_NOT_FOUND"`.
+- `curl -s -X POST localhost:$API_PORT/ping`: 405 with `"code":"METHOD_NOT_ALLOWED"`.
+- `curl -s localhost:$API_PORT/api/v1/<domain>/abc`: 400 with `"code":"INVALID_PATH"`
+  (skip when the domain has no `{id}` route).
 - CORS, with the `.env` default `CORS_ORIGINS=http://localhost:3000`:
   `curl -si -X OPTIONS localhost:$API_PORT/api/health -H 'Origin: http://localhost:3000' -H 'Access-Control-Request-Method: POST'`
   is 200 with `access-control-allow-origin: http://localhost:3000` and
@@ -313,6 +324,13 @@ trailing slash or a path is listed there as
 `CORS_ORIGINS must be comma-separated origins like http://localhost:3000, got "http://localhost:3000/"`;
 a db not running gives `cannot connect to the database` after 5 s; a port in use gives `cannot bind`.)
 
+**14. Agent rules.** Read `references/agent-rules.md`. Write its section into the repo-root
+`AGENTS.md` between the `axum-api` markers (append to an existing file, replace only between
+existing markers), with `Scope` set to the layout's api root, and make sure the repo-root
+`CLAUDE.md` holds `@AGENTS.md`. This is what later agent sessions and `convention-audit`
+read: the convention is otherwise visible in code only. Gate: both markers appear once,
+whatever was in `AGENTS.md` before is still there, `CLAUDE.md` imports it.
+
 ## Delegation contracts (quick reference)
 
 ```jsonc
@@ -334,6 +352,8 @@ a db not running gives `cannot connect to the database` after 5 s; a port in use
 Auth/authz policy, cache/Redis, S3 upload, background jobs, CI/CD, security
 baseline (rate limiting, security headers), seed data. These are per-project decisions:
 do not scaffold them here, and don't flag their absence as a gap.
+`AppError` already has the 401 and 403 variants and the `UNAUTHORIZED` / `FORBIDDEN` codes
+(observability.md) for the auth layer a project adds; nothing in the scaffold returns them.
 One consequence is reported, not fixed: the first domain's admin routes ship public. Say so
 in one line of the final report, and leave the `admin_routes()` comment (bootstrap-app.md)
 that names where the auth layer goes once the project has one.

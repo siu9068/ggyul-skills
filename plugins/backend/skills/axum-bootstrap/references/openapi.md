@@ -92,7 +92,8 @@ through the `ROUTE_NOT_FOUND` fallback, while `/ping` stays 200 (measured).
 - Every 4xx is declared as `body = ErrorBody, description = "<CODE>"`, listing the codes
   the handler can return.
 - Query parameters come from an `IntoParams` struct (`params(PaginationQuery)`); path
-  parameters are spelled out (`("id" = i64, Path, description = "사용자 ID")`).
+  parameters are spelled out (`("id" = i64, Path, description = "사용자 ID")`), read with
+  `ApiPath` and declared as `(status = 400, body = ErrorBody, description = "INVALID_PATH")`.
 - Wire keys are camelCase (`#[serde(rename_all = "camelCase")]` on every DTO).
 
 ## Monorepo: `export-openapi` binary and `codegen:api`

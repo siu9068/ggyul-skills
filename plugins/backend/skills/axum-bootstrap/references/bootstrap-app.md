@@ -113,12 +113,22 @@ pub mod stage;
 pub mod state;
 pub mod telemetry;
 
+use std::any::Any;
+use std::time::Duration;
+
 use axum::Router;
+use axum::extract::Request;
 use axum::http::{HeaderName, HeaderValue};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
+use tower_http::catch_panic::CatchPanicLayer;
 use tower_http::cors::{AllowHeaders, AllowMethods, CorsLayer};
 
 use crate::error::AppError;
 use crate::state::AppState;
+
+/// A request that is not answered within this time is cancelled and gets `REQUEST_TIMEOUT`.
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// The whole HTTP app. `main` serves it; the tests in `tests/` drive it with `oneshot`.
 pub fn build_app(state: AppState) -> Router {
@@ -134,7 +144,14 @@ pub fn build_app(state: AppState) -> Router {
     }
 
     let cors = cors(&state.settings.cors_origins);
-    let router = router.fallback(route_not_found).with_state(state);
+    let router = router
+        .fallback(route_not_found)
+        .method_not_allowed_fallback(method_not_allowed)
+        .with_state(state)
+        // Innermost first: the timeout cancels a slow handler, then a panic becomes a 500.
+        // Both sit inside the trace layer, so their responses are logged with the request id.
+        .layer(middleware::from_fn(request_timeout))
+        .layer(CatchPanicLayer::custom(panic_response));
     // CORS is the outermost layer: it answers a preflight before any handler runs, and its headers
     // land on every response, 404s and errors included.
     telemetry::with_request_tracing(router).layer(cors)
@@ -155,6 +172,34 @@ fn cors(origins: &[HeaderValue]) -> CorsLayer {
 async fn route_not_found() -> AppError {
     AppError::not_found("ROUTE_NOT_FOUND", "존재하지 않는 경로입니다")
 }
+
+/// A known path called with a method it has no handler for.
+async fn method_not_allowed() -> AppError {
+    AppError::MethodNotAllowed
+}
+
+/// Dropping the handler's future cancels it: an open transaction rolls back.
+async fn request_timeout(request: Request, next: Next) -> Response {
+    match tokio::time::timeout(REQUEST_TIMEOUT, next.run(request)).await {
+        Ok(response) => response,
+        Err(_) => {
+            tracing::warn!(timeout = ?REQUEST_TIMEOUT, "request timed out");
+            AppError::Timeout.into_response()
+        }
+    }
+}
+
+/// Without this a panic in a handler closes the connection with no response.
+fn panic_response(panic: Box<dyn Any + Send + 'static>) -> Response {
+    let detail = if let Some(text) = panic.downcast_ref::<String>() {
+        text.as_str()
+    } else if let Some(text) = panic.downcast_ref::<&str>() {
+        text
+    } else {
+        "unknown panic payload"
+    };
+    AppError::internal(format!("handler panicked: {detail}")).into_response()
+}
 ```
 
 The app is a library with a thin `main`, so `tests/` call `build_app` with a test
@@ -167,7 +212,7 @@ header. `tower-http` panics at startup on `allow_credentials(true)` combined wit
 methods or headers, so the layer mirrors the preflight's `Access-Control-Request-Method` and
 `-Headers` instead, which is what `*` means without credentials. The layer goes on last, so
 it is the outermost: an `OPTIONS` preflight is answered by `CorsLayer` itself, and the
-`ROUTE_NOT_FOUND` 404 and axum's 405 (both measured) and every other `AppError` response
+`ROUTE_NOT_FOUND` 404, the 405 (both measured) and every other `AppError` response
 carry `access-control-allow-origin` for an allowed origin. A disallowed origin gets
 no `access-control-allow-origin`, and the browser blocks the call. The cost of the
 outermost spot: a preflight never reaches the trace layer, so it is not logged and has no
@@ -175,9 +220,23 @@ outermost spot: a preflight never reaches the trace layer, so it is not logged a
 (`expose_headers`): `ErrorBody` has no `path`, so that header is how the web app names a
 failed request, and without the expose a cross-origin script cannot read it.
 
-The unknown-route fallback returns the standard error body with `ROUTE_NOT_FOUND`. A
-known path with the wrong method gets axum's own 405 with an empty body, not `ErrorBody`
-(open point, accepted).
+The unknown-route fallback returns the standard error body with `ROUTE_NOT_FOUND`, and
+`method_not_allowed_fallback` does the same for a known path called with the wrong method:
+405 `METHOD_NOT_ALLOWED`. axum's `allow` header stays (`allow: GET,HEAD` on `POST /ping`),
+and the routes nested under `/api/v1` are covered too (both measured on axum 0.8.9).
+
+Two layers sit between the router and the trace layer. `request_timeout` cancels a request
+that has not answered within `REQUEST_TIMEOUT` (30 s) and answers 408 `REQUEST_TIMEOUT`;
+dropping the handler's future drops an open transaction, which rolls it back. It bounds the
+time until the response starts, not a streamed body. `CatchPanicLayer` turns a panic in a
+handler into the 500 `INTERNAL_ERROR` body; without it the connection closes with no
+response (measured on axum 0.8.9). Both are inside the trace layer, so their responses
+carry `x-request-id` and their log lines carry the request span.
+
+Measured 2026-12-05 in the prod stage, with a panicking route, a 5 s route and the timeout
+lowered to 1 s: 500 and 408 with the error body and `x-request-id`, an ERROR line
+`unhandled error` with `error="handler panicked: boom"` and a WARN line `request timed out`,
+both JSON with `request_id`. Rust's own panic message still goes to stderr as plain text.
 
 ## src/state.rs
 

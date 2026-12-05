@@ -2,24 +2,31 @@
 #
 # Builds the sandbox for evals.json eval 6 (`axum-seaorm-migration-sibling`): a standalone Rust api laid
 # out the way `axum-bootstrap` leaves it, with one `user` domain complete through
-# `src/domains/user/{mod,entity,repository,service,dto,admin,client}.rs`. Its point is the migration
-# sibling (generation-guide §2b): all three markers are present — `sea-orm` in the root Cargo.toml, a
-# `migration/` crate whose `src/lib.rs` implements `MigratorTrait`, and `src/router_groups.rs` — so the
-# bootstrap must install `axum-migration` as a third sibling and `{{MIGRATION_POLICY}}` must delegate to
-# it by bare name.
+# `src/domains/user/{mod,entity,repository,service}.rs` plus one handler, service and DTO file per
+# interface (`admin.rs`, `admin_service.rs`, `admin_dto.rs`, `client.rs`, `client_service.rs`,
+# `client_dto.rs`). Its point is the migration sibling (generation-guide §2b): all three markers are
+# present — `sea-orm` in the root Cargo.toml, a `migration/` crate whose `src/lib.rs` implements
+# `MigratorTrait`, and `src/router_groups.rs` — so the bootstrap must install `axum-migration` as a third
+# sibling and `{{MIGRATION_POLICY}}` must delegate to it by bare name.
 #
-# The files are the measured golden reference byte for byte (axum-standalone, commit ab80697, measured
-# 2026-11-30), not a hand-written approximation: Cargo workspace `members`/`default-members = [".",
-# "migration"]`, package `api`, edition 2024; SeaORM 2 entity with `#[sea_orm::model]`; a concrete
-# `UserRepository` struct (no trait, no mock) whose `active()` base query is the only soft-delete filter;
-# `AppError` + `ErrorBody` in src/error.rs, `ValidatedJson`/`ValidatedQuery` in src/common/extract.rs,
+# The files are not a hand-written approximation. The skeleton is the `axum-bootstrap` reference blocks
+# as of 2026-12-05 laid over the measured golden (axum-standalone, commit ab80697, 2026-11-30), and the
+# `user` domain is the `axum-domain-module` templates filled in for a soft-deletable domain with a unique
+# `email` and both interfaces: Cargo workspace `members`/`default-members = [".", "migration"]`, package
+# `api`, edition 2024; SeaORM 2 entity with `#[sea_orm::model]`; a concrete `UserRepository` unit struct
+# (no trait, no mock) whose functions take `db: &impl ConnectionTrait` and whose `active()` base query is
+# the only soft-delete filter; `AdminUserService` and `ClientUserService`, each returning its own
+# interface's DTOs, with the one rule they share (`find_or_not_found`) in `service.rs`; `AppError` +
+# `ErrorBody` in src/error.rs, `ValidatedJson`/`ValidatedQuery`/`ApiPath` in src/common/extract.rs,
 # `PaginationQuery`/`Paginated<T>` in src/common/pagination.rs; utoipa client/admin/all documents built
 # from the same two lists in router_groups.rs; one hand-registered first migration (the generator does not
-# fill an empty `vec![]`). No CONVENTIONS.md, no Makefile, no cargo aliases: every command is one cargo
-# call, and the snapshot command must stay the direct `bash .../update-skill-context.sh`.
+# fill an empty `vec![]`). No CONVENTIONS.md, no AGENTS.md, no Makefile, no cargo aliases: every command
+# is one cargo call, and the snapshot command must stay the direct `bash .../update-skill-context.sh`.
+# (`axum-bootstrap` phase 14 would also leave an AGENTS.md; it is left out on purpose so this eval keeps
+# measuring discovery from the code.)
 #
-# Test bar: `tests/user_service.rs` drives the service against a real Postgres test DB and
-# `tests/http.rs` drives the router via `tower::ServiceExt::oneshot`, both through
+# Test bar: `tests/user.rs` holds one service test (the two services against a real Postgres test DB) and
+# one HTTP test, and `tests/http.rs` drives the router via `tower::ServiceExt::oneshot`, all through
 # `tests/common/mod.rs::test_db(<fn name>)` (own schema `test_<fn name>` inside `<DB_NAME>_test`, migrated
 # from scratch). Nothing is mocked. So the generated pair must place the migration right after the entity
 # and must not claim the data layer is mocked. No deliberate defect is planted: the golden is the
@@ -27,14 +34,16 @@
 #
 # Cargo.lock is committed below, so `cargo build --locked` resolves the measured versions: axum 0.8.9,
 # sea-orm / sea-orm-migration 2.0.4, utoipa 6.0.0, utoipa-axum 0.3.0, utoipa-swagger-ui 10.0.2,
-# tokio 1.54.1, tower-http 0.7.1, validator 0.21.0. Rust >= 1.94 (sea-orm 2.0.4's rust-version).
-# target/ and .env are not shipped (.gitignore covers both); `utoipa-swagger-ui` is `vendored`, so the
-# build downloads crates from crates.io but nothing from GitHub.
+# tokio 1.54.1, tower-http 0.7.1, validator 0.21.0. Rust >= 1.100 (`rust-version` in both Cargo.toml
+# files; rust-toolchain.toml selects `stable`). target/ and .env are not shipped (.gitignore covers both);
+# `utoipa-swagger-ui` is `vendored`, so the build downloads crates from crates.io but nothing from GitHub.
 #
-# The verify chain is real. Measured 2026-11-30 on macOS with rustc / cargo 1.100.1, from <dest-dir>:
+# The verify chain is real. Measured 2026-12-05 on macOS with rustc / cargo 1.100.1, from <dest-dir>:
 #   cargo build --locked && cargo fmt --check && cargo clippy --all-targets -- -D warnings
-#   cp .env.example .env && sed -i '' 's/^DB_PORT=5432/DB_PORT=5496/; s/^DB_PORT_HOST=5432/DB_PORT_HOST=5496/' .env
-#   docker compose up -d db && cargo run -p migration -- up && cargo test && docker compose down -v
+#   cp .env.example .env && sed -i '' 's/^DB_PORT=5432/DB_PORT=5497/; s/^DB_PORT_HOST=5432/DB_PORT_HOST=5497/' .env
+#   cargo run -p migration -- up && cargo test        # 11 passed: 4 unit, 5 tests/http.rs, 2 tests/user.rs
+# against a throwaway `postgres:16` container published on 5497. `docker compose up -d db` was measured on
+# the 2026-11-30 golden only; compose and the Dockerfile were not run again for this revision.
 # (cargo test needs Postgres; without it every DB test fails after 5s with PoolTimedOut, which is intended.)
 #
 # Usage:  bash evals/fixtures/rust-axum-sandbox.sh <dest-dir>
@@ -51,11 +60,15 @@ target
 .git
 .env
 *.rs.bak
+# the builder image pins its own Rust; with this file rustup would download `stable` at build time
+rust-toolchain.toml
 EOF
 
 cat > .env.example <<'EOF'
 STAGE=local
 API_PORT=9999
+# Browser origins that may call the api, comma-separated, no trailing slash (the Next.js dev server).
+CORS_ORIGINS=http://localhost:3000
 # DB_PORT is what host processes (cargo run, cargo test, the migration CLI) dial;
 # DB_PORT_HOST is where compose publishes postgres. Keep them equal; change both when 5432 is taken.
 DB_HOST=localhost
@@ -2990,8 +3003,10 @@ checksum = "08a05a66a4fdd61cbbe0a1d755ffe0ca6aba159dd4820936a0ff8a8278245b9c"
 dependencies = [
  "bitflags",
  "bytes",
+ "futures-util",
  "http",
  "http-body",
+ "http-body-util",
  "percent-encoding",
  "pin-project-lite",
  "tower-layer",
@@ -3737,17 +3752,18 @@ default-members = [".", "migration"]
 name = "api"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.100"   # RUST_STABLE's minor from phase 0, the newest stable Rust
 publish = false
 
 [dependencies]
 axum = "0.8"
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "time"] }
 sea-orm = { version = "2.0", default-features = false, features = ["sqlx-postgres", "runtime-tokio-rustls", "macros", "with-chrono"] }
 utoipa = { version = "6", features = ["axum_extras", "chrono"] }
 utoipa-axum = "0.3"
 utoipa-swagger-ui = { version = "10", features = ["axum", "vendored"] }
 tower = "0.5"
-tower-http = { version = "0.7", features = ["trace", "request-id"] }
+tower-http = { version = "0.7", features = ["trace", "request-id", "cors", "catch-panic"] }
 tracing = "0.1"
 log = "0.4"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
@@ -3803,7 +3819,7 @@ COPY . .
 # default-members = [".", "migration"], so this builds both the api and the migration binary
 RUN cargo build --release --locked
 
-FROM debian:13.2-slim AS production
+FROM debian:13.8-slim AS production
 # curl is only for the HEALTHCHECK below
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl \
@@ -3826,6 +3842,7 @@ cat > migration/Cargo.toml <<'TOML'
 name = "migration"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.100"   # RUST_STABLE's minor from phase 0, the newest stable Rust
 publish = false
 
 [lib]
@@ -3946,12 +3963,21 @@ fn connect_options() -> ConnectOptions {
 }
 RS
 
+cat > rust-toolchain.toml <<'TOML'
+# rustup picks this toolchain for every cargo call under this directory, and installs it if missing.
+# The floor is `rust-version` in Cargo.toml: the newest stable Rust on the day the project was scaffolded.
+[toolchain]
+channel = "stable"
+components = ["rustfmt", "clippy"]
+profile = "minimal"
+TOML
+
 cat > src/common/extract.rs <<'RS'
 use axum::Json;
-use axum::extract::{FromRequest, FromRequestParts, Query, Request};
+use axum::extract::{FromRequest, FromRequestParts, Path, Query, Request};
 use axum::http::request::Parts;
 use serde::de::DeserializeOwned;
-use validator::{Validate, ValidationErrors};
+use validator::{Validate, ValidationErrors, ValidationErrorsKind};
 
 use crate::error::AppError;
 
@@ -3993,20 +4019,128 @@ where
     }
 }
 
-/// One `"field: message"` line per failed rule, sorted so the response is stable.
+/// `Path<T>` whose rejection is an `AppError` 400: `/user/abc` for an `i64` id answers `INVALID_PATH`.
+pub struct ApiPath<T>(pub T);
+
+impl<T, S> FromRequestParts<S> for ApiPath<T>
+where
+    T: DeserializeOwned + Send,
+    S: Send + Sync,
+{
+    type Rejection = AppError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        let Path(value) = Path::<T>::from_request_parts(parts, state)
+            .await
+            .map_err(|rejection| AppError::bad_request("INVALID_PATH", rejection.body_text()))?;
+        Ok(ApiPath(value))
+    }
+}
+
+/// One `"field: message"` line per failed rule, sorted so the response is stable. A field inside
+/// a `#[validate(nested)]` struct or list is named by its path: `address.city`, `items[1].name`.
 fn validation_error(errors: ValidationErrors) -> AppError {
-    let mut messages: Vec<String> = errors
-        .field_errors()
-        .into_iter()
-        .flat_map(|(field, errors)| {
-            errors.iter().map(move |error| match &error.message {
-                Some(message) => format!("{field}: {message}"),
-                None => format!("{field}: {}", error.code),
-            })
-        })
-        .collect();
+    let mut messages = Vec::new();
+    collect_messages(&errors, "", &mut messages);
     messages.sort();
     AppError::Validation(messages)
+}
+
+fn collect_messages(errors: &ValidationErrors, prefix: &str, messages: &mut Vec<String>) {
+    for (field, kind) in errors.errors() {
+        let path = if prefix.is_empty() {
+            field.to_string()
+        } else {
+            format!("{prefix}.{field}")
+        };
+        match kind {
+            ValidationErrorsKind::Field(errors) => {
+                for error in errors {
+                    match &error.message {
+                        Some(message) => messages.push(format!("{path}: {message}")),
+                        None => messages.push(format!("{path}: {}", error.code)),
+                    }
+                }
+            }
+            ValidationErrorsKind::Struct(errors) => collect_messages(errors, &path, messages),
+            ValidationErrorsKind::List(items) => {
+                for (index, errors) in items {
+                    collect_messages(errors, &format!("{path}[{index}]"), messages);
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::Router;
+    use axum::body::Body;
+    use axum::http::StatusCode;
+    use axum::routing::get;
+    use http_body_util::BodyExt;
+    use tower::ServiceExt;
+
+    use super::*;
+
+    #[derive(Validate)]
+    struct Item {
+        #[validate(length(min = 1, message = "비어 있습니다"))]
+        name: String,
+    }
+
+    #[derive(Validate)]
+    struct Order {
+        #[validate(email(message = "이메일 형식이 아닙니다"))]
+        email: String,
+        #[validate(nested)]
+        items: Vec<Item>,
+    }
+
+    #[test]
+    fn nested_errors_are_reported_with_their_path() {
+        let order = Order {
+            email: "x".to_string(),
+            items: vec![
+                Item {
+                    name: "ok".to_string(),
+                },
+                Item {
+                    name: String::new(),
+                },
+            ],
+        };
+
+        let AppError::Validation(messages) = validation_error(order.validate().unwrap_err()) else {
+            panic!("expected a validation error");
+        };
+
+        assert_eq!(
+            messages,
+            [
+                "email: 이메일 형식이 아닙니다",
+                "items[1].name: 비어 있습니다"
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_path_that_does_not_parse_answers_invalid_path() {
+        async fn show(ApiPath(id): ApiPath<i64>) -> String {
+            id.to_string()
+        }
+        let app = Router::new().route("/{id}", get(show));
+
+        let response = app
+            .oneshot(Request::get("/abc").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(body["code"], "INVALID_PATH");
+    }
 }
 RS
 
@@ -4079,6 +4213,8 @@ cat > src/config.rs <<'RS'
 use std::collections::HashMap;
 use std::fmt;
 
+use axum::http::{HeaderValue, Uri};
+
 use crate::stage::Stage;
 
 /// Every setting the api reads from the environment. Nothing else calls `std::env::var`.
@@ -4086,6 +4222,8 @@ use crate::stage::Stage;
 pub struct Settings {
     pub stage: Stage,
     pub api_port: u16,
+    /// Browser origins allowed to call the api with credentials (lib.rs, `cors`).
+    pub cors_origins: Vec<HeaderValue>,
     pub db: DbSettings,
 }
 
@@ -4143,6 +4281,7 @@ impl Settings {
             }
         };
         let api_port = port(vars, "API_PORT", 9999, &mut problems);
+        let cors_origins = origins(vars, "CORS_ORIGINS", &mut problems);
         let db = DbSettings {
             host: required(vars, "DB_HOST", &mut problems),
             port: port(vars, "DB_PORT", 5432, &mut problems),
@@ -4155,6 +4294,7 @@ impl Settings {
             Some(stage) if problems.is_empty() => Ok(Settings {
                 stage,
                 api_port,
+                cors_origins,
                 db,
             }),
             _ => Err(ConfigError(problems)),
@@ -4187,6 +4327,35 @@ fn port(
     }
 }
 
+/// Comma-separated origins. Unset or empty allows no cross-origin caller.
+fn origins(
+    vars: &HashMap<String, String>,
+    key: &str,
+    problems: &mut Vec<String>,
+) -> Vec<HeaderValue> {
+    let mut origins = Vec::new();
+    let Some(value) = vars.get(key) else {
+        return origins;
+    };
+    for origin in value.split(',').map(str::trim).filter(|o| !o.is_empty()) {
+        // Exactly `scheme://host[:port]`, as the browser sends it in `Origin`:
+        // a path or a trailing slash would never match.
+        let is_origin = origin.parse::<Uri>().is_ok_and(|uri| {
+            let (Some(scheme), Some(authority)) = (uri.scheme(), uri.authority()) else {
+                return false;
+            };
+            format!("{scheme}://{authority}") == origin
+        });
+        match HeaderValue::from_str(origin) {
+            Ok(value) if is_origin => origins.push(value),
+            _ => problems.push(format!(
+                "{key} must be comma-separated origins like http://localhost:3000, got {origin:?}"
+            )),
+        }
+    }
+    origins
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -4208,6 +4377,30 @@ mod tests {
                 "DB_USER is required",
                 "DB_PASSWORD is required",
                 "DB_NAME is required",
+            ]
+        );
+    }
+
+    #[test]
+    fn reads_cors_origins_and_reports_the_ones_that_are_not_origins() {
+        let vars = HashMap::from([(
+            "CORS_ORIGINS".to_string(),
+            "http://localhost:3000, https://app.example.com,http://localhost:3000/,localhost:3000"
+                .to_string(),
+        )]);
+        let mut problems = Vec::new();
+
+        let origins = origins(&vars, "CORS_ORIGINS", &mut problems);
+
+        assert_eq!(
+            origins,
+            ["http://localhost:3000", "https://app.example.com"]
+        );
+        assert_eq!(
+            problems,
+            [
+                "CORS_ORIGINS must be comma-separated origins like http://localhost:3000, got \"http://localhost:3000/\"",
+                "CORS_ORIGINS must be comma-separated origins like http://localhost:3000, got \"localhost:3000\"",
             ]
         );
     }
@@ -4257,14 +4450,14 @@ RS
 
 cat > src/domains/user/admin.rs <<'RS'
 use axum::Json;
-use axum::extract::{Path, State};
+use axum::extract::State;
 use axum::http::StatusCode;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-use super::dto::AdminUserRes;
-use super::service::UserService;
-use crate::common::extract::ValidatedQuery;
+use super::admin_dto::{AdminUserRes, CreateUserReq};
+use super::admin_service::AdminUserService;
+use crate::common::extract::{ApiPath, ValidatedJson, ValidatedQuery};
 use crate::common::pagination::{Paginated, PaginationQuery};
 use crate::error::{AppError, ErrorBody};
 use crate::state::AppState;
@@ -4272,7 +4465,7 @@ use crate::state::AppState;
 /// Admin routes, mounted under `/api/v1` by `router_groups.rs`.
 pub fn routes() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
-        .routes(routes!(list))
+        .routes(routes!(list, create))
         .routes(routes!(delete))
 }
 
@@ -4284,16 +4477,35 @@ pub fn routes() -> OpenApiRouter<AppState> {
     params(PaginationQuery),
     responses(
         (status = 200, body = Paginated<AdminUserRes>),
-        (status = 400, body = ErrorBody),
+        (status = 400, body = ErrorBody, description = "VALIDATION_FAILED, INVALID_QUERY"),
     ),
 )]
 async fn list(
     State(state): State<AppState>,
     ValidatedQuery(page): ValidatedQuery<PaginationQuery>,
 ) -> Result<Json<Paginated<AdminUserRes>>, AppError> {
-    let (users, total) = UserService::new(&state.db).list(&page).await?;
-    let data = users.into_iter().map(AdminUserRes::from).collect();
-    Ok(Json(Paginated::new(data, &page, total)))
+    let page = AdminUserService::new(&state.db).list(&page).await?;
+    Ok(Json(page))
+}
+
+#[utoipa::path(
+    post,
+    path = "/admin/user",
+    tag = "사용자",
+    summary = "사용자 등록",
+    request_body = CreateUserReq,
+    responses(
+        (status = 201, body = AdminUserRes),
+        (status = 400, body = ErrorBody, description = "VALIDATION_FAILED, INVALID_BODY"),
+        (status = 409, body = ErrorBody, description = "USER_EMAIL_TAKEN"),
+    ),
+)]
+async fn create(
+    State(state): State<AppState>,
+    ValidatedJson(req): ValidatedJson<CreateUserReq>,
+) -> Result<(StatusCode, Json<AdminUserRes>), AppError> {
+    let created = AdminUserService::new(&state.db).create(req).await?;
+    Ok((StatusCode::CREATED, Json(created)))
 }
 
 #[utoipa::path(
@@ -4304,100 +4516,20 @@ async fn list(
     params(("id" = i64, Path, description = "사용자 ID")),
     responses(
         (status = 204),
+        (status = 400, body = ErrorBody, description = "INVALID_PATH"),
         (status = 404, body = ErrorBody, description = "USER_NOT_FOUND"),
     ),
 )]
 async fn delete(
     State(state): State<AppState>,
-    Path(id): Path<i64>,
+    ApiPath(id): ApiPath<i64>,
 ) -> Result<StatusCode, AppError> {
-    UserService::new(&state.db).delete(id).await?;
+    AdminUserService::new(&state.db).delete(id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 RS
 
-cat > src/domains/user/client.rs <<'RS'
-use axum::Json;
-use axum::extract::{Path, State};
-use axum::http::StatusCode;
-use utoipa_axum::router::OpenApiRouter;
-use utoipa_axum::routes;
-
-use super::dto::{ClientUserRes, CreateUserReq};
-use super::service::UserService;
-use crate::common::extract::{ValidatedJson, ValidatedQuery};
-use crate::common::pagination::{Paginated, PaginationQuery};
-use crate::error::{AppError, ErrorBody};
-use crate::state::AppState;
-
-/// Client routes, mounted under `/api/v1` by `router_groups.rs`.
-pub fn routes() -> OpenApiRouter<AppState> {
-    OpenApiRouter::new()
-        .routes(routes!(list, register))
-        .routes(routes!(get_one))
-}
-
-#[utoipa::path(
-    get,
-    path = "/user",
-    tag = "사용자",
-    summary = "사용자 목록 조회",
-    params(PaginationQuery),
-    responses(
-        (status = 200, body = Paginated<ClientUserRes>),
-        (status = 400, body = ErrorBody),
-    ),
-)]
-async fn list(
-    State(state): State<AppState>,
-    ValidatedQuery(page): ValidatedQuery<PaginationQuery>,
-) -> Result<Json<Paginated<ClientUserRes>>, AppError> {
-    let (users, total) = UserService::new(&state.db).list(&page).await?;
-    let data = users.into_iter().map(ClientUserRes::from).collect();
-    Ok(Json(Paginated::new(data, &page, total)))
-}
-
-#[utoipa::path(
-    get,
-    path = "/user/{id}",
-    tag = "사용자",
-    summary = "사용자 단건 조회",
-    params(("id" = i64, Path, description = "사용자 ID")),
-    responses(
-        (status = 200, body = ClientUserRes),
-        (status = 404, body = ErrorBody, description = "USER_NOT_FOUND"),
-    ),
-)]
-async fn get_one(
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-) -> Result<Json<ClientUserRes>, AppError> {
-    let user = UserService::new(&state.db).get(id).await?;
-    Ok(Json(user.into()))
-}
-
-#[utoipa::path(
-    post,
-    path = "/user",
-    tag = "사용자",
-    summary = "회원 가입",
-    request_body = CreateUserReq,
-    responses(
-        (status = 201, body = ClientUserRes),
-        (status = 400, body = ErrorBody, description = "VALIDATION_FAILED, INVALID_BODY"),
-        (status = 409, body = ErrorBody, description = "USER_EMAIL_TAKEN"),
-    ),
-)]
-async fn register(
-    State(state): State<AppState>,
-    ValidatedJson(req): ValidatedJson<CreateUserReq>,
-) -> Result<(StatusCode, Json<ClientUserRes>), AppError> {
-    let user = UserService::new(&state.db).register(req.email).await?;
-    Ok((StatusCode::CREATED, Json(user.into())))
-}
-RS
-
-cat > src/domains/user/dto.rs <<'RS'
+cat > src/domains/user/admin_dto.rs <<'RS'
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -4414,9 +4546,150 @@ use super::entity::Model;
 pub struct CreateUserReq {
     /// 이메일
     #[validate(email(message = "이메일 형식이 아닙니다"))]
-    #[schema(example = "user@example.com")]
     pub email: String,
 }
+
+// What the admin console sees. `deletedAt` is left out: soft-deleted rows are never listed.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct AdminUserRes {
+    /// 사용자 ID
+    pub id: i64,
+    /// 이메일
+    pub email: String,
+    /// 등록일
+    pub created_at: DateTime<Utc>,
+    /// 수정일
+    pub updated_at: DateTime<Utc>,
+}
+
+impl From<Model> for AdminUserRes {
+    fn from(row: Model) -> Self {
+        AdminUserRes {
+            id: row.id,
+            email: row.email,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+        }
+    }
+}
+RS
+
+cat > src/domains/user/admin_service.rs <<'RS'
+use sea_orm::{DatabaseConnection, SqlErr};
+
+use super::admin_dto::{AdminUserRes, CreateUserReq};
+use super::repository::UserRepository;
+use super::service;
+use crate::common::pagination::{Paginated, PaginationQuery};
+use crate::error::AppError;
+
+/// What the admin console does with user. Rules and error codes live here; SQL lives in the repository.
+pub struct AdminUserService {
+    db: DatabaseConnection,
+}
+
+impl AdminUserService {
+    pub fn new(db: &DatabaseConnection) -> Self {
+        AdminUserService { db: db.clone() }
+    }
+
+    pub async fn list(&self, page: &PaginationQuery) -> Result<Paginated<AdminUserRes>, AppError> {
+        let (rows, total) = UserRepository::list(&self.db, page.limit, page.offset).await?;
+        let data = rows.into_iter().map(AdminUserRes::from).collect();
+        Ok(Paginated::new(data, page, total))
+    }
+
+    /// `email` is unique (among rows that are not soft-deleted, when the table is soft-deletable).
+    /// The insert itself is the check, so two concurrent creates cannot both pass.
+    pub async fn create(&self, req: CreateUserReq) -> Result<AdminUserRes, AppError> {
+        // Normalize before the insert, e.g. for an email: `let email = req.email.to_lowercase();`
+        match UserRepository::insert(&self.db, req.email).await {
+            Ok(row) => Ok(row.into()),
+            Err(err) if matches!(err.sql_err(), Some(SqlErr::UniqueConstraintViolation(_))) => Err(
+                AppError::conflict("USER_EMAIL_TAKEN", "이미 사용 중인 이메일입니다"),
+            ),
+            Err(err) => Err(err.into()),
+        }
+    }
+
+    pub async fn delete(&self, id: i64) -> Result<(), AppError> {
+        let row = service::find_or_not_found(&self.db, id).await?;
+        UserRepository::soft_delete(&self.db, row).await?;
+        Ok(())
+    }
+}
+RS
+
+cat > src/domains/user/client.rs <<'RS'
+use axum::Json;
+use axum::extract::State;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
+
+use super::client_dto::ClientUserRes;
+use super::client_service::ClientUserService;
+use crate::common::extract::{ApiPath, ValidatedQuery};
+use crate::common::pagination::{Paginated, PaginationQuery};
+use crate::error::{AppError, ErrorBody};
+use crate::state::AppState;
+
+/// Client routes, mounted under `/api/v1` by `router_groups.rs`.
+pub fn routes() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(list))
+        .routes(routes!(get_one))
+}
+
+#[utoipa::path(
+    get,
+    path = "/user",
+    tag = "사용자",
+    summary = "사용자 목록 조회",
+    params(PaginationQuery),
+    responses(
+        (status = 200, body = Paginated<ClientUserRes>),
+        (status = 400, body = ErrorBody, description = "VALIDATION_FAILED, INVALID_QUERY"),
+    ),
+)]
+async fn list(
+    State(state): State<AppState>,
+    ValidatedQuery(page): ValidatedQuery<PaginationQuery>,
+) -> Result<Json<Paginated<ClientUserRes>>, AppError> {
+    let page = ClientUserService::new(&state.db).list(&page).await?;
+    Ok(Json(page))
+}
+
+#[utoipa::path(
+    get,
+    path = "/user/{id}",
+    tag = "사용자",
+    summary = "사용자 단건 조회",
+    params(("id" = i64, Path, description = "사용자 ID")),
+    responses(
+        (status = 200, body = ClientUserRes),
+        (status = 400, body = ErrorBody, description = "INVALID_PATH"),
+        (status = 404, body = ErrorBody, description = "USER_NOT_FOUND"),
+    ),
+)]
+async fn get_one(
+    State(state): State<AppState>,
+    ApiPath(id): ApiPath<i64>,
+) -> Result<Json<ClientUserRes>, AppError> {
+    let found = ClientUserService::new(&state.db).get(id).await?;
+    Ok(Json(found))
+}
+RS
+
+cat > src/domains/user/client_dto.rs <<'RS'
+use serde::Serialize;
+use utoipa::ToSchema;
+
+use super::entity::Model;
+
+// Wire keys are camelCase on every DTO; snake_case exists only in the database.
+// `///` on a ToSchema type or field is published as its OpenAPI description: write it in Korean
+// for the API reader, and keep notes for developers in `//` comments like this one.
 
 // What the client app sees: no timestamps, no soft-delete state.
 #[derive(Debug, Serialize, ToSchema)]
@@ -4429,36 +4702,43 @@ pub struct ClientUserRes {
 }
 
 impl From<Model> for ClientUserRes {
-    fn from(user: Model) -> Self {
+    fn from(row: Model) -> Self {
         ClientUserRes {
-            id: user.id,
-            email: user.email,
+            id: row.id,
+            email: row.email,
         }
     }
 }
+RS
 
-// What the admin console sees. `deletedAt` is left out: soft-deleted rows are never listed.
-#[derive(Debug, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct AdminUserRes {
-    /// 사용자 ID
-    pub id: i64,
-    /// 이메일
-    pub email: String,
-    /// 가입일
-    pub created_at: DateTime<Utc>,
-    /// 수정일
-    pub updated_at: DateTime<Utc>,
+cat > src/domains/user/client_service.rs <<'RS'
+use sea_orm::DatabaseConnection;
+
+use super::client_dto::ClientUserRes;
+use super::repository::UserRepository;
+use super::service;
+use crate::common::pagination::{Paginated, PaginationQuery};
+use crate::error::AppError;
+
+/// What the client app does with user. Rules and error codes live here; SQL lives in the repository.
+pub struct ClientUserService {
+    db: DatabaseConnection,
 }
 
-impl From<Model> for AdminUserRes {
-    fn from(user: Model) -> Self {
-        AdminUserRes {
-            id: user.id,
-            email: user.email,
-            created_at: user.created_at,
-            updated_at: user.updated_at,
-        }
+impl ClientUserService {
+    pub fn new(db: &DatabaseConnection) -> Self {
+        ClientUserService { db: db.clone() }
+    }
+
+    pub async fn list(&self, page: &PaginationQuery) -> Result<Paginated<ClientUserRes>, AppError> {
+        let (rows, total) = UserRepository::list(&self.db, page.limit, page.offset).await?;
+        let data = rows.into_iter().map(ClientUserRes::from).collect();
+        Ok(Paginated::new(data, page, total))
+    }
+
+    pub async fn get(&self, id: i64) -> Result<ClientUserRes, AppError> {
+        let row = service::find_or_not_found(&self.db, id).await?;
+        Ok(row.into())
     }
 }
 RS
@@ -4466,8 +4746,7 @@ RS
 cat > src/domains/user/entity.rs <<'RS'
 use sea_orm::entity::prelude::*;
 
-/// Table `user`. Soft-deletable: a row with `deleted_at` set is gone for every query in
-/// `repository.rs`. The partial unique index on `email` lives in the migration.
+/// Table `user`. Not soft-deletable, so `email` has a plain unique constraint (in the migration).
 #[sea_orm::model]
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
 #[sea_orm(table_name = "user")]
@@ -4485,8 +4764,11 @@ RS
 
 cat > src/domains/user/mod.rs <<'RS'
 pub mod admin;
+pub mod admin_dto;
+pub mod admin_service;
 pub mod client;
-pub mod dto;
+pub mod client_dto;
+pub mod client_service;
 pub mod entity;
 pub mod repository;
 pub mod service;
@@ -4495,110 +4777,74 @@ RS
 cat > src/domains/user/repository.rs <<'RS'
 use chrono::Utc;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, DbErr, EntityTrait, PaginatorTrait,
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, DbErr, EntityTrait, PaginatorTrait,
     QueryFilter, QueryOrder, QuerySelect, Select, Set,
 };
 
-use super::entity::{self, ActiveModel, Column, Entity, Model};
+use super::entity::{ActiveModel, Column, Entity, Model};
 
-/// Every query on `user`. Soft-deleted rows are filtered here, so callers never see them.
-pub struct UserRepository {
-    db: DatabaseConnection,
-}
+/// Every query on `user`.
+/// Each function takes `db`: the pool, or a transaction the service opened.
+pub struct UserRepository;
 
 impl UserRepository {
-    pub fn new(db: DatabaseConnection) -> Self {
-        UserRepository { db }
-    }
-
     /// The base query for everything below: rows that are not soft-deleted.
     fn active() -> Select<Entity> {
         Entity::find().filter(Column::DeletedAt.is_null())
     }
 
-    pub async fn list(&self, limit: u64, offset: u64) -> Result<(Vec<Model>, u64), DbErr> {
-        let total = Self::active().count(&self.db).await?;
-        let users = Self::active()
+    pub async fn list(
+        db: &impl ConnectionTrait,
+        limit: u64,
+        offset: u64,
+    ) -> Result<(Vec<Model>, u64), DbErr> {
+        let total = Self::active().count(db).await?;
+        let rows = Self::active()
             .order_by_desc(Column::Id)
             .limit(limit)
             .offset(offset)
-            .all(&self.db)
+            .all(db)
             .await?;
-        Ok((users, total))
+        Ok((rows, total))
     }
 
-    pub async fn find_by_id(&self, id: i64) -> Result<Option<Model>, DbErr> {
-        Self::active().filter(Column::Id.eq(id)).one(&self.db).await
+    pub async fn find_by_id(db: &impl ConnectionTrait, id: i64) -> Result<Option<Model>, DbErr> {
+        Self::active().filter(Column::Id.eq(id)).one(db).await
     }
 
     /// `created_at` / `updated_at` come from the column defaults.
-    pub async fn insert(&self, email: String) -> Result<Model, DbErr> {
-        let user = ActiveModel {
+    pub async fn insert(db: &impl ConnectionTrait, email: String) -> Result<Model, DbErr> {
+        let row = ActiveModel {
             email: Set(email),
             ..Default::default()
         };
-        user.insert(&self.db).await
+        row.insert(db).await
     }
 
-    pub async fn soft_delete(&self, user: Model) -> Result<Model, DbErr> {
+    pub async fn soft_delete(db: &impl ConnectionTrait, row: Model) -> Result<Model, DbErr> {
         let now = Utc::now();
-        let mut user: entity::ActiveModel = user.into();
-        user.deleted_at = Set(Some(now));
-        user.updated_at = Set(now);
-        user.update(&self.db).await
+        let mut row: ActiveModel = row.into();
+        row.deleted_at = Set(Some(now));
+        row.updated_at = Set(now);
+        row.update(db).await
     }
 }
 RS
 
 cat > src/domains/user/service.rs <<'RS'
-use sea_orm::{DatabaseConnection, SqlErr};
+use sea_orm::ConnectionTrait;
 
 use super::entity::Model;
 use super::repository::UserRepository;
-use crate::common::pagination::PaginationQuery;
 use crate::error::AppError;
 
-/// User use-cases. Domain rules and their error codes live here; SQL lives in the repository.
-pub struct UserService {
-    repo: UserRepository,
-}
+// Logic the admin and the client service both need. A one-line repository call is not shared logic
+// and stays in each service. `db` is the pool or a transaction.
 
-impl UserService {
-    pub fn new(db: &DatabaseConnection) -> Self {
-        UserService {
-            repo: UserRepository::new(db.clone()),
-        }
-    }
-
-    pub async fn list(&self, page: &PaginationQuery) -> Result<(Vec<Model>, u64), AppError> {
-        Ok(self.repo.list(page.limit, page.offset).await?)
-    }
-
-    pub async fn get(&self, id: i64) -> Result<Model, AppError> {
-        self.repo
-            .find_by_id(id)
-            .await?
-            .ok_or_else(|| AppError::not_found("USER_NOT_FOUND", "사용자를 찾을 수 없습니다"))
-    }
-
-    /// Emails are unique among active users (partial unique index). The insert itself is the
-    /// check, so two concurrent sign-ups cannot both pass.
-    pub async fn register(&self, email: String) -> Result<Model, AppError> {
-        let email = email.to_lowercase();
-        match self.repo.insert(email).await {
-            Ok(user) => Ok(user),
-            Err(err) if matches!(err.sql_err(), Some(SqlErr::UniqueConstraintViolation(_))) => Err(
-                AppError::conflict("USER_EMAIL_TAKEN", "이미 사용 중인 이메일입니다"),
-            ),
-            Err(err) => Err(err.into()),
-        }
-    }
-
-    pub async fn delete(&self, id: i64) -> Result<(), AppError> {
-        let user = self.get(id).await?;
-        self.repo.soft_delete(user).await?;
-        Ok(())
-    }
+pub async fn find_or_not_found(db: &impl ConnectionTrait, id: i64) -> Result<Model, AppError> {
+    UserRepository::find_by_id(db, id)
+        .await?
+        .ok_or_else(|| AppError::not_found("USER_NOT_FOUND", "사용자을(를) 찾을 수 없습니다"))
 }
 RS
 
@@ -4619,16 +4865,42 @@ pub enum AppError {
     #[error("validation failed: {0:?}")]
     Validation(Vec<String>),
     #[error("{message}")]
+    Unauthorized { code: &'static str, message: String },
+    #[error("{message}")]
+    Forbidden { code: &'static str, message: String },
+    #[error("{message}")]
     NotFound { code: &'static str, message: String },
+    #[error("method not allowed")]
+    MethodNotAllowed,
+    #[error("request timed out")]
+    Timeout,
     #[error("{message}")]
     Conflict { code: &'static str, message: String },
     #[error("database error")]
     Db(#[from] DbErr),
+    #[error("internal error")]
+    Internal(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
 impl AppError {
     pub fn bad_request(code: &'static str, message: impl Into<String>) -> Self {
         AppError::BadRequest {
+            code,
+            message: message.into(),
+        }
+    }
+
+    /// 401: the caller is not signed in. The auth layer raises `UNAUTHORIZED`.
+    pub fn unauthorized(code: &'static str, message: impl Into<String>) -> Self {
+        AppError::Unauthorized {
+            code,
+            message: message.into(),
+        }
+    }
+
+    /// 403: the caller is signed in but may not do this. The auth layer raises `FORBIDDEN`.
+    pub fn forbidden(code: &'static str, message: impl Into<String>) -> Self {
+        AppError::Forbidden {
             code,
             message: message.into(),
         }
@@ -4646,6 +4918,12 @@ impl AppError {
             code,
             message: message.into(),
         }
+    }
+
+    /// A failure that is not the caller's fault and has no code of its own (an outbound call, IO).
+    /// Logged with its source chain and answered as a generic 500: `.map_err(AppError::internal)?`.
+    pub fn internal(err: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
+        AppError::Internal(err.into())
     }
 }
 
@@ -4683,13 +4961,30 @@ impl IntoResponse for AppError {
                 "VALIDATION_FAILED",
                 ErrorMessage::Many(messages),
             ),
+            AppError::Unauthorized { code, message } => {
+                (StatusCode::UNAUTHORIZED, code, ErrorMessage::One(message))
+            }
+            AppError::Forbidden { code, message } => {
+                (StatusCode::FORBIDDEN, code, ErrorMessage::One(message))
+            }
             AppError::NotFound { code, message } => {
                 (StatusCode::NOT_FOUND, code, ErrorMessage::One(message))
             }
+            AppError::MethodNotAllowed => (
+                StatusCode::METHOD_NOT_ALLOWED,
+                "METHOD_NOT_ALLOWED",
+                ErrorMessage::One("허용되지 않는 메서드입니다".to_string()),
+            ),
+            AppError::Timeout => (
+                StatusCode::REQUEST_TIMEOUT,
+                "REQUEST_TIMEOUT",
+                ErrorMessage::One("요청 처리 시간이 초과되었습니다".to_string()),
+            ),
             AppError::Conflict { code, message } => {
                 (StatusCode::CONFLICT, code, ErrorMessage::One(message))
             }
             AppError::Db(err) => db_error_parts(err),
+            AppError::Internal(err) => internal_error_parts(err.as_ref()),
         };
 
         let body = ErrorBody {
@@ -4719,9 +5014,12 @@ fn db_error_parts(err: DbErr) -> (StatusCode, &'static str, ErrorMessage) {
             ErrorMessage::One("대상을 찾을 수 없습니다".to_string()),
         );
     }
+    internal_error_parts(&err)
+}
 
-    // 5xx must leave a trail: log the whole source chain, return a generic message.
-    tracing::error!(error = %err, source_chain = %source_chain(&err), "unhandled database error");
+/// 5xx must leave a trail: log the whole source chain, return a generic message.
+fn internal_error_parts(err: &dyn std::error::Error) -> (StatusCode, &'static str, ErrorMessage) {
+    tracing::error!(error = %err, source_chain = %source_chain(err), "unhandled error");
     (
         StatusCode::INTERNAL_SERVER_ERROR,
         "INTERNAL_ERROR",
@@ -4793,10 +5091,22 @@ pub mod stage;
 pub mod state;
 pub mod telemetry;
 
+use std::any::Any;
+use std::time::Duration;
+
 use axum::Router;
+use axum::extract::Request;
+use axum::http::{HeaderName, HeaderValue};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
+use tower_http::catch_panic::CatchPanicLayer;
+use tower_http::cors::{AllowHeaders, AllowMethods, CorsLayer};
 
 use crate::error::AppError;
 use crate::state::AppState;
+
+/// A request that is not answered within this time is cancelled and gets `REQUEST_TIMEOUT`.
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// The whole HTTP app. `main` serves it; the tests in `tests/` drive it with `oneshot`.
 pub fn build_app(state: AppState) -> Router {
@@ -4811,12 +5121,62 @@ pub fn build_app(state: AppState) -> Router {
         router = router.merge(openapi::swagger_ui(client_doc, admin_doc));
     }
 
-    let router = router.fallback(route_not_found).with_state(state);
-    telemetry::with_request_tracing(router)
+    let cors = cors(&state.settings.cors_origins);
+    let router = router
+        .fallback(route_not_found)
+        .method_not_allowed_fallback(method_not_allowed)
+        .with_state(state)
+        // Innermost first: the timeout cancels a slow handler, then a panic becomes a 500.
+        // Both sit inside the trace layer, so their responses are logged with the request id.
+        .layer(middleware::from_fn(request_timeout))
+        .layer(CatchPanicLayer::custom(panic_response));
+    // CORS is the outermost layer: it answers a preflight before any handler runs, and its headers
+    // land on every response, 404s and errors included.
+    telemetry::with_request_tracing(router).layer(cors)
+}
+
+/// The browser apps on `CORS_ORIGINS` (the Next.js web app) may call the api with cookies.
+/// With credentials `*` is not allowed, so methods and headers mirror what the preflight asks for.
+fn cors(origins: &[HeaderValue]) -> CorsLayer {
+    CorsLayer::new()
+        .allow_origin(origins.to_vec())
+        .allow_credentials(true)
+        .allow_methods(AllowMethods::mirror_request())
+        .allow_headers(AllowHeaders::mirror_request())
+        // error bodies carry no path: the web app reads this header to report which request failed
+        .expose_headers([HeaderName::from_static("x-request-id")])
 }
 
 async fn route_not_found() -> AppError {
     AppError::not_found("ROUTE_NOT_FOUND", "존재하지 않는 경로입니다")
+}
+
+/// A known path called with a method it has no handler for.
+async fn method_not_allowed() -> AppError {
+    AppError::MethodNotAllowed
+}
+
+/// Dropping the handler's future cancels it: an open transaction rolls back.
+async fn request_timeout(request: Request, next: Next) -> Response {
+    match tokio::time::timeout(REQUEST_TIMEOUT, next.run(request)).await {
+        Ok(response) => response,
+        Err(_) => {
+            tracing::warn!(timeout = ?REQUEST_TIMEOUT, "request timed out");
+            AppError::Timeout.into_response()
+        }
+    }
+}
+
+/// Without this a panic in a handler closes the connection with no response.
+fn panic_response(panic: Box<dyn Any + Send + 'static>) -> Response {
+    let detail = if let Some(text) = panic.downcast_ref::<String>() {
+        text.as_str()
+    } else if let Some(text) = panic.downcast_ref::<&str>() {
+        text
+    } else {
+        "unknown panic payload"
+    };
+    AppError::internal(format!("handler panicked: {detail}")).into_response()
 }
 RS
 
@@ -4874,12 +5234,16 @@ async fn shutdown_signal() {
             .await
             .expect("cannot listen for ctrl-c");
     };
+    // SIGTERM is what `docker stop` and Kubernetes send; Windows has no SIGTERM, only ctrl-c
+    #[cfg(unix)]
     let terminate = async {
         tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
             .expect("cannot listen for SIGTERM")
             .recv()
             .await;
     };
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
     tokio::select! {
         _ = ctrl_c => {},
         _ = terminate => {},
@@ -4985,7 +5349,7 @@ impl Stage {
         }
     }
 
-    /// A developer's machine: Swagger UI is mounted and logs are human-readable.
+    /// A developer's machine or its compose stack: Swagger UI is mounted.
     pub fn is_local_like(self) -> bool {
         matches!(self, Stage::Local | Stage::Docker | Stage::Test)
     }
@@ -5021,12 +5385,13 @@ use crate::stage::Stage;
 
 const REQUEST_ID: HeaderName = HeaderName::from_static("x-request-id");
 
-/// Human-readable logs on a developer machine, one JSON object per line everywhere else.
+/// Human-readable logs in a terminal (local, test), one JSON object per line everywhere else,
+/// including the docker stage: a container's stdout goes to a log collector, not a person.
 /// `RUST_LOG` overrides the default filter.
 pub fn init(stage: Stage) {
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
     let builder = tracing_subscriber::fmt().with_env_filter(filter);
-    if stage.is_local_like() {
+    if matches!(stage, Stage::Local | Stage::Test) {
         builder.init();
     } else {
         builder
@@ -5079,7 +5444,7 @@ use api::state::AppState;
 use api::{build_app, db};
 use axum::Router;
 use axum::body::Body;
-use axum::http::{Request, StatusCode};
+use axum::http::{HeaderValue, Request, StatusCode};
 use http_body_util::BodyExt;
 use migration::{Migrator, MigratorTrait};
 use sea_orm::{ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement};
@@ -5121,10 +5486,12 @@ pub async fn test_db(name: &str) -> DatabaseConnection {
     db
 }
 
-/// The real app (`build_app`) over a test database, with `STAGE=test`.
+/// The real app (`build_app`) over a test database, with `STAGE=test` and
+/// `CORS_ORIGINS=http://localhost:3000` whatever the `.env` says.
 pub fn test_app(db: DatabaseConnection) -> Router {
     let settings = Settings {
         stage: Stage::Test,
+        cors_origins: vec![HeaderValue::from_static("http://localhost:3000")],
         ..settings()
     };
     build_app(AppState {
@@ -5208,9 +5575,11 @@ cat > tests/http.rs <<'RS'
 
 mod common;
 
-use axum::http::StatusCode;
-use common::{get, post_json, send, test_app, test_db};
-use serde_json::{Value, json};
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use common::{get, send, test_app, test_db};
+use serde_json::Value;
+use tower::ServiceExt;
 
 #[tokio::test]
 async fn ping_answers_pong() {
@@ -5233,58 +5602,34 @@ async fn health_reports_the_database_up() {
 }
 
 #[tokio::test]
-async fn user_list_is_paginated() {
-    let app = test_app(test_db("user_list_is_paginated").await);
-    send(
-        &app,
-        post_json("/api/v1/user", json!({ "email": "kim@example.com" })),
-    )
-    .await;
+async fn cors_preflight_from_an_allowed_origin_is_answered() {
+    let app = test_app(test_db("cors_preflight_from_an_allowed_origin_is_answered").await);
+    let preflight = Request::options("/api/health")
+        .header("origin", "http://localhost:3000")
+        .header("access-control-request-method", "GET")
+        .body(Body::empty())
+        .unwrap();
 
-    let (status, body) = send(&app, get("/api/v1/user?limit=10")).await;
+    let response = app.oneshot(preflight).await.unwrap();
 
-    assert_eq!(status, StatusCode::OK);
+    let headers = response.headers();
+    assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(
-        body,
-        json!({
-            "pagination": { "limit": 10, "offset": 0, "total": 1 },
-            "data": [{ "id": body["data"][0]["id"], "email": "kim@example.com" }],
-        })
+        headers["access-control-allow-origin"],
+        "http://localhost:3000"
     );
+    assert_eq!(headers["access-control-allow-credentials"], "true");
 }
 
 #[tokio::test]
-async fn invalid_body_is_400_with_a_code() {
-    let app = test_app(test_db("invalid_body_is_400_with_a_code").await);
+async fn wrong_method_on_a_known_path_answers_the_error_body() {
+    let app = test_app(test_db("wrong_method_on_a_known_path_answers_the_error_body").await);
+    let request = Request::post("/ping").body(Body::empty()).unwrap();
 
-    let (status, body) = send(&app, post_json("/api/v1/user", json!({ "email": "nope" }))).await;
+    let (status, body) = send(&app, request).await;
 
-    assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert_eq!(body["code"], "VALIDATION_FAILED");
-    assert_eq!(body["statusCode"], 400);
-    assert_eq!(body["message"], json!(["email: 이메일 형식이 아닙니다"]));
-}
-
-#[tokio::test]
-async fn out_of_range_query_is_400_with_a_code() {
-    let app = test_app(test_db("out_of_range_query_is_400_with_a_code").await);
-
-    let (status, body) = send(&app, get("/api/v1/user?limit=1000")).await;
-
-    assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert_eq!(body["code"], "VALIDATION_FAILED");
-}
-
-#[tokio::test]
-async fn unknown_user_is_404_with_a_code() {
-    let app = test_app(test_db("unknown_user_is_404_with_a_code").await);
-
-    let (status, body) = send(&app, get("/api/v1/user/999999")).await;
-
-    assert_eq!(status, StatusCode::NOT_FOUND);
-    assert_eq!(body["code"], "USER_NOT_FOUND");
-    assert_eq!(body["statusCode"], 404);
-    assert!(body["timestamp"].is_string());
+    assert_eq!(status, StatusCode::METHOD_NOT_ALLOWED);
+    assert_eq!(body["code"], "METHOD_NOT_ALLOWED");
 }
 
 #[tokio::test]
@@ -5309,30 +5654,32 @@ async fn each_openapi_document_lists_only_its_own_paths() {
 }
 RS
 
-cat > tests/user_service.rs <<'RS'
-//! `UserService` against a real Postgres through the concrete repository. No mocks.
+cat > tests/user.rs <<'RS'
+//! User: one service test against Postgres, one HTTP test through `build_app`.
 
 mod common;
 
-use api::common::pagination::PaginationQuery;
-use api::domains::user::service::UserService;
+use api::domains::user::admin_dto::CreateUserReq;
+use api::domains::user::admin_service::AdminUserService;
+use api::domains::user::client_service::ClientUserService;
 use api::error::AppError;
+use axum::http::StatusCode;
+use common::{get, post_json, send, test_app, test_db};
+use serde_json::json;
 
 #[tokio::test]
-async fn register_lowercases_email_and_rejects_a_taken_one() {
-    let db = common::test_db("register_lowercases_email_and_rejects_a_taken_one").await;
-    let service = UserService::new(&db);
+async fn user_service_rejects_a_taken_email() {
+    let db = test_db("user_service_rejects_a_taken_email").await;
+    let admin = AdminUserService::new(&db);
+    let req = || CreateUserReq {
+        email: "kim@example.com".to_string(),
+    };
 
-    let user = service
-        .register("Kim@Example.com".to_string())
-        .await
-        .unwrap();
-    assert_eq!(user.email, "kim@example.com");
+    let created = admin.create(req()).await.unwrap();
+    let found = ClientUserService::new(&db).get(created.id).await.unwrap();
+    assert_eq!(found.email, created.email);
 
-    let err = service
-        .register("kim@example.com".to_string())
-        .await
-        .unwrap_err();
+    let err = admin.create(req()).await.unwrap_err();
     assert!(matches!(
         err,
         AppError::Conflict {
@@ -5340,20 +5687,12 @@ async fn register_lowercases_email_and_rejects_a_taken_one() {
             ..
         }
     ));
-}
 
-#[tokio::test]
-async fn deleted_user_disappears_and_frees_the_email() {
-    let db = common::test_db("deleted_user_disappears_and_frees_the_email").await;
-    let service = UserService::new(&db);
-    let user = service
-        .register("lee@example.com".to_string())
+    admin.delete(created.id).await.unwrap();
+    let err = ClientUserService::new(&db)
+        .get(created.id)
         .await
-        .unwrap();
-
-    service.delete(user.id).await.unwrap();
-
-    let err = service.get(user.id).await.unwrap_err();
+        .unwrap_err();
     assert!(matches!(
         err,
         AppError::NotFound {
@@ -5361,36 +5700,38 @@ async fn deleted_user_disappears_and_frees_the_email() {
             ..
         }
     ));
-    let again = service
-        .register("lee@example.com".to_string())
-        .await
-        .unwrap();
-    assert_ne!(again.id, user.id);
+    admin.create(req()).await.unwrap();
 }
 
 #[tokio::test]
-async fn list_pages_newest_first_and_counts_all_active_rows() {
-    let db = common::test_db("list_pages_newest_first_and_counts_all_active_rows").await;
-    let service = UserService::new(&db);
-    for email in ["a@example.com", "b@example.com", "c@example.com"] {
-        service.register(email.to_string()).await.unwrap();
-    }
+async fn user_admin_creates_one_the_client_can_read() {
+    let app = test_app(test_db("user_admin_creates_one_the_client_can_read").await);
 
-    let page = PaginationQuery {
-        limit: 2,
-        offset: 0,
-    };
-    let (users, total) = service.list(&page).await.unwrap();
+    let (status, body) = send(
+        &app,
+        post_json("/api/v1/admin/user", json!({ "email": "kim@example.com" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let id = body["id"].clone();
 
-    assert_eq!(total, 3);
-    let emails: Vec<_> = users.iter().map(|user| user.email.as_str()).collect();
-    assert_eq!(emails, ["c@example.com", "b@example.com"]);
+    let (status, body) = send(
+        &app,
+        post_json("/api/v1/admin/user", json!({ "email": "" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["code"], "VALIDATION_FAILED");
+
+    let (status, body) = send(&app, get(&format!("/api/v1/user/{id}"))).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body, json!({ "id": id, "email": "kim@example.com" }));
 }
 RS
 
 echo "sandbox built at $DEST (Rust 2024, Axum 0.8, SeaORM 2, utoipa 6, Cargo workspace api + migration)"
-echo "  representative feature   src/domains/user (client/admin → service → UserRepository → entity, dto), concrete repository struct"
-echo "  test bar                 tests/user_service.rs (service, real Postgres test DB) + tests/http.rs (oneshot) — nothing mocked"
-echo "  primitives               src/error.rs (AppError, ErrorBody), src/common/extract.rs (ValidatedJson/Query), src/common/pagination.rs"
+echo "  representative feature   src/domains/user (client/admin handlers → client/admin service → UserRepository → entity; DTOs per interface), concrete repository struct"
+echo "  test bar                 tests/user.rs (services on a real Postgres test DB + one HTTP test) + tests/http.rs (oneshot) — nothing mocked"
+echo "  primitives               src/error.rs (AppError, ErrorBody), src/common/extract.rs (ValidatedJson/Query, ApiPath), src/common/pagination.rs"
 echo "  migration markers        sea-orm in Cargo.toml + migration/src/lib.rs MigratorTrait + src/router_groups.rs — axum-migration sibling expected"
 echo "  verify commands          cargo build --locked / fmt --check / clippy --all-targets -- -D warnings / test (needs docker compose up -d db)"

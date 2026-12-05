@@ -82,13 +82,13 @@ Ask the user with `question` tool:
 
 ```bash
 # 기본: main 브랜치 대비 변경 파일
-git diff --name-only main...HEAD -- '*.ts' '*.tsx' '*.js' '*.jsx' '*.py' '*.go'
+git diff --name-only main...HEAD -- '*.ts' '*.tsx' '*.js' '*.jsx' '*.py' '*.go' '*.rs'
 
 # 스테이징된 파일 포함
-git diff --name-only --cached -- '*.ts' '*.tsx' '*.js' '*.jsx' '*.py' '*.go'
+git diff --name-only --cached -- '*.ts' '*.tsx' '*.js' '*.jsx' '*.py' '*.go' '*.rs'
 
 # Uncommitted 변경 포함
-git diff --name-only -- '*.ts' '*.tsx' '*.js' '*.jsx' '*.py' '*.go'
+git diff --name-only -- '*.ts' '*.tsx' '*.js' '*.jsx' '*.py' '*.go' '*.rs'
 ```
 
 If no base branch found, fall back to `git diff --name-only HEAD` or ask user.

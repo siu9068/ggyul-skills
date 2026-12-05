@@ -122,6 +122,7 @@ file already imports. Plain helpers are `NOT NULL`, `_null` helpers are nullable
 | `String` / `Option<String>` | `string` / `string_null` (`text` / `text_null` for `column_type = "Text"`) |
 | `i16` / `i32` / `i64` | `small_integer` / `integer` / `big_integer` (append `_null` for `Option`) |
 | `bool` | `boolean` |
+| an enum from `types.rs` (`DeriveActiveEnum`, `rs_type = "String"`) | `string` / `string_null` |
 | `f64` | `double` |
 | `created_at`, `updated_at: DateTimeUtc` | `timestamp_with_time_zone_default_now(...)` |
 | `Option<DateTimeUtc>` (e.g. `deleted_at`) | `timestamp_with_time_zone_null(...)` |
@@ -129,6 +130,11 @@ file already imports. Plain helpers are `NOT NULL`, `_null` helpers are nullable
 
 Never use `table_auto()`, `timestamps()` or `timestamp(...)`: they create `timestamp` without time
 zone, which does not match `DateTimeUtc` (G4).
+
+An enum is a text column, so adding a value to the Rust enum needs no migration. Removing or
+renaming a value does: rows that still hold the old spelling no longer decode. Rewrite them in `up`
+before the code ships, with `execute_unprepared` (`UPDATE "<table>" SET "<col>" = '<new>' WHERE
+"<col>" = '<old>'`), which the step 5 gate marks needs-review.
 
 Unique columns:
 

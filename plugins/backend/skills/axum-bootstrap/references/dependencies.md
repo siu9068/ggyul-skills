@@ -29,13 +29,13 @@ keeps cargo's resolver from holding a crate back for an older compiler.
 
 ```bash
 cargo add -p api axum
-cargo add -p api tokio -F macros,rt-multi-thread,signal
+cargo add -p api tokio -F macros,rt-multi-thread,signal,time
 cargo add -p api sea-orm --no-default-features -F sqlx-postgres,runtime-tokio-rustls,macros,with-chrono
 cargo add -p api utoipa -F axum_extras,chrono
 cargo add -p api utoipa-axum
 cargo add -p api utoipa-swagger-ui -F axum,vendored
 cargo add -p api tower
-cargo add -p api tower-http -F trace,request-id,cors
+cargo add -p api tower-http -F trace,request-id,cors,catch-panic
 cargo add -p api tracing log
 cargo add -p api tracing-subscriber -F env-filter,json
 cargo add -p api validator -F derive
@@ -70,13 +70,13 @@ alphabetically, so the order differs from the listing; that is expected and harm
 ```toml
 [dependencies]
 axum = "0.8.9"
-tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "signal"] }
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "signal", "time"] }
 sea-orm = { version = "2.0.4", default-features = false, features = ["sqlx-postgres", "runtime-tokio-rustls", "macros", "with-chrono"] }
 utoipa = { version = "6.0.0", features = ["axum_extras", "chrono"] }
 utoipa-axum = "0.3.0"
 utoipa-swagger-ui = { version = "10.0.2", features = ["axum", "vendored"] }
 tower = "0.5.3"
-tower-http = { version = "0.7.1", features = ["trace", "request-id", "cors"] }
+tower-http = { version = "0.7.1", features = ["trace", "request-id", "cors", "catch-panic"] }
 tracing = "0.1.44"
 log = "0.4.35"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
@@ -120,10 +120,12 @@ Also in the lock that day: sea-query 1.0.2, sqlx 0.9.1, utoipa-gen 6.0.1.
   `utoipa-swagger-ui-vendored` crate. Without it, the build script downloads the Swagger UI
   zip from github.com (`SWAGGER_UI_DOWNLOAD_URL`), which breaks offline and in locked-down
   Docker builds. Chosen unmeasured: nobody timed the build without it.
-- `tokio` `signal`: graceful shutdown on SIGTERM / ctrl-c (bootstrap-app.md).
+- `tokio` `signal`: graceful shutdown on SIGTERM / ctrl-c (bootstrap-app.md). `time`:
+  `tokio::time::timeout` for the request timeout in `build_app`.
 - `tower-http` `trace` + `request-id`: the request span and `x-request-id` (observability.md).
   `cors`: the `CorsLayer` in `build_app` that lets the browser app on `CORS_ORIGINS` call
-  the api (bootstrap-app.md).
+  the api (bootstrap-app.md). `catch-panic`: `CatchPanicLayer`, which answers a handler
+  panic with the 500 error body.
 - `tracing-subscriber` `env-filter` + `json`: `RUST_LOG` filtering and the non-local JSON
   format.
 - `log`: only for `log::LevelFilter` in `db.rs` (sqlx logs through `log`).
