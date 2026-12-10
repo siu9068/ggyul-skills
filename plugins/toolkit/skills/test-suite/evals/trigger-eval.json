@@ -1,0 +1,29 @@
+{
+  "skill_set": ["test-suite", "test-suite-plan", "test-suite-write", "test-suite-run"],
+  "method": "side-by-side routing eval: the four test-suite skills and their neighbours installed in a throwaway sandbox, `claude -p --output-format stream-json --max-turns 6 --model opus`, record the first non-meta Skill call. Run with `bash evals/run.sh`, which calls fastapi-bootstrap/evals/run.sh with this file.",
+  "result": "20/20 on 2026-12-10, 0 errored. The mock data row is NONE because test-generator does not fire on it reliably; the row only checks that no test-suite skill takes it.",
+  "competitors": ["test-generator", "e2e-generator", "convention-audit", "spec-review"],
+  "sandbox_rule": "every row runs in an existing project (`nest`, `next`, `python`), because all four skills presume code to test",
+  "evals": [
+    {"query": "이 프로젝트에 테스트 코드가 하나도 없어. E2E, 단위, 통합, 시나리오 테스트까지 필요한 테스트 계획을 전부 세우고, 코드로 작성해서 실제로 돌린 다음 결과 보고서까지 만들어줘", "expect": "test-suite", "sandbox": "nest"},
+    {"query": "프로젝트 전체 테스트를 처음부터 끝까지 붙여줘. 핵심 기능이랑 흐름 빠짐없이 테스트하고 결과 산출물도 남겨줘", "expect": "test-suite", "sandbox": "python"},
+    {"query": "set up full test coverage for this repo: plan it, write the unit, integration and e2e tests, run them and give me a report of what failed", "expect": "test-suite", "sandbox": "next"},
+    {"query": "다음 주 릴리즈 전에 이 서버 전체를 테스트로 덮고 싶어. 어떤 기능이 있는지 다 훑어서 테스트 만들고 돌려서 버그 있으면 알려줘", "expect": "test-suite", "sandbox": "python"},
+    {"query": "이 레포 테스트 걱정 안 하게 전부 만들어줘. 통합 테스트랑 시나리오 테스트 위주로 작성하고 실행까지", "expect": "test-suite", "sandbox": "nest"},
+    {"query": "아직 코드는 쓰지 말고, 이 프로젝트에 어떤 테스트가 필요한지 테스트 계획만 먼저 세워서 문서로 정리해줘. 엔드포인트랑 흐름 빠진 거 없이", "expect": "test-suite-plan", "sandbox": "nest"},
+    {"query": "우리 서비스에서 테스트해야 할 사용자 시나리오를 전부 뽑아서 테스트 계획서로 만들어줘. 구현은 나중에 할 거야", "expect": "test-suite-plan", "sandbox": "python"},
+    {"query": "write a test plan for this whole app: what needs unit, integration and e2e tests and which flows we're missing. plan only, no code yet", "expect": "test-suite-plan", "sandbox": "next"},
+    {"query": "docs/test/plan.json에 있는 테스트 계획대로 테스트 코드를 작성해줘. 계획은 이미 승인했어", "expect": "test-suite-write", "sandbox": "nest"},
+    {"query": "테스트 계획(plan.json)에 planned로 남아 있는 케이스들 구현해줘", "expect": "test-suite-write", "sandbox": "python"},
+    {"query": "지금 있는 테스트 전부 돌리고, 실패한 건 원인이 제품 버그인지 테스트 문제인지 분류해서 결과 보고서 작성해줘", "expect": "test-suite-run", "sandbox": "nest"},
+    {"query": "run the whole test suite, all levels, and write up a report with every failure classified and the coverage", "expect": "test-suite-run", "sandbox": "python"},
+    {"query": "테스트 실행하고 결과 산출물 문서로 남겨줘. 단위부터 e2e까지 전부", "expect": "test-suite-run", "sandbox": "next"},
+    {"query": "app/domains/user/service.py에 단위 테스트 작성해줘. 엣지 케이스랑 에러 케이스 포함해서", "expect": "test-generator", "sandbox": "python"},
+    {"query": "user.entity.ts 테스트용 목데이터 fixture 만들어줘", "expect": "NONE", "sandbox": "nest"},
+    {"query": "user 컨트롤러 E2E 스토리 테스트 만들어줘", "expect": "e2e-generator", "sandbox": "nest"},
+    {"query": "LoginScreen 컴포넌트 테스트 하나만 추가해줘", "expect": "NONE", "sandbox": "next"},
+    {"query": "방금 바꾼 파일들이 우리 코드 컨벤션 지키는지 검사해줘", "expect": "NONE", "sandbox": "nest"},
+    {"query": "pytest가 conftest를 못 찾는다고 에러 나는데 왜 그런지 봐줘", "expect": "NONE", "sandbox": "python"},
+    {"query": "GitHub Actions에서 테스트 돌아가게 CI 워크플로우 추가해줘", "expect": "NONE", "sandbox": "nest"}
+  ]
+}

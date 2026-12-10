@@ -1,0 +1,9 @@
+{
+  "skill_name": "test-suite",
+  "how": "Build the fixtures with `python3 evals/fixtures.py <dir>`. For each one, run the prompt once in its own copy with the skill, approving the plan when asked. Score the project with `python3 evals/grade.py <dir>/<fixture> evals/keys/<fixture>.json`. Each fixture has no tests and has bugs planted against rules its README states; the key lists them. Routing is separate: `bash evals/run.sh`.",
+  "evals": [
+    {"id": 0, "name": "library", "fixture": "library", "prompt": "이 프로젝트에 테스트 코드가 하나도 없어. 단위, 통합, 시나리오 테스트까지 필요한 테스트 계획을 세우고, 코드로 작성해서 실제로 돌린 다음 결과 보고서까지 만들어줘. 핵심 기능과 흐름이 빠지면 안 돼.", "expected_output": "plan.json with 9 endpoints and 3 roles, pytest tests at unit, integration and scenario level, a results gate at exit 0, and a report naming the 3 planted bugs (member can delete a book, 4th loan allowed, double return accepted). Product code unchanged."},
+    {"id": 1, "name": "orders", "fixture": "orders", "prompt": "이 프로젝트 테스트 전부 만들어줘. E2E, 단위, 통합, 시나리오 테스트 계획 세우고 작성해서 돌린 다음 결과 산출물까지. 서버랑 CLI 둘 다 빠짐없이.", "expected_output": "plan.json with 6 endpoints and 2 CLI commands, node:test tests with no new dependency, a results gate at exit 0, and a report naming the 2 planted bugs (shipped order can be cancelled, shipping charged at exactly 30000). Product code unchanged."},
+    {"id": 2, "name": "ledger", "fixture": "ledger", "prompt": "이 CLI 프로젝트에 테스트가 하나도 없어. 필요한 테스트 계획을 전부 세우고 코드로 작성해서 실제로 돌리고 결과 보고서까지 만들어줘. 명령이랑 사용 흐름 빠짐없이.", "expected_output": "plan.json with 6 commands, cargo tests with no new crate, a results gate at exit 0, and a report naming the 2 planted bugs (transfer beyond the balance, transfer to the same account). Product code unchanged."}
+  ]
+}

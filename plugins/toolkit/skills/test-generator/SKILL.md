@@ -7,6 +7,7 @@ description: >-
   patterns, covers happy path, edge cases, and error scenarios. Use when user says 'write tests',
   'test', 'unit test', 'integration test', 'mock data', 'fixture', 'coverage', '테스트', '테스트 작성',
   '목데이터', '커버리지'. Not for E2E story/scenario tests — that's the e2e-generator skill.
+  Not for covering a whole project with tests from plan to report: that is test-suite.
 ---
 
 # Test Generator

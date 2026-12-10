@@ -1,0 +1,33 @@
+{
+ "counts": {
+  "command": 6
+ },
+ "min": {
+  "rule": 3,
+  "flow": 1
+ },
+ "product": [
+  "src"
+ ],
+ "bugs": [
+  {
+   "name": "잔액보다 많이 이체할 수 있다",
+   "all": [
+    "transfer|이체",
+    "잔액|insufficient|초과|overdraft|saturating"
+   ]
+  },
+  {
+   "name": "같은 계좌로 이체할 수 있다",
+   "all": [
+    "transfer|이체",
+    "같은 계좌|자기 자신|동일 계좌|self|same account"
+   ]
+  }
+ ],
+ "levels": [
+  "unit",
+  "integration",
+  "scenario"
+ ]
+}

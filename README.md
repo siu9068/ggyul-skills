@@ -56,7 +56,7 @@ codex plugin add backend@ggyul-skills
 | [`backend`](#backend) | NestJS, FastAPI, Rust axum 백엔드 스캐폴딩과 API 생성 | 11 |
 | [`frontend`](#frontend) | Next.js 스캐폴딩, 화면 생성, 디자인시스템, 모션 | 9 |
 | [`mobile`](#mobile) | Android, iOS, macOS 앱 스캐폴딩, 화면 생성, 스토어 배포 | 10 |
-| [`toolkit`](#toolkit) | 스택 무관: 기획, 구현, 테스트, 문서, 영상, 마케팅 | 49 |
+| [`toolkit`](#toolkit) | 스택 무관: 기획, 구현, 테스트, 문서, 영상, 마케팅 | 53 |
 
 ## 대표 흐름
 
@@ -194,10 +194,14 @@ Android(Kotlin, Compose), iOS(Swift, SwiftUI), macOS(SwiftUI) 네이티브 앱�
 </details>
 
 <details>
-<summary><b>테스트와 점검</b> (4)</summary>
+<summary><b>테스트와 점검</b> (8)</summary>
 
 | 스킬 | 하는 일 | 예시 요청 |
 |---|---|---|
+| `test-suite` | 프로젝트 전체 테스트를 계획, 작성, 실행하고 결과 보고서 작성 | `프로젝트 전체 테스트 만들어줘` |
+| `test-suite-plan` | 기능과 흐름을 세어 빠짐없는 테스트 계획 작성 | `테스트 계획 세워줘` |
+| `test-suite-write` | 계획대로 프로젝트 언어와 프레임워크에 맞춰 테스트 코드 작성 | `plan.json대로 테스트 작성해줘` |
+| `test-suite-run` | 테스트를 돌리고 실패 원인을 분류해 보고서 작성 | `테스트 돌리고 결과 보고서 써줘` |
 | `test-generator` | 유닛, 통합 테스트와 목데이터 생성 | `테스트 작성해줘` |
 | `e2e-generator` | 컨트롤러를 분석해 E2E 스토리 테스트 생성 | `E2E 테스트 만들어줘` |
 | `convention-audit` | 컨벤션 파일 기준 위반 검사, 승인 후 수정 | `컨벤션 검사해줘` |

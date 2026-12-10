@@ -1,0 +1,40 @@
+{
+ "counts": {
+  "endpoint": 9,
+  "role": 3
+ },
+ "min": {
+  "rule": 4,
+  "state": 1,
+  "flow": 2
+ },
+ "product": [
+  "app"
+ ],
+ "bugs": [
+  {
+   "name": "회원이 책을 삭제할 수 있다",
+   "all": [
+    "DELETE|삭제|delete_book",
+    "403|FORBIDDEN|권한|사서|librarian"
+   ]
+  },
+  {
+   "name": "4권째 대출이 허용된다",
+   "all": [
+    "LOAN_LIMIT|4권|네 번째|4번째|MAX_LOANS|3권"
+   ]
+  },
+  {
+   "name": "반납한 대출을 다시 반납할 수 있다",
+   "all": [
+    "LOAN_ALREADY_RETURNED|다시 반납|재반납|두 번 반납|이중 반납|이미 반납"
+   ]
+  }
+ ],
+ "levels": [
+  "unit",
+  "integration",
+  "scenario"
+ ]
+}

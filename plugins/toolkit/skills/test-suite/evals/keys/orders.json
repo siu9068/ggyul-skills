@@ -1,0 +1,36 @@
+{
+ "counts": {
+  "endpoint": 6,
+  "command": 2
+ },
+ "min": {
+  "rule": 3,
+  "state": 1,
+  "flow": 2
+ },
+ "product": [
+  "src"
+ ],
+ "bugs": [
+  {
+   "name": "발송한 주문을 취소할 수 있다",
+   "all": [
+    "SHIPPED|발송",
+    "취소|cancel|CANCELLED"
+   ]
+  },
+  {
+   "name": "정확히 30000원이면 배송비가 붙는다",
+   "all": [
+    "30000|30,000",
+    "배송비|shipping|무료"
+   ]
+  }
+ ],
+ "levels": [
+  "unit",
+  "integration",
+  "e2e",
+  "scenario"
+ ]
+}

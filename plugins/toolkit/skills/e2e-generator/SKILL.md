@@ -5,6 +5,7 @@ description: >-
   "e2e story". E2E 스토리 테스트를 생성한다. 컨트롤러를 분석하여 순차적 시나리오 테스트를 자동 생성한다. 모노레포(E2EStoryBase 기반)와
   싱글레포(describe/it 기반) 모두 지원한다. "E2E 테스트 만들어줘", "e2e 스토리 작성", "e2e-generator", "E2E 테스트 생성", "스토리
   테스트", "e2e story" 등의 요청 시 사용한다. 단위 테스트·통합 테스트·목데이터 생성 요청에는 사용하지 말 것 — 그건 test-generator 담당이다.
+  프로젝트 전체를 계획부터 실행, 보고서까지 테스트로 덮는 요청은 test-suite 담당이다.
 ---
 
 # E2E Generator

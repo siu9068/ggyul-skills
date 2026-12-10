@@ -1,0 +1,347 @@
+#!/usr/bin/env python3
+"""Gate for the test-suite skills. One file, docs/test/plan.json, carries the plan, the code map and the results.
+
+  suite.py check --stage plan      every surveyed item is covered, before any test code exists
+  suite.py check --stage code      every planned case points at a test that exists in a file
+  suite.py check --stage results   every written case has a result that came from a run
+  suite.py ingest <files...>       read results from JUnit XML or `cargo test` output into plan.json
+  suite.py report                  write the tables of docs/test/report.md from plan.json
+
+Options: --plan <path> (default docs/test/plan.json), --root <dir> (default the current directory).
+Exit 0 when clean, 1 with one line per problem. Schema: references/schema.md. Self-test: evals/test_suite.py.
+"""
+import argparse, json, os, re, sys
+import xml.etree.ElementTree as ET
+from collections import Counter
+
+KINDS = ["endpoint", "screen", "command", "job", "event", "module", "rule", "state", "role", "flow", "external",
+         "data", "config"]
+LEVELS = ["unit", "integration", "e2e", "scenario"]
+INTENTS = {"happy", "failure", "edge", "permission"}
+REAL = {"integration", "e2e", "scenario"}
+# The levels that count as covering each kind. A unit test of a handler does not show the endpoint works.
+NEEDS = {
+    "endpoint": REAL, "screen": REAL, "command": REAL, "job": REAL, "event": REAL, "role": REAL, "data": REAL,
+    "module": {"unit"}, "flow": {"e2e", "scenario"},
+    "rule": set(LEVELS), "state": set(LEVELS), "external": set(LEVELS), "config": set(LEVELS),
+}
+NEEDS_UNHAPPY = {"endpoint", "command", "flow", "state"}  # a happy path alone leaves the rejections untested
+ENTRY = {"endpoint", "screen", "command"}
+REASONS = ("exclude", "no_failure", "standalone")
+FINAL_FAIL_CLASSES = {"product_bug", "env"}  # test_bug and flaky must be fixed before the run counts
+
+
+def live(c): return c.get("status") != "skipped"
+
+
+def reason(x, field):  # an exemption counts only when it says why
+    return isinstance(x.get(field), str) and len(x[field].strip()) >= 3
+
+
+def check(d, stage, root):
+    errs = []
+    E = errs.append
+    stack_rows = d.get("project", {}).get("stacks", [])
+    stacks = {s.get("id") for s in stack_rows}
+    if not stack_rows: E("project.stacks is empty: name each stack with its language, test tools and commands")
+    for s in stack_rows:
+        for f in ("id", "language", "path"):
+            if not s.get(f): E(f"project.stacks: a stack has no {f}")
+    inv, cases, scen = d.get("inventory", []), d.get("cases", []), d.get("scenarios", [])
+    if not inv: E("inventory is empty: a project that does nothing has nothing to test, so survey again")
+    for name, rows in (("inventory", inv), ("cases", cases), ("scenarios", scen)):
+        for i, n in Counter(r.get("id") for r in rows).items():
+            if not i: E(f"{name}: an entry has no id")
+            elif n > 1: E(f"{name}: id {i} appears {n} times")
+    ids = {x.get("id"): x for x in inv}
+
+    survey = d.get("survey", {})
+    counted = Counter(x.get("kind") for x in inv)
+    for k in KINDS:
+        s = survey.get(k)
+        if not isinstance(s, dict) or not isinstance(s.get("count"), int) or not reason(s, "how"):
+            E(f"survey.{k}: needs {{count, how}}; count 0 is fine but say how you looked")
+        elif s["count"] != counted[k]:
+            E(f"survey.{k}: counted {s['count']} in the code but inventory lists {counted[k]}; every one found gets an entry")
+    for x in inv:
+        i = x.get("id")
+        if x.get("kind") not in KINDS: E(f"{i}: unknown kind {x.get('kind')!r}")
+        src = str(x.get("source") or "").split(":")[0]
+        if not src or os.path.isabs(src) or ".." in src.split("/") or not os.path.isfile(os.path.join(root, src)):
+            E(f"{i}: source {x.get('source')!r} is not a file inside the project")
+        for f in REASONS:
+            if x.get(f) and not reason(x, f): E(f"{i}: {f} must be the reason, in words")
+    joined = [x for x in inv if x.get("kind") in ENTRY and not x.get("exclude") and not x.get("standalone")]
+    if len(joined) >= 2 and not counted["flow"]:
+        E("inventory has entry points but no flow: trace the journeys a user makes across them (references/scenarios.md)")
+
+    by_item = {}
+    for c in cases:
+        i = c.get("id")
+        if c.get("level") not in LEVELS: E(f"{i}: level must be one of {LEVELS}")
+        if c.get("intent") not in INTENTS: E(f"{i}: intent must be one of {sorted(INTENTS)}")
+        if c.get("stack") not in stacks: E(f"{i}: stack {c.get('stack')!r} is not in project.stacks")
+        if not c.get("title"): E(f"{i}: title is required")
+        if not c.get("covers"): E(f"{i}: covers is empty; a case that covers nothing has no reason to exist")
+        for t in c.get("covers", []):
+            if t not in ids: E(f"{i}: covers unknown inventory id {t}")
+            elif live(c): by_item.setdefault(t, []).append(c)
+        if c.get("status") == "skipped" and not reason(c, "skip_reason"): E(f"{i}: skipped without skip_reason")
+        if c.get("scenario") and c["scenario"] not in {s.get("id") for s in scen}: E(f"{i}: unknown scenario {c['scenario']}")
+
+    for x in inv:
+        i, k = x.get("id"), x.get("kind")
+        if x.get("exclude"): continue
+        got = [c for c in by_item.get(i, []) if c.get("level") in NEEDS.get(k, set())]
+        if not got:
+            E(f"{i} ({k} {x.get('name')!r}): no live case at level {sorted(NEEDS.get(k, []))}; add one or set exclude with the reason")
+            continue
+        intents = {c.get("intent") for c in got}
+        if k == "role":
+            if "permission" not in intents: E(f"{i}: a role needs a permission case that shows what it is refused")
+        elif k in NEEDS_UNHAPPY:
+            if "happy" not in intents: E(f"{i}: no happy case")
+            if not intents - {"happy"} and not x.get("no_failure"):
+                E(f"{i}: only happy cases; add a failure, edge or permission case, or set no_failure with the reason")
+    in_scen = {t for s in scen for t in s.get("covers", [])}
+    in_flow = in_scen | {t for c in cases if live(c) and c.get("level") in ("e2e", "scenario") for t in c.get("covers", [])}
+    for x in inv:
+        if x.get("exclude"): continue
+        if x.get("kind") == "flow" and x.get("id") not in in_scen:
+            E(f"{x.get('id')}: flow is in no scenario")
+        if x in joined and counted["flow"] and x.get("id") not in in_flow:
+            E(f"{x.get('id')} ({x.get('name')!r}): in no scenario; a flow is missing, or set standalone with the reason")
+    for s in scen:
+        i = s.get("id")
+        steps = s.get("steps", [])
+        if len(steps) < 2 or not all(isinstance(t, str) and t.strip() for t in steps): E(f"{i}: a scenario has at least 2 steps, each in words")
+        for t in s.get("covers", []):
+            if t not in ids: E(f"{i}: covers unknown inventory id {t}")
+        intents = {c.get("intent") for c in cases if c.get("scenario") == i and live(c) and c.get("level") in ("e2e", "scenario")}
+        if not intents: E(f"{i}: no live e2e or scenario case runs this scenario")
+        elif "happy" not in intents: E(f"{i}: no case runs this scenario to the end (intent happy)")
+        elif not intents - {"happy"} and not s.get("no_failure"):
+            E(f"{i}: no case where the scenario goes wrong partway; add one or set no_failure with the reason")
+        if s.get("no_failure") and not reason(s, "no_failure"): E(f"{i}: no_failure must be the reason, in words")
+
+    if stage in ("code", "results"):
+        seen = {}
+        for c in filter(live, cases):
+            i, p = c.get("id"), os.path.join(root, c.get("path") or "")
+            name = leaf(c.get("test_name") or "")
+            if c.get("status") != "written": E(f"{i}: status is {c.get('status')!r}; write it or skip it with a reason")
+            elif not c.get("path") or not os.path.isfile(p): E(f"{i}: path {c.get('path')!r} does not exist")
+            elif not name or not re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", open(p, encoding="utf-8", errors="replace").read()):
+                E(f"{i}: test_name {c.get('test_name')!r} is not in {c['path']}")
+            elif seen.setdefault(name, i) != i:
+                E(f"{i}: test_name {name!r} is also the test of {seen[name]}; one test is one case, and names are unique in the project")
+        for s in stack_rows:  # the run stage executes these as written
+            for lvl in sorted({c.get("level") for c in cases if live(c) and c.get("stack") == s.get("id")}):
+                if not (s.get("commands") or {}).get(lvl): E(f"project.stacks {s.get('id')}: no command recorded for level {lvl}")
+    if stage == "results":
+        for name in ("plan.md", "report.md"):
+            if not os.path.isfile(os.path.join(root, "docs/test", name)): E(f"docs/test/{name} is missing")
+        runs, found = d.get("runs", []), []
+        if not runs: E("runs is empty: record each command you ran with its exit code and result file")
+        for r in runs:
+            log = os.path.join(root, r.get("log") or "")
+            if not r.get("command") or not isinstance(r.get("exit"), int) or r.get("stack") not in stacks or r.get("level") not in LEVELS:
+                E(f"runs: {r.get('command')!r} needs stack, level, command and a numeric exit")
+            elif not os.path.isfile(log): E(f"runs: {r.get('command')!r} needs a result file that exists (got {r.get('log')!r})")
+            else:
+                try: found += read_results(log)
+                except ValueError as e:  # a level that could not start leaves console output, not results
+                    if not r["exit"]: E(f"runs: {e}")
+        could_not_start = {(r.get("stack"), r.get("level")) for r in runs if r.get("exit")}
+        for c in filter(live, cases):
+            i, r, f = c.get("id"), c.get("result"), c.get("failure") or {}
+            if r == "fail" and f.get("class") == "env":  # the level never started, so no result file can name this case
+                if (c.get("stack"), c.get("level")) not in could_not_start:
+                    E(f"{i}: class env needs a run of {c.get('stack')} {c.get('level')} that exited non-zero")
+                elif not f.get("note"): E(f"{i}: failure.note is required: what is missing to run it")
+                continue
+            state, _, problem = measure(c, found)
+            if problem: E(f"{i}: {problem}")
+            elif state != r: E(f"{i}: plan.json says {r!r} but the result files say {state!r}; run ingest, results are never typed in")
+            elif r == "skip": E(f"{i}: the runner skipped it; set status skipped with skip_reason, or make it run")
+            elif r == "fail":
+                if f.get("class") not in FINAL_FAIL_CLASSES:
+                    E(f"{i}: failing with class {f.get('class')!r}; fix a test_bug or flaky test, only product_bug and env may remain")
+                elif not f.get("note"): E(f"{i}: failure.note is required: what was expected and what happened")
+    return errs
+
+
+def leaf(name):  # "tests/test_x.py::TestA::test_b" or "mod::tests::name" or "Suite > case" -> the last part
+    return re.split(r"::| > ", name)[-1].strip()
+
+
+def read_results(path):
+    """[(test name, where it lives, pass|fail|skip, message)] from a JUnit XML file or `cargo test` text output."""
+    raw = open(path, "rb").read()
+    out = []
+    if raw.lstrip(b"\xef\xbb\xbf \t\r\n").startswith(b"<"):
+        try: tree = ET.fromstring(raw)
+        except ET.ParseError as e: raise ValueError(f"{path} is not readable XML: {e}")
+        tag = lambda el: el.tag.rsplit("}", 1)[-1]  # some runners put a namespace on every element
+        for tc in (el for el in tree.iter() if tag(el) == "testcase"):
+            kids = {tag(k): k for k in tc}
+            where = " ".join(filter(None, [tc.get("file"), tc.get("classname")]))
+            bad = kids["failure"] if "failure" in kids else kids.get("error")
+            if bad is not None: out.append((tc.get("name", ""), where, "fail", (bad.get("message") or bad.text or "").strip()[:300]))
+            elif "skipped" in kids: out.append((tc.get("name", ""), where, "skip", ""))
+            else: out.append((tc.get("name", ""), where, "pass", ""))
+    else:
+        text = raw.decode("utf-8", errors="replace")
+        why = {m.group(1): re.sub(r"^thread '[^']*' \(\d+\) panicked at ", "panicked at ", m.group(2).strip())[:300]
+               for m in re.finditer(r"^---- (.+?) stdout ----\n(.*?)(?=\n----|\n\nfailures:|\Z)", text, re.M | re.S)}
+        for m in re.finditer(r"^test (.+?) \.\.\. (ok|FAILED|ignored)(?:,[^\n]*)?$", text, re.M):
+            name = m.group(1)
+            out.append((name, name.rsplit("::", 1)[0] if "::" in name else "", {"ok": "pass", "FAILED": "fail", "ignored": "skip"}[m.group(2)], why.get(name, "")))
+    if not out: raise ValueError(f"{path} holds no test results; it must be JUnit XML or `cargo test` output")
+    return out
+
+
+def same(name, key):  # the runner's name for a test against the plan's: exact, never a substring
+    return (name == key or name.endswith("::" + key) or name.endswith(" " + key) or name.endswith(" > " + key)
+            or name.startswith(key + "[") or name.startswith(key + " ["))
+
+
+def measure(c, found):
+    """(state, message, problem) for one case from the runner's results. Exactly one test may answer for a case."""
+    key = leaf(c.get("test_name") or "")
+    hits = [r for r in found if key and same(r[0], key)]
+    stem = os.path.splitext(os.path.basename(c.get("path") or ""))[0]
+    hits = [r for r in hits if stem and stem in r[1]] or hits  # narrow by file when the runner reports it
+    if not hits: return None, "", f"no result for {c.get('test_name')!r} in the result files; the test was not collected, or the name is wrong"
+    if len({r[1] for r in hits}) > 1:
+        return None, "", f"{key!r} is the name of tests in {len({r[1] for r in hits})} places; give each test its own name"
+    states = {r[2] for r in hits}
+    state = "fail" if "fail" in states else "pass" if "pass" in states else "skip"
+    return state, next((r[3] for r in hits if r[2] == "fail"), ""), ""
+
+
+def ingest(d, files):
+    found = [r for f in files for r in read_results(f)]
+    matched, problems, claimed = 0, [], set()
+    for c in filter(live, d.get("cases", [])):
+        if not c.get("test_name"): continue
+        state, msg, problem = measure(c, found)
+        if problem:
+            if "places" in problem: problems.append(f"{c.get('id')}: {problem}")
+            continue
+        matched += 1
+        claimed.update(r for r in found if same(r[0], leaf(c["test_name"])))
+        c["result"] = state
+        if state == "fail":  # class and note from an earlier triage stay; a pass clears them
+            f = c.setdefault("failure", {})
+            if msg or "message" not in f: f["message"] = msg
+        else:
+            c.pop("failure", None)
+    rest = [r for r in found if r not in claimed]  # tests the runner ran that no case answers for
+    d["unmapped"] = {"count": len(rest), "failing": sorted({(r[1] + " " + r[0]).strip() for r in rest if r[2] == "fail"})}
+    return len(found), matched, problems
+
+
+L = {
+    "en": dict(by_level="Results by level", level="Level", total="Total", cov="Coverage of the inventory", kind="Kind",
+               found="Found", covered="Has tests", green="All passing", excluded="Excluded", chars="Cases that record current behaviour, with no stated expectation", unmapped="Failing tests no case maps to", test="Test", fails="Failing cases", case="Case", cls="Class",
+               note="Note", msg="Runner message", excl="Excluded items", reason="Reason", skipped="Skipped cases", runs="Runs",
+               command="Command", exit="Exit", log="Log", none="None.", title="Test report", line="Line coverage",
+               stack="Stack", tool="Tool", item="Item", file="File"),
+    "ko": dict(by_level="레벨별 결과", level="레벨", total="합계", cov="인벤토리 커버리지", kind="종류", found="발견",
+               covered="테스트 있음", green="전부 통과", excluded="제외", chars="기대값 근거 없이 현재 동작을 기록한 케이스", unmapped="어느 케이스에도 연결되지 않은 실패 테스트", test="테스트", fails="실패한 케이스", case="케이스", cls="분류", note="내용", msg="러너 메시지",
+               excl="제외한 항목", reason="사유", skipped="건너뛴 케이스", runs="실행 기록", command="명령",
+               exit="종료 코드", log="로그", none="없음.", title="테스트 결과 보고서", line="라인 커버리지",
+               stack="스택", tool="도구", item="항목", file="파일"),
+}
+BEGIN, END = "<!-- suite:begin -->", "<!-- suite:end -->"
+
+
+def table(head, rows, none):
+    if not rows: return none + "\n"
+    esc = lambda v: str(v if v is not None else "").replace("|", "\\|").replace("\n", " ")
+    return "\n".join(["| " + " | ".join(head) + " |", "|" + "---|" * len(head)] +
+                     ["| " + " | ".join(map(esc, r)) + " |" for r in rows]) + "\n"
+
+
+def report(d):
+    t = L.get(d.get("lang"), L["en"])
+    cases, inv = d.get("cases", []), d.get("inventory", [])
+    lv = [c for c in cases if live(c)]
+    out = [f"## {t['by_level']}\n", table(
+        [t["level"], t["total"], "pass", "fail", "env"],
+        [[name] + [sum(1 for c in rows if ok(c)) for ok in (
+            lambda c: True, lambda c: c.get("result") == "pass",
+            lambda c: c.get("result") == "fail" and (c.get("failure") or {}).get("class") != "env",
+            lambda c: (c.get("failure") or {}).get("class") == "env")]
+         for name, rows in [(l, [c for c in lv if c.get("level") == l]) for l in LEVELS] + [(t["total"], lv)]], t["none"])]
+    hit = {x for c in lv for x in c.get("covers", [])}
+    red = {x for c in lv if c.get("result") != "pass" for x in c.get("covers", [])}
+    out += [f"## {t['cov']}\n", table(
+        [t["kind"], t["found"], t["covered"], t["green"], t["excluded"]],
+        [[k, len(rows), sum(x.get("id") in hit and not x.get("exclude") for x in rows),
+          sum(x.get("id") in hit - red and not x.get("exclude") for x in rows), sum(bool(x.get("exclude")) for x in rows)]
+         for k, rows in ((k, [x for x in inv if x.get("kind") == k]) for k in KINDS) if rows], t["none"])]
+    if d.get("coverage"):
+        out += [f"## {t['line']}\n", table([t["stack"], "%", t["tool"]], [[k, v.get("line"), v.get("tool")] for k, v in d["coverage"].items()], t["none"])]
+    out += [f"## {t['fails']}\n", table(
+        [t["case"], t["level"], t["item"], t["cls"], t["note"], t["msg"], t["file"]],
+        [[f"{c['id']} {c.get('title', '')}", c.get("level"), ", ".join(c.get("covers", [])), (c.get("failure") or {}).get("class"),
+          (c.get("failure") or {}).get("note"), ((c.get("failure") or {}).get("message") or "")[:160], c.get("path")]
+         for c in lv if c.get("result") == "fail"], t["none"])]
+    out += [f"## {t['excl']}\n", table([t["item"], t["kind"], t["reason"]],
+                                       [[f"{x['id']} {x.get('name', '')}", x.get("kind"), x["exclude"]] for x in inv if x.get("exclude")], t["none"])]
+    out += [f"## {t['skipped']}\n", table([t["case"], t["reason"]],
+                                          [[f"{c['id']} {c.get('title', '')}", c.get("skip_reason")] for c in cases if not live(c)], t["none"])]
+    out += [f"## {t['chars']}\n", table([t["case"], t["item"]], [[f"{c['id']} {c.get('title', '')}", ", ".join(c.get("covers", []))]
+                                                               for c in lv if c.get("characterization")], t["none"])]
+    out += [f"## {t['unmapped']}\n", table([t["test"]], [[n] for n in (d.get("unmapped") or {}).get("failing", [])], t["none"])]
+    out += [f"## {t['runs']}\n", table([t["command"], t["exit"], t["log"]],
+                                       [[f"`{r.get('command')}`", r.get("exit"), r.get("log")] for r in d.get("runs", [])], t["none"])]
+    return BEGIN + "\n" + "\n".join(out) + END, t["title"]
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("cmd", choices=["check", "ingest", "report"])
+    ap.add_argument("files", nargs="*")
+    ap.add_argument("--stage", choices=["plan", "code", "results"], default="plan")
+    ap.add_argument("--plan", default="docs/test/plan.json")
+    ap.add_argument("--root", default=".")
+    a = ap.parse_intermixed_args(argv)
+    path = a.plan if os.path.isabs(a.plan) else os.path.join(a.root, a.plan)
+    d = json.load(open(path, encoding="utf-8"))
+    if a.cmd == "check":
+        errs = check(d, a.stage, a.root)
+        for e in errs: print("FAIL " + e)
+        kinds = Counter(x.get("kind") for x in d.get("inventory", []))
+        levels = Counter(c.get("level") for c in d.get("cases", []) if live(c))
+        print(f"{a.stage}: {len(errs)} problem(s) in {path}")
+        print("items " + str(sum(kinds.values())) + " (" + ", ".join(f"{k} {kinds[k]}" for k in KINDS if kinds[k]) + ")")
+        print("cases " + str(sum(levels.values())) + " (" + ", ".join(f"{l} {levels[l]}" for l in LEVELS if levels[l]) + ")")
+        return 1 if errs else 0
+    if a.cmd == "ingest":
+        if not a.files: ap.error("ingest needs at least one result file")
+        try: n, m, problems = ingest(d, a.files)
+        except ValueError as e:
+            print(f"FAIL {e}"); return 1
+        json.dump(d, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        for e in problems: print("FAIL " + e)
+        left = [c.get("id") for c in d.get("cases", []) if live(c) and c.get("result") not in ("pass", "fail", "skip")]
+        print(f"ingest: {n} results read, {m} cases matched, {len(left)} live cases without a result" + (": " + ", ".join(left[:20]) if left else ""))
+        print(f"tests no case maps to: {d['unmapped']['count']}, failing {len(d['unmapped']['failing'])}")
+        return 1 if problems else 0
+    block, title = report(d)
+    out = os.path.join(os.path.dirname(path), "report.md")
+    old = open(out, encoding="utf-8").read() if os.path.exists(out) else f"# {title}\n\n{BEGIN}\n{END}\n"
+    if old.count(BEGIN) != 1 or old.count(END) != 1 or old.index(BEGIN) > old.index(END):
+        print(f"FAIL {out} needs exactly one {BEGIN} line followed by one {END} line; fix the markers and run again")
+        return 1
+    new = old[:old.index(BEGIN)] + block + old[old.index(END) + len(END):]
+    open(out, "w", encoding="utf-8").write(new)
+    print(f"report: wrote {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
