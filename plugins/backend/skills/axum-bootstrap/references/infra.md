@@ -108,8 +108,9 @@ CMD ["/app/api"]
   check time, from the container's environment.
 - `--locked`: the build fails instead of re-resolving when `Cargo.lock` is stale.
 - Non-root `app` user, uid 10001 (measured `uid=10001(app)` in the container).
-- Both binaries ship. Migrations run as a separate step, never at app boot:
-  `docker compose run --rm app /app/migration up` (also `status`, `down`).
+- Both binaries ship. Migrations run as a separate step, never at app boot: compose's
+  one-shot `migrate` service runs `/app/migration up` before `app` starts (below), and
+  `docker compose run --rm app /app/migration status` (also `up`, `down`) runs it by hand.
 
 Measured (standalone, 2026-11-30): cold `--no-cache` build 1m20s, a `src/`-only change
 11.9 s, a `Cargo.toml` change about 60 s, image 219 MB. Monorepo compose build 50.8 s,
@@ -165,7 +166,15 @@ services:
     env_file: [{ path: .env, required: false }]
     # inside the compose network the db is always db:5432; .env's DB_PORT is for host processes
     environment: { STAGE: docker, DB_HOST: db, DB_PORT: 5432 }
+    # the app never migrates at boot: the one-shot migrate service below runs first
+    depends_on: { migrate: { condition: service_completed_successfully } }
+  migrate:
+    build: { context: ., dockerfile: docker/Dockerfile }
+    command: ['/app/migration', 'up']
+    env_file: [{ path: .env, required: false }]
+    environment: { DB_HOST: db, DB_PORT: 5432 }
     depends_on: { db: { condition: service_healthy } }
+    restart: 'no'
   db:
     image: postgres:16
     environment:
@@ -178,10 +187,21 @@ services:
 volumes: { db_data: }
 ```
 
-Monorepo: identical except the build line:
+Monorepo: identical except the two build lines (`app` and `migrate`):
 ```yaml
     build: { context: ., dockerfile: apps/api/docker/Dockerfile }
 ```
+
+- **`migrate` runs every pending migration before `app` starts**, so `docker compose up`
+  alone brings a fresh clone, or a pull that added a migration, to a working schema. It is
+  the same image as `app` running the other binary, exits when done (`restart: 'no'`), and
+  `app` waits for `service_completed_successfully`: a failing migration keeps `app` down
+  instead of serving against a half-migrated schema. With nothing pending it prints
+  `No pending migrations` and exits 0, which includes phase 10, before any domain exists
+  (measured 2026-12-11 with an empty `Migrator` and with `create_user`, on a fresh volume
+  and again on a migrated one). A new migration ships with `docker compose up -d --build`;
+  the rebuilt `migrate` applies it. Destructive migrations are still reviewed by
+  `axum-migration` before they are committed: this service applies whatever is registered.
 
 - **`name:`** is the project slug (lowercase letters, digits, `-`) from the project name
   the user gave. It names the compose project only; the crate stays `api` and `DB_NAME`
@@ -209,7 +229,8 @@ rewrite it wholesale.
 - Add the api service only if no service of that name exists. If `app` is already taken
   by a different stack, name this one `api` and use that name in every
   `docker compose run --rm <service> /app/migration ...` line you report; leave the
-  existing service alone.
+  existing service alone. The same goes for `migrate`: if that name is taken, call it
+  `api-migrate` and point the api service's `depends_on` at it.
 - **Reuse an existing `db`** instead of adding a second postgres: point the api's
   `DB_HOST` at it and keep its image and volume as they are, even when the volume is named
   differently from the block above. Write a `db` service only when none exists.
@@ -242,13 +263,15 @@ was taken by another process on the measuring machine; the defaults stay 5432 / 
 
 - `Dockerfile` is multi-stage with pinned images (no `latest`), a non-root user and the
   shell-form HEALTHCHECK; repo-root `.dockerignore` and `docker-compose.yml` (top-level
-  `name:`, `postgres:16`, `depends_on` with `service_healthy`) exist.
+  `name:`, `postgres:16`, `migrate` waiting on `service_healthy` and `app` waiting on
+  `migrate` with `service_completed_successfully`) exist.
 - With `.env` moved aside, `docker compose config` exits 0 and prints no "variable is not
   set" warning: `mv .env .env.bak; docker compose config >/dev/null; mv .env.bak .env`
   (`;`, so the file always comes back).
 - Pre-existing compose services survive the merge and no host port is bound twice.
 - When the user agreed to run docker: `docker compose up -d --build app`, then
-  `docker compose ps` shows `app` `healthy` (the first cold build takes 1 to 2 minutes;
-  `created` meanwhile is not a failure), `curl -s localhost:${API_PORT:-9999}/ping`
-  answers `pong`, and `docker compose run --rm app /app/migration status` runs.
+  `docker compose ps -a` shows `migrate` exited `(0)` and `app` `healthy` (the first cold
+  build takes 1 to 2 minutes; `created` meanwhile is not a failure),
+  `curl -s localhost:${API_PORT:-9999}/ping` answers `pong`, and
+  `docker compose run --rm app /app/migration status` runs.
   `docker compose config` cannot see an image that dies at start.

@@ -188,7 +188,7 @@ config`는 yaml만 읽으므로, 컨테이너가 뜨자마자 죽는 것은 못 
 
 ```bash
 docker compose up -d --build
-docker compose ps --format '{{.Service}} {{.State}}'   # exited가 하나도 없어야
+docker compose ps -a --format '{{.Service}} {{.State}} {{.Status}}'   # axum의 migrate만 Exited (0), 나머지는 running
 curl -s localhost:${API_PORT:-9999}/ping              # pong
 curl -s -o /dev/null -w '%{http_code}' localhost:${WEB_PORT:-3000}/login   # 200
 docker compose down                                   # named volume(db_data)은 남는다
@@ -203,6 +203,9 @@ docker compose down                                   # named volume(db_data)은
 - 백엔드가 fastapi나 axum이면 api 컨테이너는 pnpm을 쓰지 않으므로 이 실패가 없다. web 서비스만 확인한다.
   axum의 api 서비스는 bind mount 없이 api root의 `docker/Dockerfile`(monorepo면 `apps/api/docker/Dockerfile`)로 release 빌드하므로 첫 `--build`가 1~2분 걸린다
   (2026-11-30 실측 콜드 1분 20초). 그동안 `ps`가 created로 보이는 건 실패가 아니다.
+  axum compose에는 일회성 `migrate` 서비스가 있어서 `app`보다 먼저 `/app/migration up`을 돌리고 끝난다.
+  `ps -a`에서 `migrate`가 `Exited (0)`이면 정상이고, 0이 아닌 값이면 마이그레이션이 실패해 `app`이 뜨지 않은 것이다.
+  `docker compose logs migrate`로 원인을 본다.
 
 **생성기 단계(3, 4, 4.3, 4.4, 4.5, 5)의 설치 위치는 언제나 `ROOT`다 — 앱 디렉터리가 아니다.** 스킬 디스커버리는 프로젝트
 루트만 읽는다 (Claude Code는 `ROOT/.claude/skills/`, Codex는 `ROOT/.codex/skills/`. 어느 쪽도

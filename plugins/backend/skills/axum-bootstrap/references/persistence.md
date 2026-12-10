@@ -158,7 +158,7 @@ DB_NAME` and exits 1 (measured).
 | roll back one | `cargo run -p migration -- down` (`-n N` for more) |
 | status | `cargo run -p migration -- status` |
 | drop all and re-apply | `cargo run -p migration -- fresh` (dev only) |
-| in the image | `docker compose run --rm app /app/migration up` |
+| in the image | `docker compose up` runs it first (the one-shot `migrate` service, infra.md); by hand `docker compose run --rm app /app/migration up` |
 
 - **G2: never `cargo run -p migration -- generate <name>` from the api root.** It ran with
   the root as cwd and wrote the new file into `./src/`, the api crate (measured). Generate

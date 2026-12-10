@@ -235,8 +235,8 @@ Before the gate, create the repo-root `.env` if it is missing:
 Do it even when the rest of the phase is `skipped`: phases 11 to 13 read it. Gate: no
 `latest` tag, every compose `${VAR}` has a `:-default` and `docker compose config` exits 0
 with `.env` moved aside, pre-existing services survive with no host port bound twice;
-when docker use is agreed, `docker compose up -d --build app` reaches `healthy` and `/ping`
-answers `pong`.
+when docker use is agreed, `docker compose up -d --build app` runs the one-shot `migrate`
+service to exit 0 first, then `app` reaches `healthy` and `/ping` answers `pong`.
 
 **11. Test setup.** Read `references/testing.md`. Write `tests/common/mod.rs` (`test_db`
 gives each test its own schema `test_<fn name>` in `<DB_NAME>_test`, created once under an
@@ -313,7 +313,8 @@ Then check against the running server, with the evidence in the report:
   a sibling web app's typecheck resolves `ApiErrorBody` and `UserSummary` from `@app/contracts`.
 
 When docker use is agreed, also `docker compose up -d --build app` and
-`docker compose run --rm app /app/migration status` (container `healthy`, `/ping` pong).
+`docker compose run --rm app /app/migration status` (`migrate` exited `(0)` with `No pending
+migrations`, container `healthy`, `/ping` pong).
 
 **Stop everything you started**: kill each `cargo run -p api` (check the port is free again) and
 `docker compose stop` the containers (`stop`, not `down -v`: the dev data stays). Report
