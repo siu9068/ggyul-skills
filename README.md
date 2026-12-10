@@ -174,7 +174,7 @@ Android(Kotlin, Compose), iOS(Swift, SwiftUI), macOS(SwiftUI) 네이티브 앱�
 </details>
 
 <details>
-<summary><b>디자인 링크로 앱 만들기</b> (9)</summary>
+<summary><b>디자인 링크로 앱 만들기</b> (10)</summary>
 
 | 스킬 | 하는 일 | 예시 요청 |
 |---|---|---|
@@ -187,6 +187,7 @@ Android(Kotlin, Compose), iOS(Swift, SwiftUI), macOS(SwiftUI) 네이티브 앱�
 | `artifact-sync-pull` | 캔버스에서 바뀐 보드만 받기 | `캔버스 변경 내려받아줘` |
 | `artifact-sync-push` | 로컬에서 고친 보드만 게시 | `로컬 수정 캔버스에 올려줘` |
 | `artifact-sync-export` | 캔버스를 HTML zip, 페이지별 PDF로 받기 | `캔버스 PDF 다시 뽑아줘` |
+| `artifact-sync-docs` | 코드베이스로 프로젝트 문서 32종을 캔버스에 페이지별로 작성 | `이 레포 문서 세트 캔버스에 만들어줘` |
 
 - 디자인 소스: Claude 아티팩트, Claude Design 캔버스, Claude Docs, Figma, Open Design
 - `artifact-sync-*`는 Claude Design 캔버스 전용입니다.

@@ -15,7 +15,7 @@ SANDBOX, EVALSET, OUT = sys.argv[1:4]
 MODEL = os.environ.get("EVAL_MODEL", "opus")
 WORKERS = int(os.environ.get("EVAL_WORKERS", "3"))
 OURS = {"artifact-sync", "artifact-sync-init", "artifact-sync-status", "artifact-sync-pull",
-        "artifact-sync-push", "artifact-sync-export", "backlog-creator"}
+        "artifact-sync-push", "artifact-sync-export", "artifact-sync-docs", "backlog-creator"}
 SESSION_START = {"using-superpowers", "ponytail"}
 MARKET = Path(__file__).resolve().parents[5] / ".claude-plugin" / "marketplace.json"
 m = json.loads(MARKET.read_text())

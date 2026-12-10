@@ -4,9 +4,9 @@
 set -euo pipefail
 BOX="$1"; REPO="$(cd "$(dirname "$0")/../../../../.." && pwd)"
 mkdir -p "$BOX/.claude/skills" && cd "$BOX" && git init -q
-for s in artifact-sync artifact-sync-init artifact-sync-status artifact-sync-pull artifact-sync-push artifact-sync-export \
+for s in artifact-sync artifact-sync-init artifact-sync-status artifact-sync-pull artifact-sync-push artifact-sync-export artifact-sync-docs \
          backlog-creator artifact-build artifact-build-ingest artifact-build-verify jira-with-feature-builder feature-builder \
-         spec-creator spec-implementer slide-creator skill-ops; do
+         spec-creator spec-implementer slide-creator skill-ops onboarding-atlas; do
   cp -R "$REPO/plugins/toolkit/skills/$s" .claude/skills/
 done
 rm -rf .claude/skills/*/evals

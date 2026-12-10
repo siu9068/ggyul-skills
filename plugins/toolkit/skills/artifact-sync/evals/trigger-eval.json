@@ -1,34 +1,162 @@
 [
-  {"query": "스토리보드 캔버스에서 SCR-03 문서 검토 화면 진입 조건 문구를 '첫 이슈가 자동 선택된다'로 바꾸고 캔버스에도 반영까지 해줘", "expect": "artifact-sync"},
-  {"query": "새 세션이야. docs-qc 기획 캔버스 기능정의서 이어서 작업하자. F-VER 판정 표에 '보류' 상태 한 줄 추가해줘", "expect": "artifact-sync"},
-  {"query": "아티팩트 캔버스랑 로컬 docs/artifacts 동기화 좀 해줘", "expect": "artifact-sync"},
-  {"query": "레포에 내려받은 Claude Design 캔버스를 새 세션에서 이어서 고치고 원격과 동기화해줘. PRD 목표 문장 하나 다듬는 거야", "expect": "artifact-sync"},
-  {"query": "https://claude.ai/artifact/Zz9Yy8Xx7Ww6 이 디자인 캔버스를 이 레포 docs로 내려받고 앞으로 로컬에서 관리할 수 있게 세팅해줘", "expect": "artifact-sync-init"},
-  {"query": "claude.ai에서 만든 기획 산출물 캔버스 링크야 https://claude.ai/artifact/Qq1Ww2Ee3Rr4 레포에 연결해줘", "expect": "artifact-sync-init"},
-  {"query": "Claude Design 캔버스 URL https://claude.ai/artifact/Pp0Oo9Ii8Uu7 을 레포에 처음 연결해줘. manifest 등록하고 첫 pull까지", "expect": "artifact-sync-init"},
-  {"query": "지금 docs-qc 캔버스랑 로컬 사본 어긋났는지 원격까지 확인해줘. 고치지는 말고", "expect": "artifact-sync-status"},
-  {"query": "캔버스에 push 해도 되는 상태인지만 봐줘", "expect": "artifact-sync-status"},
-  {"query": "Claude Design 캔버스와 레포 docs/artifacts 사본의 동기화 상태를 읽기 전용으로 진단해줘", "expect": "artifact-sync-status"},
-  {"query": "claude.ai 캔버스 세션에서 스토리보드 몇 장 직접 고쳤어. 그거 로컬 docs로 받아와줘", "expect": "artifact-sync-pull"},
-  {"query": "팀원이 PRD 캔버스 수정했대. 그 변경사항 로컬 docs에 반영해줘", "expect": "artifact-sync-pull"},
-  {"query": "Claude Design 캔버스에서 바뀐 보드 HTML만 받아 레포 docs/artifacts 사본에 반영해줘", "expect": "artifact-sync-pull"},
-  {"query": "docs/artifacts/docs-qc/project/story-09.dc.html 내가 직접 고쳤어. 이거 캔버스에 올려줘", "expect": "artifact-sync-push"},
-  {"query": "로컬에서 수정한 기능정의서 보드 아티팩트에 게시해줘", "expect": "artifact-sync-push"},
-  {"query": "레포 docs/artifacts에서 고친 Claude Design 캔버스 보드 HTML을 같은 캔버스 URL에 다시 게시해줘", "expect": "artifact-sync-push"},
-  {"query": "캔버스 PDF 아카이브 다시 뽑아줘", "expect": "artifact-sync-export"},
-  {"query": "docs-qc 캔버스 스토리보드 페이지만 PDF로 받아서 docs에 넣어줘", "expect": "artifact-sync-export"},
-  {"query": "Claude Design 캔버스를 열람용 HTML zip과 캔버스 페이지별 PDF로 docs/artifacts에 내려받아줘", "expect": "artifact-sync-export"},
-  {"query": "docs/artifacts 기획 산출물 기준으로 에픽이랑 유저스토리 나눠서 docs/backlog에 정리해줘", "expect": "backlog-creator"},
-  {"query": "기능정의서랑 스토리보드 보고 스프린트용 백로그 만들어줘. 인수조건이랑 DoD까지 채워서", "expect": "backlog-creator"},
-  {"query": "캔버스 내용이 바뀌었으니 docs/backlog 보강해줘. 진행 중인 스토리는 건드리지 말고", "expect": "backlog-creator"},
-  {"query": "레포의 기획 문서(PRD, 기능정의서, 스토리보드 md)를 에픽과 유저스토리 파일로 나눠 docs/backlog에 만들어줘", "expect": "backlog-creator"},
-  {"query": "git pull 받다가 충돌 났어. 정리해줘", "expect": "none"},
-  {"query": "README.md를 깔끔한 PDF로 만들어줘", "expect": "make-pdf"},
-  {"query": "https://claude.ai/artifact/HKoj3DswEyWyuFoLcdTMUp 이 아티팩트대로 앱 끝까지 만들어줘. 백엔드랑 웹 다 필요해", "expect": "artifact-build"},
-  {"query": "이 아티팩트 링크 https://claude.ai/artifact/HKoj3DswEyWyuFoLcdTMUp 읽어서 요구사항을 docs/specs 스펙으로 뽑아줘", "expect": "artifact-build-ingest"},
-  {"query": "카페 봄 메뉴 포스터 디자인 캔버스 새로 하나 만들어줘", "expect": "none"},
-  {"query": "US-04 스토리 지라에 올리고 구현까지 해줘", "expect": "jira-with-feature-builder"},
-  {"query": "쿠폰 발급 기능 스펙 없이 바로 구현해줘", "expect": "feature-builder"},
-  {"query": "다음 주 스프린트 리뷰 발표 슬라이드 만들어줘", "expect": "slide-creator"},
-  {"query": "docs/artifacts/docs-qc/md/spec.md 읽고 F-VER-03이 뭔지 설명해줘", "expect": "none"}
+  {
+  "query": "스토리보드 캔버스에서 SCR-03 문서 검토 화면 진입 조건 문구를 '첫 이슈가 자동 선택된다'로 바꾸고 캔버스에도 반영까지 해줘",
+  "expect": "artifact-sync"
+ },
+  {
+  "query": "새 세션이야. docs-qc 기획 캔버스 기능정의서 이어서 작업하자. F-VER 판정 표에 '보류' 상태 한 줄 추가해줘",
+  "expect": "artifact-sync"
+ },
+  {
+  "query": "아티팩트 캔버스랑 로컬 docs/artifacts 동기화 좀 해줘",
+  "expect": "artifact-sync"
+ },
+  {
+  "query": "레포에 내려받은 Claude Design 캔버스를 새 세션에서 이어서 고치고 원격과 동기화해줘. PRD 목표 문장 하나 다듬는 거야",
+  "expect": "artifact-sync"
+ },
+  {
+  "query": "https://claude.ai/artifact/Zz9Yy8Xx7Ww6 이 디자인 캔버스를 이 레포 docs로 내려받고 앞으로 로컬에서 관리할 수 있게 세팅해줘",
+  "expect": "artifact-sync-init"
+ },
+  {
+  "query": "claude.ai에서 만든 기획 산출물 캔버스 링크야 https://claude.ai/artifact/Qq1Ww2Ee3Rr4 레포에 연결해줘",
+  "expect": "artifact-sync-init"
+ },
+  {
+  "query": "Claude Design 캔버스 URL https://claude.ai/artifact/Pp0Oo9Ii8Uu7 을 레포에 처음 연결해줘. manifest 등록하고 첫 pull까지",
+  "expect": "artifact-sync-init"
+ },
+  {
+  "query": "지금 docs-qc 캔버스랑 로컬 사본 어긋났는지 원격까지 확인해줘. 고치지는 말고",
+  "expect": "artifact-sync-status"
+ },
+  {
+  "query": "캔버스에 push 해도 되는 상태인지만 봐줘",
+  "expect": "artifact-sync-status"
+ },
+  {
+  "query": "Claude Design 캔버스와 레포 docs/artifacts 사본의 동기화 상태를 읽기 전용으로 진단해줘",
+  "expect": "artifact-sync-status"
+ },
+  {
+  "query": "claude.ai 캔버스 세션에서 스토리보드 몇 장 직접 고쳤어. 그거 로컬 docs로 받아와줘",
+  "expect": "artifact-sync-pull"
+ },
+  {
+  "query": "팀원이 PRD 캔버스 수정했대. 그 변경사항 로컬 docs에 반영해줘",
+  "expect": "artifact-sync-pull"
+ },
+  {
+  "query": "Claude Design 캔버스에서 바뀐 보드 HTML만 받아 레포 docs/artifacts 사본에 반영해줘",
+  "expect": "artifact-sync-pull"
+ },
+  {
+  "query": "docs/artifacts/docs-qc/project/story-09.dc.html 내가 직접 고쳤어. 이거 캔버스에 올려줘",
+  "expect": "artifact-sync-push"
+ },
+  {
+  "query": "로컬에서 수정한 기능정의서 보드 아티팩트에 게시해줘",
+  "expect": "artifact-sync-push"
+ },
+  {
+  "query": "레포 docs/artifacts에서 고친 Claude Design 캔버스 보드 HTML을 같은 캔버스 URL에 다시 게시해줘",
+  "expect": "artifact-sync-push"
+ },
+  {
+  "query": "캔버스 PDF 아카이브 다시 뽑아줘",
+  "expect": "artifact-sync-export"
+ },
+  {
+  "query": "docs-qc 캔버스 스토리보드 페이지만 PDF로 받아서 docs에 넣어줘",
+  "expect": "artifact-sync-export"
+ },
+  {
+  "query": "Claude Design 캔버스를 열람용 HTML zip과 캔버스 페이지별 PDF로 docs/artifacts에 내려받아줘",
+  "expect": "artifact-sync-export"
+ },
+  {
+  "query": "docs/artifacts 기획 산출물 기준으로 에픽이랑 유저스토리 나눠서 docs/backlog에 정리해줘",
+  "expect": "backlog-creator"
+ },
+  {
+  "query": "기능정의서랑 스토리보드 보고 스프린트용 백로그 만들어줘. 인수조건이랑 DoD까지 채워서",
+  "expect": "backlog-creator"
+ },
+  {
+  "query": "캔버스 내용이 바뀌었으니 docs/backlog 보강해줘. 진행 중인 스토리는 건드리지 말고",
+  "expect": "backlog-creator"
+ },
+  {
+  "query": "레포의 기획 문서(PRD, 기능정의서, 스토리보드 md)를 에픽과 유저스토리 파일로 나눠 docs/backlog에 만들어줘",
+  "expect": "backlog-creator"
+ },
+  {
+  "query": "git pull 받다가 충돌 났어. 정리해줘",
+  "expect": "none"
+ },
+  {
+  "query": "README.md를 깔끔한 PDF로 만들어줘",
+  "expect": "make-pdf"
+ },
+  {
+  "query": "https://claude.ai/artifact/HKoj3DswEyWyuFoLcdTMUp 이 아티팩트대로 앱 끝까지 만들어줘. 백엔드랑 웹 다 필요해",
+  "expect": "artifact-build"
+ },
+  {
+  "query": "이 아티팩트 링크 https://claude.ai/artifact/HKoj3DswEyWyuFoLcdTMUp 읽어서 요구사항을 docs/specs 스펙으로 뽑아줘",
+  "expect": "artifact-build-ingest"
+ },
+  {
+  "query": "카페 봄 메뉴 포스터 디자인 캔버스 새로 하나 만들어줘",
+  "expect": "none"
+ },
+  {
+  "query": "US-04 스토리 지라에 올리고 구현까지 해줘",
+  "expect": "jira-with-feature-builder"
+ },
+  {
+  "query": "쿠폰 발급 기능 스펙 없이 바로 구현해줘",
+  "expect": "feature-builder"
+ },
+  {
+  "query": "다음 주 스프린트 리뷰 발표 슬라이드 만들어줘",
+  "expect": "slide-creator"
+ },
+  {
+  "query": "docs/artifacts/docs-qc/md/spec.md 읽고 F-VER-03이 뭔지 설명해줘",
+  "expect": "none"
+ },
+  {
+  "query": "코드베이스를 읽어서 프로젝트 문서 체계 32종을 Claude Design 캔버스에 문서마다 한 페이지씩 작성하고 게시해줘",
+  "expect": "artifact-sync-docs"
+ },
+  {
+  "query": "이 레포 코드 기반으로 CSV 밸리데이션 문서 세트 만들어줘. URS, FRS, IQ OQ PQ, RTM까지 전부 캔버스에",
+  "expect": "artifact-sync-docs"
+ },
+  {
+  "query": "코드 보고 서비스 기획서, 기능 정의서, 스토리보드, UI 시안, API 명세서, ERD까지 문서 전부 아티팩트에 페이지별로 정리해줘. 확인 묻지 말고 끝까지",
+  "expect": "artifact-sync-docs"
+ },
+  {
+  "query": "릴리스 태그 새로 땄어. 코드 바뀐 부분 반영해서 프로젝트 문서 캔버스 문서들 갱신해줘",
+  "expect": "artifact-sync-docs"
+ },
+  {
+  "query": "문서 캔버스에서 V08 OQP랑 V09 OQR만 코드 기준으로 다시 써줘",
+  "expect": "artifact-sync-docs"
+ },
+  {
+  "query": "신규 입사자가 이 레포 전체 구조 파악하게 온보딩 HTML 한 장 만들어줘. ERD랑 시퀀스 다이어그램 포함",
+  "expect": "onboarding-atlas"
+ },
+  {
+  "query": "스토리보드 캔버스 SCR-03 화면 버튼 문구만 '검토 완료'로 바꿔서 올려줘",
+  "expect": "artifact-sync"
+ },
+  {
+  "query": "API 명세서를 docs/api.md 마크다운 파일로 하나 써줘",
+  "expect": "none"
+ }
 ]
