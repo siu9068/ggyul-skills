@@ -92,7 +92,16 @@ Read [references/triage.md](references/triage.md). Open every failing test and t
 decide the class yourself, and write `failure.class` and `failure.note`. A test the write stage
 called a likely product bug is still triaged here. Then act:
 
-- `test_bug`: fix the test and rerun it. These do not appear in the final report.
+- `test_bug`, and `stale` on an update: fix the test and rerun it. A fixed test is a new test:
+  repeat its red proof (test-suite-write, step 4) under a new log name and replace `red` on the
+  case.
+
+`ingest` marks every case that failed and then passes with `turned`, and the gate refuses it until
+the case carries `"fix": {"what": "what you changed in the test", "source": "what states the new
+expectation"}`. `source` is a spec line, a schema, a constant or a stated rule, with its file. The
+product's current output is not a source. The report lists every such case, so a failure that
+went away is never silent. The same holds when the product was fixed between two runs: `what` says
+so and `source` names the change.
 - `flaky`: find the cause (order, time, shared state, race) and fix it. Rerun that test three times.
   When the cause is a race in the product, it is a `product_bug`: say how often it failed and under
   what order or timing.
@@ -101,7 +110,8 @@ called a likely product bug is still triaged here. Then act:
   expected and actual behaviour, and give the bug an entry in the report.
 
 After fixes, rerun the affected level and ingest again. Repeat until every remaining failure is a
-`product_bug` or `env`.
+`product_bug` or `env`. Then read the `failure.note` of the failures that remain from an earlier
+run and the report's bug entries against the product as it is now: a value in them may be old.
 
 ### 5. Coverage
 
@@ -119,7 +129,11 @@ write the sections around them, then check:
 ```bash
 python3 <this skill>/../test-suite-plan/scripts/suite.py report
 python3 <this skill>/../test-suite-plan/scripts/suite.py check --stage results
+python3 <this skill>/../test-suite-plan/scripts/suite.py stamp
 ```
+
+Run `stamp` only after the gate exits 0. It records the content of every file, so the next run can
+tell what changed since this one. Commit `docs/test/stamp.json` with the rest of `docs/test`.
 
 ## Output
 

@@ -43,9 +43,11 @@ Stacks and items are described in survey.md, scenarios in scenarios.md.
 | `scenario` | The scenario id, for `e2e` and `scenario` cases that run one |
 | `status` | `planned`, `written`, `skipped` (with `skip_reason`) |
 | `path`, `test_name` | The file and the test's name in it, as the runner reports it. Names are matched whole, one test answers for one case, and a name used in two places is refused, so give every test in the project its own name |
-| `characterization` | `true` on a case that records what the code does now because nothing states what it should do. The report lists these apart |
+| `red` | `{"log": "docs/test/runs/red/api-EP-012.xml", "break": "what was broken in the product"}`, set by the write stage. `log` is a runner result file from a run with the product broken, in which this case's test failed and at least one other test passed |
+| `characterization` | `true` on a case that records what the code does now because nothing states what it should do. The report lists these apart. An item covered only by such cases must be named by id in `open_questions` |
+| `turned`, `fix` | `ingest` sets `turned` to the old failure message when a case that failed now passes. The run stage answers with `fix: {"what", "source"}` |
 | `result` | `pass`, `fail`, `skip`, set by `suite.py ingest` |
-| `failure` | `{"class": "product_bug" | "test_bug" | "env" | "flaky", "note": "expected and actual", "message": "from the runner"}`. `ingest` writes `message`. The run stage writes `class` and `note` in triage. A later pass removes the whole field. `env` is the one result set by hand, for a level that could not start |
+| `failure` | `{"class": "product_bug" | "test_bug" | "stale" | "env" | "flaky", "note": "expected and actual", "message": "from the runner"}`. `ingest` writes `message`. The run stage writes `class` and `note` in triage. A later pass removes the whole field. `env` is the one result set by hand, for a level that could not start |
 
 ## A run
 
@@ -67,19 +69,24 @@ is the console output and is optional when the result file already is the consol
 | endpoint, command | integration, e2e, scenario | happy and one other, unless `no_failure` |
 | screen, job, event | integration, e2e, scenario | any |
 | module | unit | any |
-| rule | any | any. Use the lowest level that can see the rule |
+| rule | any | one that is not happy, unless `no_failure`. Use the lowest level that can see the rule |
 | state | any | happy and one other, unless `no_failure` |
 | role | integration, e2e, scenario | permission |
 | flow | e2e, scenario | happy and one other unless `no_failure`, and it appears in a scenario |
-| external, config | any | any |
+| external | any | failure, unless `no_failure` |
+| config | any | any |
 | data | integration, e2e, scenario | any. Only the real engine proves a constraint |
+
+A high risk endpoint, screen or command also needs a permission case when the project has roles,
+unless `public`.
 
 The gate also requires: every survey count equals the number of inventory items of that kind, every
 `source` is a file in the project, a project with two or more entry points has a flow, every
 scenario has a case that runs it to the end and one where it goes wrong, every endpoint, screen and
 command is in a scenario unless `standalone`, an item with no live case carries `exclude`, and every
 exemption is a reason in words. At the code stage it also requires a recorded command for every
-level that has cases, and at the results stage that plan.md and report.md exist.
+level that has cases, that every test body holds an assertion that can fail, and that every live
+case has a red proof. At the results stage it also requires that plan.md and report.md exist.
 
 The gate cannot tell whether the list of rules, modules and flows is complete, because only reading
 finds them. That part rests on you: read every document and every source file in scope before you

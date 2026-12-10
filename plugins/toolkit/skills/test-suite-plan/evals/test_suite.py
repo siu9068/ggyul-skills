@@ -2,7 +2,7 @@
 
 게이트가 잡아야 하는 누락과 우회를 하나씩 만들어 넣고, 그때마다 실패하는지 본다. 깨끗한 계획은 세 단계를 모두 통과해야 한다.
 """
-import copy, json, os, sys, tempfile
+import copy, json, os, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
@@ -21,13 +21,19 @@ def base(root):
     for d in ("src", "tests", "docs/test/runs"): os.makedirs(os.path.join(root, d))
     for n in ("plan.md", "report.md"): open(os.path.join(root, "docs/test", n), "w").write("# x\n\n" + suite.BEGIN + "\n" + suite.END + "\n")
     open(os.path.join(root, "src/app.py"), "w").write("x = 1\n")
-    open(os.path.join(root, "tests/test_app.py"), "w").write("".join(f"def {n}(): pass\n" for n in TESTS) + "# test_only_in_a_comment_x\n")
+    open(os.path.join(root, "tests/test_app.py"), "w").write(
+        "".join(f"def {n}():\n    assert call() == 409\n" for n in TESTS) + "# test_only_in_a_comment_x\n"
+        "def test_empty(): pass\ndef test_trivial():\n    assert True\n    assert 1 == 1  # ok\ndef test_green():\n    assert call()\n")
+    os.makedirs(os.path.join(root, "docs/test/runs/red"))
+    red = lambda name, states: open(os.path.join(root, "docs/test/runs/red", name), "w").write(junit(states))
+    red("api.xml", {**{n: "fail" for n in TESTS}, "test_green": "pass"})
+    red("all.xml", {n: "fail" for n in TESTS})
     open(os.path.join(root, "docs/test/runs/api.xml"), "w").write(junit({n: "pass" for n in TESTS}))
     survey = {k: {"count": 0, "how": "grep"} for k in suite.KINDS}
     survey.update(endpoint={"count": 3, "how": "grep @app"}, flow={"count": 1, "how": "traced"}, rule={"count": 1, "how": "read"})
     case = lambda i, lvl, intent, covers, name, **k: dict(
         id=i, level=lvl, intent=intent, title=i, covers=covers, stack="api", status="written", path="tests/test_app.py",
-        test_name=name, result="pass", **k)
+        test_name=name, result="pass", red={"log": "docs/test/runs/red/api.xml", "break": "dropped the guard"}, **k)
     return {
         "lang": "ko", "project": {"stacks": [{"id": "api", "language": "python", "path": ".",
                                               "commands": {"unit": "pytest", "integration": "pytest", "scenario": "pytest"}}]}, "survey": survey,
@@ -82,6 +88,16 @@ with tempfile.TemporaryDirectory() as root:
                                item(x, "EP-2").pop("exclude")), "no flow", "plan")
     broken(d, root, lambda x: case(x, "TC-5").update(status="skipped"), "skipped without skip_reason", "plan")
     broken(d, root, lambda x: case(x, "TC-5").update(status="skipped", skip_reason="needs a clock seam"), "RU-1", "plan")
+    # 계획 단계: 낙관적인 계획
+    broken(d, root, lambda x: case(x, "TC-5").update(characterization=True), "record current behaviour", "plan")  # 근거 없는 케이스뿐
+    q = copy.deepcopy(d); case(q, "TC-5")["characterization"] = True; q["open_questions"] = ["RU-10은 다른 항목"]
+    broken(q, root, lambda x: None, "record current behaviour", "plan")                             # 다른 id의 일부로는 안 된다
+    q["open_questions"] = ["RU-1 연체료 기준이 문서에 없다"]; assert errs(q, root, "plan") == []
+    broken(d, root, lambda x: case(x, "TC-5").update(intent="happy"), "refusing side", "plan")      # 규칙을 성공 경로로만
+    broken(d, root, lambda x: (x["survey"]["external"].update(count=1), x["inventory"].append({"id": "EX-1", "kind": "external", "source": "src/app.py"}),
+                               x["cases"].append(dict(case(x, "TC-5"), id="TC-7", covers=["EX-1"], intent="edge"))), "where it fails", "plan")
+    broken(d, root, lambda x: (x["survey"]["role"].update(count=1), x["inventory"].append({"id": "RO-1", "kind": "role", "source": "src/app.py"}),
+                               item(x, "EP-1").update(risk="high")), "high risk", "plan")           # 권한 케이스 없는 고위험 진입점
     # 계획 단계: 게이트만 통과시키는 우회
     broken(d, root, lambda x: item(x, "EP-1").update(source="src/none.py"), "not a file", "plan")
     broken(d, root, lambda x: item(x, "EP-1").update(source="."), "not a file", "plan")
@@ -97,6 +113,14 @@ with tempfile.TemporaryDirectory() as root:
     broken(d, root, lambda x: case(x, "TC-1").update(test_name="test_only_in_a_comment"), "is not in", "code")  # 더 긴 이름의 일부
     broken(d, root, lambda x: case(x, "TC-1").update(test_name="test_fee"), "also the test of", "code")       # 테스트 하나를 두 케이스에
     broken(d, root, lambda x: x["project"]["stacks"][0]["commands"].pop("scenario"), "no command recorded", "code")
+    # 코드 단계: 빈 껍데기 테스트
+    broken(d, root, lambda x: case(x, "TC-1").update(test_name="test_empty"), "asserts nothing", "code")       # 본문이 비었다
+    broken(d, root, lambda x: case(x, "TC-1").update(test_name="test_trivial"), "asserts nothing", "code")     # 실패할 수 없는 단언뿐
+    broken(d, root, lambda x: case(x, "TC-1").pop("red"), "no red proof", "code")                              # 실패하는 것을 본 적이 없다
+    broken(d, root, lambda x: case(x, "TC-1")["red"].update({"break": ""}), "no red proof", "code")
+    broken(d, root, lambda x: case(x, "TC-1").update(test_name="test_green"), "did not fail", "code")          # 제품을 깨도 통과한다
+    broken(d, root, lambda x: case(x, "TC-1")["red"].update(log="docs/test/runs/red/all.xml"), "stopped the program", "code")  # 통째로 깨뜨렸다
+    broken(d, root, lambda x: case(x, "TC-1")["red"].update(log="src/app.py"), "holds no test results", "code")
     # 결과 단계: 돌리지 않았거나, 손으로 적었거나, 분류하지 않았다
     broken(d, root, lambda x: case(x, "TC-1").pop("result"), "results are never typed in")
     broken(d, root, lambda x: case(x, "TC-1").update(result="fail", failure={"class": "product_bug", "note": "n"}), "never typed in")
@@ -118,6 +142,13 @@ with tempfile.TemporaryDirectory() as root:
     case(f, "TC-2")["failure"].update({"class": "product_bug", "note": "409 대신 500"})
     assert errs(f, root) == [], errs(f, root)
     suite.ingest(f, [log]); assert case(f, "TC-2")["failure"]["class"] == "product_bug"                      # 분류는 다시 읽어도 남는다
+    g = copy.deepcopy(f); green = os.path.join(root, "docs/test/runs/green.xml")
+    open(green, "w").write(junit({n: "pass" for n in TESTS})); g["runs"][0].update(exit=0, log="docs/test/runs/green.xml")
+    suite.ingest(g, [green]); assert case(g, "TC-2")["turned"] == "assert 500 == 409"
+    broken(g, root, lambda x: None, "now passes")                                                             # 실패가 사라졌는데 설명이 없다
+    broken(g, root, lambda x: case(x, "TC-2").update(fix={"what": "기대값을 500으로 바꿈"}), "now passes")     # 근거가 없다
+    case(g, "TC-2")["fix"] = {"what": "요청 본문의 필드 이름을 고침", "source": "README.md 대출 절"}
+    assert errs(g, root) == [], errs(g, root)
     env = copy.deepcopy(f); case(env, "TC-6").update(result="fail", failure={"class": "env", "note": "브라우저 없음"})
     assert errs(env, root) == [], errs(env, root)                                                             # 시작하지 못한 레벨
     open(os.path.join(root, "docs/test/runs/e2e.log"), "w").write("Error: browser not installed\n")
@@ -150,7 +181,7 @@ with tempfile.TemporaryDirectory() as root:
 
     # report: 표를 다시 써도 표시 밖의 글은 남고, 표시가 깨졌으면 손대지 않는다
     plan = os.path.join(root, "docs/test/plan.json")
-    case(f, "TC-5")["characterization"] = True
+    case(f, "TC-5")["characterization"] = True; f["open_questions"] = ["RU-1 연체료 기준이 문서에 없다"]
     json.dump(f, open(plan, "w"), ensure_ascii=False)
     assert suite.main(["report", "--root", root]) == 0
     rep = os.path.join(root, "docs/test/report.md")
@@ -162,5 +193,29 @@ with tempfile.TemporaryDirectory() as root:
     assert suite.main(["ingest", "--root", root, log]) == 0
     open(rep, "w").write(text.replace(suite.END, ""))
     assert suite.main(["report", "--root", root]) == 1 and "손으로 쓴 글" in open(rep).read()
+
+    # stamp, changed: 바뀐 파일에 걸린 케이스만 red를 잃는다
+    assert suite.main(["changed", "--root", root]) == 1                                   # git 저장소가 아니다
+    subprocess.run(["git", "init", "-q", root], check=True)
+    assert suite.main(["changed", "--root", root]) == 1                                   # stamp가 없다
+    open(os.path.join(root, "src/other.py"), "w").write("y = 1\n")
+    f["inventory"].append({"id": "MOD-1", "kind": "module", "source": "src/other.py"}); case(f, "TC-5")["covers"] = ["MOD-1"]
+    readme = os.path.join(root, "README.md"); open(readme, "w").write("# x\n연체료는 하루 100원\n배송비 3000원\n")
+    item(f, "RU-1")["source"] = "README.md:2"; case(f, "TC-6")["covers"] = ["EP-3", "RU-1"]
+    json.dump(f, open(plan, "w"), ensure_ascii=False)
+    assert suite.main(["stamp", "--root", root]) == 0
+    old, c = json.load(open(os.path.join(root, "docs/test/stamp.json"))), copy.deepcopy(f)
+    assert old["lines"] == {"RU-1": "연체료는 하루 100원"}, old["lines"]
+    now = lambda: suite.listing(root)
+    assert suite.changed(c, old, now(), root) == [] and all(x.get("red") for x in c["cases"])
+    open(os.path.join(root, "src/other.py"), "w").write("y = 2\n"); open(os.path.join(root, "src/new.py"), "w").write("z = 1\n")
+    open(readme, "w").write("# x\n\n새 절\n연체료는 하루 100원\n배송비 2500원\n")                 # 다른 줄만 바뀌고 줄 번호가 밀렸다
+    assert suite.changed(c, old, now(), root) == ["changed README.md  no item or case here: read what is new",
+                                                  "added src/new.py  no item or case here: read what is new",
+                                                  "changed src/other.py  items MOD-1  cases TC-5"]
+    assert [x["id"] for x in c["cases"] if not x.get("red")] == ["TC-5"]
+    broken(c, root, lambda x: None, "no red proof", "code")
+    open(readme, "w").write("# x\n연체료는 하루 200원\n")                                         # 그 항목의 줄이 바뀌었다
+    assert suite.changed(c, old, now(), root)[0] == "changed README.md  items RU-1  cases TC-6"
 
 print("ok")

@@ -49,11 +49,13 @@ that implements the item, or the document that promises it when no code does. `r
 `"normal"`. High marks money, permissions, data loss and anything that cannot be undone, and the
 write stage does those first.
 
-Three optional fields each hold a reason, and the gate accepts the item because of it:
+Four optional fields each hold a reason, and the gate accepts the item because of it:
 
 - `exclude`: the item gets no test at all, such as generated code.
-- `no_failure`: an endpoint, command, flow or state with nothing to refuse, such as a health check.
-  Only a happy case is required.
+- `no_failure`: an endpoint, command, flow, state, rule or external system with nothing to refuse
+  or no way to fail, such as a health check. Only a happy case is required.
+- `public`: a high risk endpoint, screen or command that every role may use, the anonymous visitor
+  included. No permission case is required.
 - `standalone`: an endpoint, screen or command that belongs to no journey, such as a health check or
   a version command. It need not appear in a scenario.
 

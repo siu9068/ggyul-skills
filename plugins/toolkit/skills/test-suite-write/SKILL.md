@@ -71,6 +71,11 @@ client per role, data factories.
 
 ### 3. Write the cases
 
+On an update, write only the cases that are `planned`, and in step 4 prove only the cases that have
+no `red`. The code gate names both. A `planned` case that already has a `path` and `test_name` was
+retitled: rewrite that test in place for the new title. Tests that are written and proven stay as
+they are.
+
 Order: by level from unit up to scenario, so the shared fixtures exist before the scenarios need
 them, and within a level the high risk items first. For each case:
 
@@ -97,7 +102,40 @@ replaced or a private function with no seam, set `status: "skipped"` with a `ski
 the change needed. If that leaves an item with no live case, the gate will ask for `exclude` on the
 item. Write the reason there too.
 
-### 4. Gate
+### 4. Prove every test can fail
+
+A test that passes whatever the product does looks the same in a green run as a good one. So every
+test is seen failing once, with the product broken, before it counts. This covers every live case:
+the ones you wrote, the existing tests the plan registered, and characterization cases.
+
+Work item by item, one break at a time in a working tree. A subagent that does this in parallel
+needs a copy of the project of its own.
+
+1. Copy the product file to a temporary directory outside the project. Then break the one behaviour
+   the case titles describe, with the smallest change that removes it: flip the condition, change
+   the constant, drop the guard, return early. Do not break what the program needs to load or start.
+   A break that fails every test proves nothing, and the gate refuses it.
+2. Run the stack's tests with the result file at `docs/test/runs/red/<stack>-<item id>-<n>.xml`
+   (`.txt` for `cargo test`), where `<n>` counts the breaks of that item from 1. Run every level in
+   the one run when the suite is fast, since one break often turns cases of several levels red.
+   Otherwise run the tests of the item together with tests that should stay green. Make sure the
+   run uses the broken file and not a cached build of the old one: the stack reference says how.
+3. Put the file back from the copy and compare the two byte for byte before the next break. Do not
+   rely on `git diff` here: in a language that keeps tests in the source file, it also shows the
+   test module you appended.
+4. On each case whose test failed in that file, set
+   `"red": {"log": "docs/test/runs/red/api-EP-012.xml", "break": "loans.service.ts:58 중복 대출 검사를 뺐다"}`.
+
+A test that stayed green under the break does not test the behaviour: rewrite it and repeat. One
+break serves every case it turns red. A case on another branch of the item needs a break of its own.
+A test that already fails because of a product bug needs no break: record a run in which it fails
+and others pass, as `<stack>-bug-<n>.xml`, and say in `break` that the product is already broken
+there.
+
+A red log is never overwritten while a case still points at it: a new break gets the next `<n>`.
+When you finish, delete the files under `docs/test/runs/red` that no case's `red.log` names.
+
+### 5. Gate
 
 ```bash
 python3 <this skill>/../test-suite-plan/scripts/suite.py check --stage code
@@ -124,9 +162,13 @@ reason when you did not start.
 
 ## Rules
 
-- Never change product code, including to make it testable. Record what would be needed. The one
-  exception is a language whose unit tests live in the source file, such as Rust: you may append a
-  test module to the end of a product file and touch nothing above it.
+- Never change product code, including to make it testable. Record what would be needed. Two
+  exceptions. In a language whose unit tests live in the source file, such as Rust, you may append a
+  test module to the end of a product file and touch nothing above it. And step 4 breaks one file
+  at a time and puts it back before anything else happens.
+- Every test holds an assertion in its own body, or calls a helper whose name starts with `assert`
+  or `expect`. The gate refuses a body with no assertion, or with only ones that cannot fail
+  (`assert True`, `expect(1).toBe(1)`), and a test with no red proof.
 - Never weaken an assertion, delete a test, or mark one expected to fail to get a green run.
 - No test depends on another test's leftovers, on the clock, on random values without a seed, on
   the network, or on the order of an unordered result.

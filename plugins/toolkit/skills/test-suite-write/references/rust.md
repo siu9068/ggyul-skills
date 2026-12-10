@@ -1,5 +1,8 @@
 # Rust
 
+Red proof runs: `cargo test --no-fail-fast` over all targets into one `.txt` is one log. Check the
+restored file against your copy, which already holds the appended test module.
+
 Runner: `cargo test`. Result file: save the text output,
 `cargo test --no-fail-fast --test integration_commands > docs/test/runs/<stack>-<level>.txt 2>&1`,
 which `suite.py ingest` reads, failure messages included. Redirect instead of piping to `tee`, which

@@ -5,7 +5,9 @@ leaves everything else in the file alone. You write the rest, in the language of
 `lang`, above and below the block. Run it after the last ingest and triage, so the tables are final
 and the file exists. In the coverage table, "has tests" counts items with a live case and "all
 passing" counts those whose cases all pass. The level table counts `env` failures apart, because
-those tests never ran. Leave the two marker lines as they are: the script refuses to write when
+those tests never ran. One table lists the tests that failed and were made to pass, with what was
+changed and the source of the new expectation: read it once more as a reviewer would, since each
+row is a place where a product bug could have been explained away. Leave the two marker lines as they are: the script refuses to write when
 either is missing.
 
 ## Sections you write

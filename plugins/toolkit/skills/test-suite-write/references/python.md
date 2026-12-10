@@ -27,4 +27,8 @@ pytest runs every test by default, so no extra flag is needed to continue past a
 - Time: freezegun or time-machine. HTTP to third parties: respx for httpx, responses for requests.
 - Parametrize boundary values with `pytest.mark.parametrize` only inside one case. Record
   `test_name` without the parameter id, and the case fails if any parameter fails.
+- Red proof runs: set `PYTHONDONTWRITEBYTECODE=1` and pass `-p no:cacheprovider`, and remove the
+  package's `__pycache__` first. Two edits of the same size within one second leave the file's
+  size and time unchanged, so Python runs the bytecode of the earlier break and the red log is
+  false.
 - `test_name` form: `test_function` or `TestClass::test_method`.

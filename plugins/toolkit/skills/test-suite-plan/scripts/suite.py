@@ -2,15 +2,17 @@
 """Gate for the test-suite skills. One file, docs/test/plan.json, carries the plan, the code map and the results.
 
   suite.py check --stage plan      every surveyed item is covered, before any test code exists
-  suite.py check --stage code      every planned case points at a test that exists in a file
+  suite.py check --stage code      every planned case points at a test that exists, asserts, and was seen failing
   suite.py check --stage results   every written case has a result that came from a run
   suite.py ingest <files...>       read results from JUnit XML or `cargo test` output into plan.json
   suite.py report                  write the tables of docs/test/report.md from plan.json
+  suite.py stamp                   remember every file's content after a finished run, in docs/test/stamp.json
+  suite.py changed                 list what changed since the stamp, and drop the red proof of the cases it touches
 
 Options: --plan <path> (default docs/test/plan.json), --root <dir> (default the current directory).
 Exit 0 when clean, 1 with one line per problem. Schema: references/schema.md. Self-test: evals/test_suite.py.
 """
-import argparse, json, os, re, sys
+import argparse, hashlib, json, os, re, subprocess, sys
 import xml.etree.ElementTree as ET
 from collections import Counter
 
@@ -27,11 +29,27 @@ NEEDS = {
 }
 NEEDS_UNHAPPY = {"endpoint", "command", "flow", "state"}  # a happy path alone leaves the rejections untested
 ENTRY = {"endpoint", "screen", "command"}
-REASONS = ("exclude", "no_failure", "standalone")
+REASONS = ("exclude", "no_failure", "standalone", "public")
 FINAL_FAIL_CLASSES = {"product_bug", "env"}  # test_bug and flaky must be fixed before the run counts
 
 
+# shortcut: text patterns, not a parser. They catch the empty shell; the red proof below catches the rest.
+NEXT_TEST = re.compile(r"^\s*(?:(?:async\s+)?def \w|(?:it|test|describe)(?:\.\w+)*\(|#\[[\w:]*test|(?:pub\s+)?(?:async\s+)?fn \w|func \w|@(?:Test|ParameterizedTest)\b)", re.M)
+ASSERTS = re.compile(r"assert|expect\s*\(|\bshould|\braises\b|\brejects\b|toThrow|\bt\.(?:Error|Fatal|Fail)|\brequire\.|\bverify\(", re.I)
+TRIVIAL = re.compile(r"^\s*(?:assert\s+True|assert\s+(\w+)\s*==\s*\1|assert!\(\s*true\s*\)|assert_eq!\(\s*(\w+)\s*,\s*\2\s*\)"
+                     r"|expect\(\s*(\w+)\s*\)\.(?:toBe|toEqual|toStrictEqual)\(\s*\3\s*\)|assert(?:True|\.ok)?\(\s*true\s*\))\s*;?\s*(?:#.*|//.*)?$", re.M | re.I)
+
+
 def live(c): return c.get("status") != "skipped"
+
+
+def hollow(text, name):
+    """True when the test's own body holds no assertion that can fail."""
+    m = re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", text)
+    if "should_panic" in text[max(0, m.start() - 200):m.start()]: return False  # Rust: the attribute is the assertion
+    rest = text[m.end():]
+    n = NEXT_TEST.search(rest, rest.find("\n") + 1) if "\n" in rest else None
+    return not ASSERTS.search(TRIVIAL.sub("", rest[:n.start()] if n else rest))
 
 
 def reason(x, field):  # an exemption counts only when it says why
@@ -96,7 +114,16 @@ def check(d, stage, root):
         if not got:
             E(f"{i} ({k} {x.get('name')!r}): no live case at level {sorted(NEEDS.get(k, []))}; add one or set exclude with the reason")
             continue
+        named = re.compile(r"(?<![\w-])" + re.escape(str(i)) + r"(?![\w-])")
+        if all(c.get("characterization") for c in got) and not any(named.search(str(q)) for q in d.get("open_questions", [])):
+            E(f"{i}: only cases that record current behaviour cover it; find what states the intended behaviour, or name {i} in open_questions")
         intents = {c.get("intent") for c in got}
+        if x.get("risk") == "high" and k in ENTRY and counted["role"] and "permission" not in intents and not x.get("public"):
+            E(f"{i}: high risk entry point with no permission case; add one, or set public with the reason")
+        if k == "rule" and not intents - {"happy"} and not x.get("no_failure"):
+            E(f"{i}: a rule needs a case on the refusing side (failure, edge or permission), or no_failure with the reason")
+        elif k == "external" and "failure" not in intents and not x.get("no_failure"):
+            E(f"{i}: an external system needs a case where it fails (intent failure), or no_failure with the reason")
         if k == "role":
             if "permission" not in intents: E(f"{i}: a role needs a permission case that shows what it is refused")
         elif k in NEEDS_UNHAPPY:
@@ -125,7 +152,7 @@ def check(d, stage, root):
         if s.get("no_failure") and not reason(s, "no_failure"): E(f"{i}: no_failure must be the reason, in words")
 
     if stage in ("code", "results"):
-        seen = {}
+        seen, reds = {}, {}
         for c in filter(live, cases):
             i, p = c.get("id"), os.path.join(root, c.get("path") or "")
             name = leaf(c.get("test_name") or "")
@@ -135,6 +162,22 @@ def check(d, stage, root):
                 E(f"{i}: test_name {c.get('test_name')!r} is not in {c['path']}")
             elif seen.setdefault(name, i) != i:
                 E(f"{i}: test_name {name!r} is also the test of {seen[name]}; one test is one case, and names are unique in the project")
+            elif hollow(open(p, encoding="utf-8", errors="replace").read(), name):
+                E(f"{i}: {name!r} asserts nothing that can fail; put the assertion in the test body, or in a helper named assert_ or expect")
+            else:  # red proof: the test was seen failing while the behaviour was broken
+                red = c.get("red") or {}
+                log = os.path.join(root, red.get("log") or "")
+                if not reason(red, "break") or not os.path.isfile(log):
+                    E(f"{i}: no red proof; break the behaviour in the title, run the test, and record red {{log, break}}")
+                    continue
+                if log not in reds:
+                    try: reds[log] = read_results(log)
+                    except ValueError as e: reds[log] = []; E(f"red: {e}")
+                state = measure(c, reds[log])[0]
+                if state != "fail":
+                    E(f"{i}: {name!r} did not fail in {red['log']} with the product broken ({red['break']}); it does not test this behaviour")
+                elif not any(r[2] == "pass" for r in reds[log]):
+                    E(f"{i}: every test in {red['log']} failed, so the break stopped the program, not one behaviour; break less and run tests that should stay green too")
         for s in stack_rows:  # the run stage executes these as written
             for lvl in sorted({c.get("level") for c in cases if live(c) and c.get("stack") == s.get("id")}):
                 if not (s.get("commands") or {}).get(lvl): E(f"project.stacks {s.get('id')}: no command recorded for level {lvl}")
@@ -155,6 +198,8 @@ def check(d, stage, root):
         could_not_start = {(r.get("stack"), r.get("level")) for r in runs if r.get("exit")}
         for c in filter(live, cases):
             i, r, f = c.get("id"), c.get("result"), c.get("failure") or {}
+            if c.get("turned") and not (reason(c.get("fix") or {}, "what") and reason(c.get("fix") or {}, "source")):
+                E(f"{i}: it failed ({c['turned'][:80]}) and now passes; record fix {{what, source}}: what was changed, and what states the new expectation")
             if r == "fail" and f.get("class") == "env":  # the level never started, so no result file can name this case
                 if (c.get("stack"), c.get("level")) not in could_not_start:
                     E(f"{i}: class env needs a run of {c.get('stack')} {c.get('level')} that exited non-zero")
@@ -230,6 +275,9 @@ def ingest(d, files):
             if "places" in problem: problems.append(f"{c.get('id')}: {problem}")
             continue
         matched += 1
+        old = c.get("failure") or {}
+        if state == "pass" and c.get("result") == "fail" and old.get("class") != "env":  # red to green needs an account
+            c["turned"] = old.get("message") or "failed"
         claimed.update(r for r in found if same(r[0], leaf(c["test_name"])))
         c["result"] = state
         if state == "fail":  # class and note from an earlier triage stay; a pass clears them
@@ -245,11 +293,11 @@ def ingest(d, files):
 L = {
     "en": dict(by_level="Results by level", level="Level", total="Total", cov="Coverage of the inventory", kind="Kind",
                found="Found", covered="Has tests", green="All passing", excluded="Excluded", chars="Cases that record current behaviour, with no stated expectation", unmapped="Failing tests no case maps to", test="Test", fails="Failing cases", case="Case", cls="Class",
-               note="Note", msg="Runner message", excl="Excluded items", reason="Reason", skipped="Skipped cases", runs="Runs",
+               note="Note", msg="Runner message", fixed="Tests that failed and were made to pass", was="Failed with", what="What changed", src="Source of the expectation", excl="Excluded items", reason="Reason", skipped="Skipped cases", runs="Runs",
                command="Command", exit="Exit", log="Log", none="None.", title="Test report", line="Line coverage",
                stack="Stack", tool="Tool", item="Item", file="File"),
     "ko": dict(by_level="레벨별 결과", level="레벨", total="합계", cov="인벤토리 커버리지", kind="종류", found="발견",
-               covered="테스트 있음", green="전부 통과", excluded="제외", chars="기대값 근거 없이 현재 동작을 기록한 케이스", unmapped="어느 케이스에도 연결되지 않은 실패 테스트", test="테스트", fails="실패한 케이스", case="케이스", cls="분류", note="내용", msg="러너 메시지",
+               covered="테스트 있음", green="전부 통과", excluded="제외", chars="기대값 근거 없이 현재 동작을 기록한 케이스", unmapped="어느 케이스에도 연결되지 않은 실패 테스트", test="테스트", fails="실패한 케이스", case="케이스", cls="분류", note="내용", msg="러너 메시지", fixed="실패했다가 통과하게 된 테스트", was="실패 메시지", what="바꾼 것", src="기대값의 근거",
                excl="제외한 항목", reason="사유", skipped="건너뛴 케이스", runs="실행 기록", command="명령",
                exit="종료 코드", log="로그", none="없음.", title="테스트 결과 보고서", line="라인 커버리지",
                stack="스택", tool="도구", item="항목", file="파일"),
@@ -295,15 +343,56 @@ def report(d):
                                           [[f"{c['id']} {c.get('title', '')}", c.get("skip_reason")] for c in cases if not live(c)], t["none"])]
     out += [f"## {t['chars']}\n", table([t["case"], t["item"]], [[f"{c['id']} {c.get('title', '')}", ", ".join(c.get("covers", []))]
                                                                for c in lv if c.get("characterization")], t["none"])]
+    out += [f"## {t['fixed']}\n", table([t["case"], t["was"], t["what"], t["src"]],
+                                        [[f"{c['id']} {c.get('title', '')}", c["turned"][:160], (c.get("fix") or {}).get("what"), (c.get("fix") or {}).get("source")]
+                                         for c in lv if c.get("turned")], t["none"])]
     out += [f"## {t['unmapped']}\n", table([t["test"]], [[n] for n in (d.get("unmapped") or {}).get("failing", [])], t["none"])]
     out += [f"## {t['runs']}\n", table([t["command"], t["exit"], t["log"]],
                                        [[f"`{r.get('command')}`", r.get("exit"), r.get("log")] for r in d.get("runs", [])], t["none"])]
     return BEGIN + "\n" + "\n".join(out) + END, t["title"]
 
 
+def listing(root):
+    """{path: content hash} of every file git does not ignore, docs/test left out. None outside a git repository."""
+    r = subprocess.run(["git", "-C", root, "ls-files", "-co", "--exclude-standard", "-z"], capture_output=True)
+    if r.returncode: return None
+    files = [f for f in r.stdout.decode().split("\0") if f and not f.startswith("docs/test/") and os.path.isfile(os.path.join(root, f))]
+    return {f: hashlib.sha1(open(os.path.join(root, f), "rb").read()).hexdigest() for f in files}
+
+
+DOCS = (".md", ".txt", ".rst", ".adoc")
+
+
+def doc_line(root, x):
+    """The text of the line a document item points at, or None. Code items are compared by file: a body can change under an unchanged first line."""
+    f, _, n = str(x.get("source") or "").partition(":")
+    if not f.endswith(DOCS) or not n.split(":")[0].isdigit(): return None
+    try: return open(os.path.join(root, f), encoding="utf-8", errors="replace").read().split("\n")[int(n.split(":")[0]) - 1].strip() or None
+    except (OSError, IndexError): return None
+
+
+def changed(d, stamp, now, root):
+    """Lines for the files that differ from the stamp. Cases whose item or test file changed lose `red`, so the gate asks again."""
+    old, kept = stamp["files"], stamp.get("lines", {})
+    lines, src = [], lambda x: str(x.get("source") or "").split(":")[0]
+    for f in sorted(set(old) | set(now)):
+        if old.get(f) == now.get(f): continue
+        items = [x.get("id") for x in d.get("inventory", []) if src(x) == f]
+        if f in now and f.endswith(DOCS):  # an item whose promised line is still in the document did not change
+            text = {l.strip() for l in open(os.path.join(root, f), encoding="utf-8", errors="replace").read().split("\n")}
+            items = [i for i in items if kept.get(i) not in text]
+        cases = [c for c in d.get("cases", []) if c.get("path") == f or set(c.get("covers", [])) & set(items)]
+        if f in old:
+            for c in cases: c.pop("red", None)
+        lines.append(("added" if f not in old else "deleted" if f not in now else "changed") + " " + f +
+                     ("  items " + ", ".join(items) if items else "") + ("  cases " + ", ".join(c.get("id") for c in cases) if cases else "") +
+                     ("" if items or cases else "  no item or case here: read what is new"))
+    return lines
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["check", "ingest", "report"])
+    ap.add_argument("cmd", choices=["check", "ingest", "report", "stamp", "changed"])
     ap.add_argument("files", nargs="*")
     ap.add_argument("--stage", choices=["plan", "code", "results"], default="plan")
     ap.add_argument("--plan", default="docs/test/plan.json")
@@ -311,6 +400,21 @@ def main(argv=None):
     a = ap.parse_intermixed_args(argv)
     path = a.plan if os.path.isabs(a.plan) else os.path.join(a.root, a.plan)
     d = json.load(open(path, encoding="utf-8"))
+    if a.cmd in ("stamp", "changed"):
+        stamp, now = os.path.join(os.path.dirname(path), "stamp.json"), listing(a.root)
+        if now is None:
+            print("FAIL not a git repository, so changes cannot be told apart: do the whole survey"); return 1
+        if a.cmd == "stamp":
+            kept = {x.get("id"): doc_line(a.root, x) for x in d.get("inventory", [])}
+            json.dump({"files": now, "lines": {i: t for i, t in kept.items() if t}}, open(stamp, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
+            print(f"stamp: {len(now)} files"); return 0
+        if not os.path.isfile(stamp):
+            print("FAIL no stamp: the last run did not finish, or this is the first: do the whole survey"); return 1
+        lines = changed(d, json.load(open(stamp, encoding="utf-8")), now, a.root)
+        if lines: json.dump(d, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        for l in lines: print(l)
+        print(f"changed: {len(lines)} of {len(now)} files differ from the stamp")
+        return 0
     if a.cmd == "check":
         errs = check(d, a.stage, a.root)
         for e in errs: print("FAIL " + e)

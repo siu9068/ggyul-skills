@@ -23,7 +23,7 @@ Covers a whole project with tests in three stages. Each stage is its own skill, 
 | Stage | Skill | Produces | Gate, run from the project root |
 |---|---|---|---|
 | 1. Plan | `test-suite-plan` | `docs/test/plan.json`, `docs/test/plan.md` | `suite.py check --stage plan` exits 0 |
-| 2. Write | `test-suite-write` | test code, `path` and `test_name` on every case | `suite.py check --stage code` exits 0 |
+| 2. Write | `test-suite-write` | test code, `path`, `test_name` and a red proof on every case | `suite.py check --stage code` exits 0 |
 | 3. Run | `test-suite-run` | `docs/test/runs/`, `docs/test/report.md` | `suite.py check --stage results` exits 0 |
 
 `suite.py` is `<this skill>/../test-suite-plan/scripts/suite.py`. Call each stage with the Skill
@@ -33,9 +33,11 @@ follow it. The stages hold the procedure. This file only orders them and checks 
 ## Flow
 
 1. **Scope.** The whole repository unless the user named a part. Pass the scope and anything the
-   user said about tools, databases or levels to stage 1. If `docs/test/plan.json` exists, tell
-   stage 1 it is an update, and skip nothing below: new items still need code, and stage 3 runs
-   everything again because the code changed.
+   user said about tools, databases or levels to stage 1. If `docs/test/plan.json` exists, this is
+   an update: say so to each stage. Stages 1 and 2 then work only on what `suite.py changed`
+   lists, which is what was added, changed or removed since the last finished run, plus whatever
+   the gates still find missing. Stage 3 runs every test again, because a change in one file can
+   break the tests of another, and brings those tests up to date itself. No stage is skipped: when nothing changed, each gate passes at once.
 
 2. **Plan.** Call `test-suite-plan`. Continue on `PLAN OK` with the gate at exit 0. On `PLAN FAIL`,
    report its lines and stop.
@@ -66,7 +68,8 @@ follow it. The stages hold the procedure. This file only orders them and checks 
 
 - No stage is skipped and none is done from memory. A stage counts as done when its gate exits 0.
 - Do not write tests or run them yourself in place of a stage.
-- Product code is never changed by any stage. The one exception is a test module appended to the
-  end of a source file in a language that keeps unit tests there, such as Rust. If the user asks
-  for the bugs to be fixed, that is a new task after the report.
+- Product code is never changed by any stage. Two exceptions: a test module appended to the end of
+  a source file in a language that keeps unit tests there, such as Rust, and the write stage's red
+  proof, which breaks one file to see the tests fail and puts it back at once. If the user asks for
+  the bugs to be fixed, that is a new task after the report.
 - If something is open, ask, or choose a sensible default and say so.

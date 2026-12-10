@@ -40,10 +40,30 @@ find them. Where a level has no tool yet, choose one from the table in
 write stage will add. Leave `commands` empty for a level that has no tests yet. The write stage
 fills it in once the tests exist.
 
-If `docs/test/plan.json` already exists, this is an update: keep its ids, add what is new, and
-remove the items that disappeared from the code along with their cases. Leave `result`, `failure`
-and `runs` as they are: the run stage runs everything again and replaces them. Rewrite plan.md to
-match, and say in the chat what changed, or that nothing did.
+If `docs/test/plan.json` already exists, this is an update. Do not survey the project again from
+nothing. Run `python3 <this skill>/scripts/suite.py changed` from the project root. It compares
+every file with the stamp the last finished run left and prints the files that were added, changed
+or deleted, with the items and cases each one touches. A code file touches every item whose `source`
+is in it. A document touches only the items whose promised line is gone from it, so give a rule
+from a document its line (`README.md:24`). Then:
+
+- Run the counting commands recorded in `survey` again. They are cheap, and a count that moved
+  shows an item the file list alone would not.
+- Read each added and changed file. Add the items it brings, with new ids. For an item whose file
+  changed, check that its cases still describe what the code and documents say, and add, retitle
+  or remove cases to match. A case you retitle expects something new, so its test is no longer
+  its proof: set `status: "planned"`, remove `red`, and keep `path` and `test_name` so the write
+  stage rewrites that test where it is. Remove the items of a deleted file along with their cases.
+- Leave everything else as it is: ids, cases, `path`, `test_name`, `result`, `failure`, `runs`.
+  `changed` has already removed `red` from the cases it listed, so the write stage proves those
+  tests again.
+- `changed` sees files, not what calls what. A test of an unlisted item can still break because the
+  code it reaches changed. The run stage finds those when it runs everything, and handles them as
+  `stale` (test-suite-run, triage.md).
+
+When `changed` exits 1 (no stamp, or no git repository), nothing says what moved: survey the whole
+project, keeping the ids that still apply. Rewrite plan.md to match, and say in the chat what
+changed, or that nothing did.
 
 In a repository of several packages, also record how a flow that crosses packages is run: which
 stack owns the scenario tests and what must be started for them.

@@ -2,6 +2,12 @@
 
 For each failing case, answer in this order. The first yes decides.
 
+0. On an update only: did the case pass in the last run, and does it fail now because the product
+   was changed on purpose, with the new behaviour stated in the changed code or document? `stale`.
+   Bring the expectation up to the new stated value and treat it like a fixed test: `fix.source` is
+   the line that states the new value, and the red proof is repeated. When nothing states the new
+   behaviour, the change may be the bug: go on to the questions below.
+
 1. Did the test never reach the product? Import error, missing fixture, connection refused, missing
    browser or container, timeout while starting. `env` when the cause is outside the repository,
    `test_bug` when it is the test's own setup.
@@ -21,7 +27,10 @@ it. If the only evidence is "this is what it returns", the title of the case sta
 `product_bug` with a note that the intended behaviour should be confirmed. The exception is a title
 the plan itself made up with no source at all: that case should describe the current behaviour
 (schema.md, "How many cases"), so retitle it as current behaviour, set `characterization`, make it
-pass, and put the question in `open_questions`.
+pass, and put the question in `open_questions` with the item's id, because the gate does not count
+a characterization case as cover for an item until its id is named there.
+
+Whichever way a failing test comes to pass, write `fix` on the case (SKILL.md, step 4).
 
 Signs of a product bug: a 500 where the code defines a specific error, a rule enforced in one entry
 point and not another, a state transition accepted that the state machine forbids, a role allowed
