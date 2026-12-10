@@ -45,11 +45,17 @@ export const useAuthStore = create<AuthState>()((set) => ({
   accessToken: null,
   user: null,
   bootstrapped: false,
-  setSession: (accessToken, user) => set({ accessToken, user }),
+  // an established session is settled: SessionGate must not run its silent refresh over it
+  setSession: (accessToken, user) => set({ accessToken, user, bootstrapped: true }),
   clear: () => set({ accessToken: null, user: null }),
   setBootstrapped: (v) => set({ bootstrapped: v }),
 }));
 ```
+
+**`setSession` also sets `bootstrapped`.** A login settles the session as surely as the silent
+refresh does. Without it, the redirect after login mounts `SessionGate` with `bootstrapped: false`, the
+gate runs the refresh again, and a refresh that fails (no cookie yet, or a backend without one) calls
+`clear()` on the token the login just stored: the user lands on `/` and is bounced back to `/login`.
 
 **The access token lives in memory only, and this is not negotiable.** Anything
 in `localStorage` is readable by any script that gets injected into the page, so

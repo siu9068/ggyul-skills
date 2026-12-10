@@ -69,7 +69,9 @@ and decline the monorepo prompt.
 
 Init also runs an "Updating fonts" step (the Nova preset wires Geist). If it
 touched `layout.tsx`, move the font call into `src/styles/fonts.ts` so the
-singleton rule below still holds.
+singleton rule below still holds. Init maps only `--font-sans` in `@theme inline`; when
+`fonts.ts` exports a mono font (the placeholder below does), add `--font-mono: var(--font-mono);`
+beside it, or `font-mono` silently falls back to Tailwind's default stack.
 
 **Check where init put the `shadcn` package.** It adds its own CLI to
 `dependencies`, which ships a build-time tool in the production bundle. Move it
@@ -168,8 +170,9 @@ saying "this is the one place tokens go." Put a short header at the top of
  * @theme inline  → the Tailwind token mapping, incl. --font-* from @/styles/fonts
  * Brand values (palette, radius, type scale) replace the defaults in place —
  * don't add a second stylesheet, and don't hardcode hex or font-family in
- * components. The design-system doc that governs these values is produced by
- * screen-creator-bootstrap; this file is where its decisions get applied.
+ * components. When a design-system doc exists (docs/design-system/, from
+ * design-system-import or screen-creator-bootstrap's harvest), this file is
+ * where its decisions get applied; until then this file is the source.
  */
 ```
 

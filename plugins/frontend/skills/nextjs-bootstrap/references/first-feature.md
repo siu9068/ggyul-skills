@@ -50,10 +50,12 @@ export const userSchema = z.object({
   email: z.string().email(),
 }) satisfies z.ZodType<UserSummary>;
 
-export const loginResponseSchema = z.object({
+/** What login and the silent refresh both return. */
+export const sessionSchema = z.object({
   accessToken: z.string(),
   user: userSchema,
 });
+export const loginResponseSchema = sessionSchema;
 export type LoginResponse = z.infer<typeof loginResponseSchema>;
 ```
 
@@ -74,10 +76,10 @@ documents, consistently.
 
 ```ts
 import { apiClient } from "@/api/api-client";
-import type { LoginRequest, LoginResponse } from "./types";
+import { loginResponseSchema, type LoginRequest, type LoginResponse } from "./types";
 
 export async function login(body: LoginRequest): Promise<LoginResponse> {
-  return apiClient.post<LoginResponse>("/api/v1/auth/login", body);
+  return loginResponseSchema.parse(await apiClient.post<unknown>("/api/v1/auth/login", body));
 }
 ```
 
@@ -116,7 +118,12 @@ import { LoginForm } from "./_components/login-form";
 export const metadata: Metadata = { title: "로그인" };
 
 export default function LoginPage() {
-  return <LoginForm />;
+  return (
+    <div className="w-full max-w-sm space-y-6">
+      <h1 className="text-2xl font-semibold">로그인</h1>
+      <LoginForm />
+    </div>
+  );
 }
 ```
 
@@ -169,7 +176,7 @@ export function LoginForm() {
   return (
     <form onSubmit={onSubmit} onKeyDown={onKeyDown} noValidate className="w-full max-w-sm space-y-4">
       <div className="space-y-2">
-        <Label htmlFor={emailId}>Email</Label>
+        <Label htmlFor={emailId}>이메일</Label>
         <Input
           id={emailId}
           type="email"
@@ -181,7 +188,7 @@ export function LoginForm() {
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor={passwordId}>Password</Label>
+        <Label htmlFor={passwordId}>비밀번호</Label>
         <Input
           id={passwordId}
           type="password"
@@ -199,7 +206,7 @@ export function LoginForm() {
       )}
 
       <Button type="submit" disabled={isPending}>
-        {isPending ? "로그인 중…" : "Sign in"}
+        {isPending ? "로그인 중…" : "로그인"}
       </Button>
     </form>
   );
@@ -281,8 +288,84 @@ describe("login", () => {
 
     expect(post).toHaveBeenCalledWith("/api/v1/auth/login", body);
   });
+
+  it("rejects a response that does not match the session shape", async () => {
+    const { login } = await import("./index");
+    post.mockResolvedValue({ accessToken: "tok" });
+
+    await expect(login({ email: "a@b.com", password: "password1" })).rejects.toThrow();
+  });
 });
 ```
+
+The two cross-cutting rules phase 6 and 7 wrote get one test each, because nothing else fails when
+they break — the app runs, and the user is logged out on the next page:
+
+```ts
+// src/store/authStore.test.ts
+import { beforeEach, describe, expect, it } from "vitest";
+import { useAuthStore } from "./authStore";
+
+describe("authStore", () => {
+  beforeEach(() => {
+    useAuthStore.setState({ accessToken: null, user: null, bootstrapped: false });
+  });
+
+  it("marks the session bootstrapped when one is established", () => {
+    // without this, SessionGate re-runs the refresh after login and its failure clears the new token
+    useAuthStore.getState().setSession("tok", { id: 1, email: "a@example.com" });
+
+    expect(useAuthStore.getState()).toMatchObject({ accessToken: "tok", bootstrapped: true });
+  });
+});
+```
+
+```ts
+// src/api/api-client.test.ts
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError, apiClient } from "./api-client";
+
+const fetchMock = vi.fn();
+vi.stubGlobal("fetch", fetchMock);
+
+afterEach(() => {
+  fetchMock.mockReset();
+});
+
+describe("apiClient", () => {
+  it("sends credentials so the API's httpOnly refresh cookie is stored and sent cross-origin", async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+
+    await apiClient.post("/api/v1/auth/login", { email: "a@example.com" });
+
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ credentials: "include" });
+  });
+
+  it("carries the error code and the x-request-id of a failed request", async () => {
+    const body = { statusCode: 404, code: "USER_NOT_FOUND", message: "사용자를 찾을 수 없습니다" };
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify(body), { status: 404, headers: { "x-request-id": "req-1" } }),
+    );
+
+    const err = await apiClient.get("/api/v1/user/1").catch((e: unknown) => e);
+
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ status: 404, code: "USER_NOT_FOUND", requestId: "req-1" });
+  });
+});
+```
+
+**Now replace the refresh cast in `src/api/api-client.ts`** (api-layer.md wrote it before this schema
+existed). The refresh returns the same session shape as login, so it parses with the same schema, and a
+malformed body throws into the `catch` that clears the session:
+
+```ts
+import { sessionSchema } from "@/api/auth/types";
+// …inside refreshSessionOnce, replacing the `as { accessToken; user }` cast:
+    const { accessToken, user } = sessionSchema.parse(await res.json());
+```
+
+Drop the `UserSummary` import from `api-client.ts` if nothing else there uses it, or lint fails on it.
 
 Apply the same pair to every write endpoint added later — register, create,
 update. Read endpoints get a response schema when the shape is worth pinning.
@@ -292,5 +375,5 @@ update. Read endpoints get a response schema when the shape is worth pinning.
 - `pnpm --filter web test` — all tests pass.
 - `pnpm --filter web typecheck` exits 0.
 - The form imports its schema from `@/api/auth/types` (no second schema
-  definition anywhere).
+  definition anywhere), and `login()` and the refresh both `parse` the response with it.
 - `/login` renders in `pnpm dev`.

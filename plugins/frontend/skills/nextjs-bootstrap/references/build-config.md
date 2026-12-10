@@ -140,6 +140,12 @@ export default [/* …generated entries… */, prettier];
 { "semi": true, "singleQuote": false, "trailingComma": "all", "printWidth": 100 }
 ```
 
+```gitignore
+# .prettierignore — the shadcn kit stays exactly as `shadcn add` writes it (no semicolons);
+# formatting it would make every re-add a whole-file diff
+src/atomics/ui/
+```
+
 `next lint` was removed in Next 16 — call the `eslint` CLI directly everywhere
 (scripts, CI, docs).
 

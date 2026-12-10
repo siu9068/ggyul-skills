@@ -190,6 +190,10 @@ there and below follow the Naming rule table: `{{domain}}` snake_case, `{{path}}
   `/api/v1`; writing `/api/v1` here doubles it.
 - `routes!(a, b)` takes handlers that share **one path** (list + create on `/admin/{{path}}`). A
   different path is its own `.routes(routes!(..))` call.
+- Every `#[utoipa::path]` sets `operation_id = "<interface>_<verb>_<domain>"` (`admin_list_coupon`,
+  `client_get_coupon`). Left out, the id is the function name: admin and client both have `list`, and
+  the TypeScript client `pnpm codegen:api` generates gets a duplicate identifier (`TS2300` in
+  `api.d.ts`). `operation_ids_are_unique_across_client_and_admin` in `tests/http.rs` fails on it.
 - Every `#[utoipa::path]` has a Korean `tag` (the domain label, the same on both files) and a Korean
   noun-form `summary`. Every 4xx is declared as `body = ErrorBody, description = "<CODE>, ..."`
   listing the codes it can return. The frontend branches on `code`.
@@ -229,7 +233,8 @@ test (`build_app` driven with `oneshot` through `tests/common`).
 - The exact-JSON assertion on the client response is what proves internal fields stay hidden. An
   admin-only domain has no client response and asserts field by field.
 - Keep `each_openapi_document_lists_only_its_own_paths` in `tests/http.rs`. An admin route merged
-  into the client group does not panic; that test is what catches it.
+  into the client group does not panic; that test is what catches it. Keep
+  `operation_ids_are_unique_across_client_and_admin` beside it.
 
 ## Registration
 

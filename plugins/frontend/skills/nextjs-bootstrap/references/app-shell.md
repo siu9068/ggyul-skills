@@ -49,7 +49,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0a0a0a",
+  themeColor: "#ffffff", // the light --background; a dark value here tints the browser bar on a white page
   width: "device-width",
   initialScale: 1,
 };
@@ -132,6 +132,7 @@ file statically imports joins the client bundle with it.
 "use client";
 
 import { useEffect } from "react";
+import { Button } from "@/atomics/ui/button";
 
 export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
@@ -139,9 +140,9 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
   }, [error]);
 
   return (
-    <div className="p-6">
+    <div className="space-y-4 p-6">
       <p>문제가 발생했습니다.</p>
-      <button type="button" onClick={() => reset()}>다시 시도</button>
+      <Button type="button" onClick={() => reset()}>다시 시도</Button>
     </div>
   );
 }
@@ -151,12 +152,16 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
 // src/app/global-error.tsx — the root layout's own errors land here, so it needs a document
 "use client";
 
+import { Button } from "@/atomics/ui/button";
+// global-error replaces the root layout, so the layout's stylesheet import is gone with it
+import "@/styles/globals.css";
+
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <html lang="ko">
-      <body>
+      <body className="space-y-4 p-6 antialiased">
         <p>문제가 발생했습니다.</p>
-        <button type="button" onClick={() => reset()}>다시 시도</button>
+        <Button type="button" onClick={() => reset()}>다시 시도</Button>
       </body>
     </html>
   );
@@ -173,7 +178,7 @@ export default function NotFound() {
 ```tsx
 // src/app/loading.tsx
 export default function Loading() {
-  return <div className="p-6">Loading…</div>;
+  return <div className="p-6">불러오는 중…</div>;
 }
 ```
 

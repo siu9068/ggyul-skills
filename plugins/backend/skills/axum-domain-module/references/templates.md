@@ -471,6 +471,7 @@ pub fn routes() -> OpenApiRouter<AppState> {
 
 #[utoipa::path(
     get,
+    operation_id = "admin_list_{{domain}}",
     path = "/admin/{{path}}",
     tag = "{{label}}",
     summary = "{{label}} 목록 조회",
@@ -490,6 +491,7 @@ async fn list(
 
 #[utoipa::path(
     post,
+    operation_id = "admin_create_{{domain}}",
     path = "/admin/{{path}}",
     tag = "{{label}}",
     summary = "{{label}} 등록",
@@ -510,6 +512,7 @@ async fn create(
 
 #[utoipa::path(
     delete,
+    operation_id = "admin_delete_{{domain}}",
     path = "/admin/{{path}}/{id}",
     tag = "{{label}}",
     summary = "{{label}} 삭제",
@@ -556,6 +559,7 @@ pub fn routes() -> OpenApiRouter<AppState> {
 
 #[utoipa::path(
     get,
+    operation_id = "client_list_{{domain}}",
     path = "/{{path}}",
     tag = "{{label}}",
     summary = "{{label}} 목록 조회",
@@ -575,6 +579,7 @@ async fn list(
 
 #[utoipa::path(
     get,
+    operation_id = "client_get_{{domain}}",
     path = "/{{path}}/{id}",
     tag = "{{label}}",
     summary = "{{label}} 단건 조회",
@@ -595,6 +600,7 @@ async fn get_one(
 ```
 
 Client only: copy the `create` handler from `admin.rs` with `path = "/{{path}}"`,
+`operation_id = "client_create_{{domain}}"`,
 `Client{{Domain}}Res` and `Client{{Domain}}Service`, import
 `use super::client_dto::{Client{{Domain}}Res, Create{{Domain}}Req};`, add `StatusCode` and
 `ValidatedJson` to the imports, and register it as `.routes(routes!(list, create))`.

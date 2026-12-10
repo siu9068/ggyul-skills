@@ -303,12 +303,16 @@ SCREENS_N="n/a — routes are declared in code, count them from the router setup
     case "$f" in "…and "*) echo "| _${f}_ | | |"; continue ;; esac
     # -E: BSD sed has no \? in BRE, so the extension would survive and the count below would be 0
     name="$(basename "$f" | sed -E 's/\.[jt]sx?$//')"
+    # A kebab-case file (shadcn's `button.tsx`, `alert-dialog.tsx`) renders as <Button>/<AlertDialog>.
+    # Matching the file name itself counts native <button>/<input>/<label> tags as call sites, so the
+    # JSX tag and the named import use the PascalCase name; the path import keeps the file name.
+    tag="$(printf '%s' "$name" | awk -F- '{for(i=1;i<=NF;i++) printf "%s%s", toupper(substr($i,1,1)), substr($i,2)}')"
     # An import/render site, not a mention. A whole-word grep counts comments and
     # strings too, and `Button`/`Card` over-count badly on a real repo — the
     # promotion threshold ("shared at ≥2 call sites") rests on this number.
     uses="$(grep -rlE --include='*.tsx' --include='*.ts' \
       --exclude='*.test.*' --exclude='*.spec.*' \
-      "(<${name}[[:space:]/>]|from[[:space:]]*[\"'][^\"']*/${name}[\"']|import[^;]*[^A-Za-z0-9_]${name}[^A-Za-z0-9_][^;]*from)" \
+      "(<${tag}[[:space:]/>]|from[[:space:]]*[\"'][^\"']*/${name}[\"']|import[^;]*[^A-Za-z0-9_]${tag}[^A-Za-z0-9_][^;]*from)" \
       "$SRC" 2>/dev/null | grep -vx "$f" | wc -l | tr -d ' ')"
     echo "| \`$name\` | ${f#./} | $uses |"
   done || true
@@ -452,7 +456,9 @@ SCREENS_N="n/a — routes are declared in code, count them from the router setup
   echo
   echo '```'
   HOOKS=""
-  for d in hooks store stores lib providers types i18n contexts; do
+  # api/ and helper/ are where nextjs-bootstrap puts the API client and utils (`src/api/<domain>`,
+  # `src/helper/utils.ts`); without them the behaviour half of the reuse baseline misses apiClient.
+  for d in hooks store stores lib providers types i18n contexts api helper; do
     [ -d "$SRC/$d" ] || continue
     FOUND="$(find "$SRC/$d" -type f \( -name '*.ts' -o -name '*.tsx' \) \
       -not -name '*.test.*' 2>/dev/null | sed "s|^$SRC/||" | sort || true)"

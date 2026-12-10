@@ -76,6 +76,9 @@ ValidatedJson(req): ValidatedJson<CreateCouponReq>
   interface has lives in that interface's service.
 - Always give every handler a `#[utoipa::path]` with a Korean `tag` and `summary`, and
   declare each 4xx as `body = ErrorBody, description = "<CODE>"`.
+- Always set `operation_id = "<interface>_<verb>_<domain>"` (`admin_list_user`,
+  `client_get_user`). Without it the id is the function name, admin and client both have
+  `list`, and the generated `api.d.ts` gets a duplicate identifier.
 - Always write route paths relative: `/coupon`, `/admin/coupon`. Never start a route
   `path` with `/api/v1` in a domain file.
 - Always register a domain's routes in `src/router_groups.rs`, client routes in
@@ -131,8 +134,8 @@ pub async fn find_by_id(db: &impl ConnectionTrait, id: i64) -> Result<Option<Mod
 ### Tests
 
 - Always get the database with `tests/common::test_db("<the test function's name>")`.
-- Never delete or weaken `each_openapi_document_lists_only_its_own_paths` in
-  `tests/http.rs`.
+- Never delete or weaken `each_openapi_document_lists_only_its_own_paths` or
+  `operation_ids_are_unique_across_client_and_admin` in `tests/http.rs`.
 <!-- axum-api:end -->
 ````
 

@@ -272,7 +272,30 @@ async fn each_openapi_document_lists_only_its_own_paths() {
     assert!(admin.iter().all(|path| path.starts_with("/api/v1/admin/")));
     assert_eq!(all.len(), client.len() + admin.len());
 }
+
+/// The generated TypeScript client keys operations by `operationId`: a duplicate (two handlers both
+/// named `list`) becomes a duplicate identifier in packages/contracts/src/api.d.ts.
+#[test]
+fn operation_ids_are_unique_across_client_and_admin() {
+    let doc = serde_json::to_value(api::openapi::all_document()).unwrap();
+    let mut ids: Vec<&str> = doc["paths"]
+        .as_object()
+        .unwrap()
+        .values()
+        .flat_map(|item| item.as_object().unwrap().values())
+        .filter_map(|operation| operation["operationId"].as_str())
+        .collect();
+    let total = ids.len();
+    ids.sort_unstable();
+    ids.dedup();
+    assert_eq!(ids.len(), total, "duplicate operationId in {ids:?}");
+}
 ```
+
+`operation_ids_are_unique_across_client_and_admin` needs no database (it reads
+`all_document()`) and passes on the empty scaffold. With handlers that leave `operation_id`
+out it fails with `duplicate operationId in ["create", "delete", "get_one", "list"]`
+(measured 2026-12-11 on the `user` domain); `axum-domain-module` sets one on every handler.
 
 **`each_openapi_document_lists_only_its_own_paths` is red until phase 12** registers a
 domain with both a client and an admin route: it asserts both documents are non-empty.
@@ -286,7 +309,7 @@ With the db up (`docker compose up -d db` from the repo root, `.env` from phase 
 
 ```bash
 cargo test --no-run                                                  # every test target compiles
-cargo test -- --skip each_openapi_document_lists_only_its_own_paths   # 4 unit + ping, health, cors preflight, 405
+cargo test -- --skip each_openapi_document_lists_only_its_own_paths   # 4 unit + ping, health, cors preflight, 405, operation ids
 cargo clippy --all-targets -- -D warnings
 ```
 

@@ -84,6 +84,8 @@ export class ApiError extends Error {
     public status: number,
     public payload: unknown,
     message: string,
+    /** the API's `x-request-id`, when it sends one: the error body carries no request id */
+    public requestId?: string,
   ) {
     super(message);
     this.name = "ApiError";
@@ -107,7 +109,7 @@ async function toApiError(res: Response, context: string): Promise<ApiError> {
   const message = Array.isArray(body?.message)
     ? body.message.join(", ")
     : (body?.message ?? `${context} failed (${res.status})`);
-  return new ApiError(res.status, payload, message);
+  return new ApiError(res.status, payload, message, res.headers.get("x-request-id") ?? undefined);
 }
 
 /* ---------- single-flight session refresh ---------- */
@@ -124,8 +126,8 @@ async function refreshSessionOnce(): Promise<boolean> {
       useAuthStore.getState().clear();
       return false;
     }
-    // type the parse — a bare `await res.json()` is `any`, and an `any` here
-    // silently defeats the contract that setSession is supposed to enforce
+    // typed cast until phase 9 writes `sessionSchema` (first-feature.md), which replaces it
+    // with `sessionSchema.parse(...)`: a bare `await res.json()` is `any`
     const { accessToken, user } = (await res.json()) as {
       accessToken: string;
       user: UserSummary;
@@ -160,6 +162,9 @@ async function apiFetch(
     const token = useAuthStore.getState().accessToken;
     return fetch(`${API_BASE_URL}${path}`, {
       ...init,
+      // the API is another origin: without this the browser neither stores the httpOnly
+      // refresh cookie a login response sets nor sends it back
+      credentials: "include",
       signal: options.signal,
       headers: {
         ...(init.headers as Record<string, string> | undefined),
@@ -222,6 +227,11 @@ export const apiClient = {
 
 - **`apiClient` is the only export used by callers.** No `apiGet`/`apiJson`
   siblings, no second instance.
+- **Every request sends `credentials: "include"`.** The API is another origin (`localhost:9999`
+  from a page on `localhost:3000`), so the login response's `Set-Cookie` for the refresh token is
+  dropped unless the request that receives it carries credentials. The refresh call alone sending
+  them is not enough: it can only send a cookie something stored first. The API must answer with
+  `Access-Control-Allow-Credentials: true` and an explicit origin, which the house backends do.
 - **Paths always start `/api/v1/…`** — the backend's global prefix plus URI
   version. A path without it hits a route that doesn't exist.
 - **Generic in, typed out:** `apiClient.get<PostDetail>(…)`. No `any`.
@@ -263,7 +273,7 @@ export function SessionGate({ children }: { children: React.ReactNode }) {
   const bootstrapped = useAuthStore((s) => s.bootstrapped);
   const accessToken = useAuthStore((s) => s.accessToken);
 
-  // mount-once external sync — the one effect shape §9.3 explicitly allows
+  // mount-once sync with the API session; skipped when a login already settled it
   useEffect(() => {
     if (useAuthStore.getState().bootstrapped) return;
     refreshSession().finally(() => useAuthStore.getState().setBootstrapped(true));
@@ -386,6 +396,8 @@ tracked-able.
   `src/api/api-client.ts` (grep for `export const api` / `export function api`).
 - `refreshPromise` is module-scoped and shared — concurrent 401s must not each
   start a refresh.
+- `apiFetch` passes `credentials: "include"`, and `setSession` sets `bootstrapped`
+  (state.md) — phase 9's tests pin both.
 - `(app)` renders nothing until `bootstrapped` is true.
 - A **repo-root** `.env.example` exists, carries the `WEB_PORT` / `NEXT_PUBLIC_*`
   block, and is not gitignored (`git check-ignore -q <repo root>/.env.example`

@@ -87,6 +87,11 @@ through the `ROUTE_NOT_FOUND` fallback, while `/ping` stays 200 (measured).
 ## Authoring rules (enforced by axum-domain-module)
 
 - Route paths in a domain are relative: `/user`, `/admin/user`. `mount` adds `/api/v1`.
+- Every `#[utoipa::path]` sets `operation_id = "<interface>_<verb>_<domain>"`
+  (`admin_list_user`). utoipa defaults the id to the function name, admin and client both
+  name theirs `list`, and openapi-typescript turns the duplicate into `TS2300: Duplicate
+  identifier 'list'` in `api.d.ts` (measured 2026-12-11; hidden by `skipLibCheck`, so a Next
+  typecheck stays green). `tests/http.rs` checks uniqueness (testing.md).
 - Every `#[utoipa::path]` has a Korean `tag` (the domain name, same in client and admin;
   the documents are already split) and a Korean noun-form `summary` ("사용자 목록 조회").
 - Every 4xx is declared as `body = ErrorBody, description = "<CODE>"`, listing the codes

@@ -413,6 +413,16 @@ printf '%s
 ' "import { Button } from '@/components/ui/Button';" 'export default function Page() { return Button }' > "$SBX/src/app/(app)/orders/page.tsx"
 printf '%s
 ' '@theme { --color-brand: #2563eb; }' > "$SBX/src/styles/globals.css"
+# A kebab-case kit file (shadcn's `input.tsx`) beside a screen that renders only the native <input>,
+# and one that renders <Input />: the inventory must count 1, not 2. Plus the api/ and helper/ folders
+# nextjs-bootstrap scaffolds, whose exports the §6 behaviour baseline must list.
+mkdir -p "$SBX/src/api" "$SBX/src/helper"
+printf '%s\n' 'export function Input() { return null }' > "$SBX/src/components/ui/input.tsx"
+printf '%s\n' 'export function Filter() { return <input name="q" /> }' > "$SBX/src/app/(app)/orders/filter.tsx"
+printf '%s\n' "import { Input } from '@/components/ui/input';" 'export function Search() { return <Input /> }' \
+  > "$SBX/src/app/(app)/orders/search.tsx"
+printf '%s\n' 'export const apiClient = {}' > "$SBX/src/api/api-client.ts"
+printf '%s\n' 'export function formatWon() {}' > "$SBX/src/helper/format.ts"
 SNAPOUT="$(cd "$SBX" && bash .claude/skills/screen-creator/scripts/update-skill-context.sh 2>&1)"; SRC_RC=$?
 SCTX="$SBX/.claude/skills/screen-creator/assets/codebase-context.md"
 [ "$SRC_RC" -eq 0 ] && [ -s "$SCTX" ]
@@ -426,6 +436,12 @@ if [ -s "$SCTX" ]; then
   ! awk '/^### Applied color values/{f=1} f&&/^```$/{c++; if(c==2) exit} f' "$SCTX" | grep -q '#2563eb'
   check $? "the snapshot's applied colors leave out token declarations (@theme --color-brand: #2563eb)" \
           "counted, every declared color reads as a use, and a value used raw in one screen clears the two-file bar"
+  grep -qE '^\| `input` \| [^|]*input\.tsx \| 1 \|$' "$SCTX"
+  check $? "the inventory counts a kebab-case kit file by its <Pascal> tag, not the native lowercase element" \
+          "got: $(grep -E '^\| `input`' "$SCTX") — shadcn's button.tsx counted every native <button> as a call site"
+  grep -qF 'api/api-client.ts — apiClient' "$SCTX" && grep -qF 'helper/format.ts — formatWon' "$SCTX"
+  check $? "the snapshot's §6 lists exports under src/api/ and src/helper/ (nextjs-bootstrap's API client and utils)" \
+          "without them the behaviour baseline never shows apiClient, and a screen writes a second fetch wrapper"
 fi
 rm -rf "$SBX"
 

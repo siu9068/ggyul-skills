@@ -133,6 +133,9 @@ pnpm create next-app@latest <name> \
 - `--no-cache-components` because the CLI turns Cache Components on by default since 16.4
   (`cacheComponents: true` and `partialPrefetching: true` in `next.config.ts`), and this
   convention keeps it off (SKILL.md, Part B). The CLI also writes an `AGENTS.md` by default; keep it.
+- The CLI's `README.md` describes `npm run dev` on port 3000. Replace it with this app's real
+  commands (`pnpm --filter web dev|lint|typecheck|test|build` in a monorepo, plain `pnpm …`
+  standalone), the port from `WEB_PORT` in the root `.env`, and the one-`.env` rule (api-layer.md).
 - The CLI writes `"@types/node": "^20"` and `"typescript": "^5"`; phase 2 raises both
   (dependencies.md). Standalone, add `"engines": { "node": ">=26" }` (`NODE_LTS`, phase 0) to
   `WEB_ROOT/package.json` now: the CLI writes none.

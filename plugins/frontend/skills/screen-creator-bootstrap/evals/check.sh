@@ -408,6 +408,12 @@ check $? "the installed snapshot prints declared dependencies (the ladder's inst
 grep -qF ':[^;}]*/\1/g' "$TARGET/.claude/skills/screen-creator/scripts/update-skill-context.sh"
 check $? "the installed snapshot leaves token declarations out of its applied colors" \
         "port the sed that strips --name: value before the hex grep in the template's §5 applied-color loop"
+grep -qF '<${tag}[[:space:]/>]' "$TARGET/.claude/skills/screen-creator/scripts/update-skill-context.sh"
+check $? "the installed snapshot counts kebab-case components by their PascalCase tag" \
+        "port the template's §3 'tag=' line and its use in the uses grep (<\${tag} and the named import); without it button.tsx counts every native <button> as a call site"
+grep -qE '^[[:space:]]*for d in .*[[:space:]]api[[:space:]].*helper' "$TARGET/.claude/skills/screen-creator/scripts/update-skill-context.sh"
+check $? "the installed snapshot's §6 scans src/api and src/helper" \
+        "port 'api helper' into the template's §6 'for d in hooks store …' folder list; apiClient and cn are invisible to the reuse scan without it"
 CC="$TARGET/.claude/skills/component-checker/SKILL.md"
 if [ -f "$CC" ]; then
   for needle in 'Over-engineering' 'Deferred shortcuts' 'Edge & state drift'; do
