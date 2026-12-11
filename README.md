@@ -188,6 +188,7 @@ Android(Kotlin, Compose), iOS(Swift, SwiftUI), macOS(SwiftUI) 네이티브 앱�
 | `artifact-sync-push` | 로컬에서 고친 보드만 게시 | `로컬 수정 캔버스에 올려줘` |
 | `artifact-sync-export` | 캔버스를 HTML zip, 페이지별 PDF로 받기 | `캔버스 PDF 다시 뽑아줘` |
 | `artifact-sync-docs` | 코드베이스로 프로젝트 문서 32종을 캔버스에 페이지별로 작성 | `이 레포 문서 세트 캔버스에 만들어줘` |
+| `change-history` | 결함 수정과 동작 변경을 레포의 docs/history/changes.md에 한 건씩 기록 | `방금 고친 거 결함 이력에 남겨줘` |
 
 - 디자인 소스: Claude 아티팩트, Claude Design 캔버스, Claude Docs, Figma, Open Design
 - `artifact-sync-*`는 Claude Design 캔버스 전용입니다.
