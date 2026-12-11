@@ -1,0 +1,20 @@
+[
+  {"query": "코드베이스를 읽어서 프로젝트 문서 체계를 docs/project-docs 아래에 만들어줘. 개발 문서만", "expect": "project-docs"},
+  {"query": "이 레포 코드 기반으로 PRD, 기능 정의서, ERD, API 명세, 시퀀스 다이어그램까지 문서 세트를 docs 폴더에 만들어줘", "expect": "project-docs"},
+  {"query": "CSV 밸리데이션 문서까지 포함해서 프로젝트 문서 전체를 docs 폴더에 생성해줘", "expect": "project-docs"},
+  {"query": "프로젝트 문서 처음부터 전부 다시 써줘. IA 정보구조도랑 유저 플로우도 꼭 있어야 해", "expect": "project-docs"},
+  {"query": "방금 주문 취소 API에 환불 사유 필드 추가했는데 프로젝트 문서에도 반영해줘", "expect": "project-docs-update"},
+  {"query": "버그 픽스 끝났어. 커밋 전에 docs/project-docs 문서 중에 영향 있는 것만 갱신해줘", "expect": "project-docs-update"},
+  {"query": "코드 바뀐 부분만 프로젝트 문서 업데이트해줘", "expect": "project-docs-update"},
+  {"query": "앞으로 기능 고칠 때마다 프로젝트 문서도 같이 업데이트되게 세팅해줘", "expect": "project-docs-setup"},
+  {"query": "프로젝트 문서 자동 갱신 규칙 CLAUDE.md에서 꺼줘", "expect": "project-docs-setup"},
+  {"query": "방금 고친 로그인 버그 결함 이력에 남겨줘", "expect": "change-history"},
+  {"query": "이 레포 문서 세트를 Claude Design 캔버스에 만들어서 올려줘 https://claude.ai/artifact/7fFq5hHEYihwBNkgt2JAsk", "expect": "artifact-sync-docs"},
+  {"query": "신규 입사자가 이 레포 전체 구조를 한 번에 파악하게 온보딩 HTML 한 장으로 정리해줘", "expect": "onboarding-atlas"},
+  {"query": "캔버스 스토리보드 보드에서 로그인 문구 하나만 고쳐서 다시 올려줘", "expect": "artifact-sync"},
+  {"query": "이 레포에 AGENTS.md랑 docs 인덱스 구조 세팅해줘", "expect": "project-memory-init"},
+  {"query": "이 기획서 기준으로 에픽이랑 유저 스토리 쪼개서 백로그 만들어줘", "expect": "backlog-creator"},
+  {"query": "README에 설치 방법이랑 실행 명령 정리해줘", "expect": "other"},
+  {"query": "git pre-commit hook으로 커밋할 때마다 lint 돌게 해줘", "expect": "other"},
+  {"query": "CHANGELOG.md에 v1.2 릴리스 문구 써줘", "expect": "other"}
+]

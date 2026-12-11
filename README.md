@@ -189,6 +189,9 @@ Android(Kotlin, Compose), iOS(Swift, SwiftUI), macOS(SwiftUI) 네이티브 앱�
 | `artifact-sync-export` | 캔버스를 HTML zip, 페이지별 PDF로 받기 | `캔버스 PDF 다시 뽑아줘` |
 | `artifact-sync-docs` | 코드베이스로 프로젝트 문서 32종을 캔버스에 페이지별로 작성 | `이 레포 문서 세트 캔버스에 만들어줘` |
 | `change-history` | 결함 수정과 동작 변경을 레포의 docs/history/changes.md에 한 건씩 기록 | `방금 고친 거 결함 이력에 남겨줘` |
+| `project-docs` | 코드베이스로 PRD, IA, 유저 플로우, 시퀀스, 상태 전이도, ERD, API 명세 등 개발 문서 26종(선택하면 CSV 17종까지)을 docs/project-docs에 보드 형식으로 생성 | `이 레포 프로젝트 문서 전부 만들어줘` |
+| `project-docs-update` | 기능 개발, 수정, 버그 픽스 뒤 영향받는 프로젝트 문서만 갱신 | `방금 고친 거 문서에도 반영해줘` |
+| `project-docs-setup` | 변경마다 문서를 갱신하는 규칙을 CLAUDE.md에 켜고 끔 | `문서 자동 갱신 켜줘` |
 
 - 디자인 소스: Claude 아티팩트, Claude Design 캔버스, Claude Docs, Figma, Open Design
 - `artifact-sync-*`는 Claude Design 캔버스 전용입니다.
