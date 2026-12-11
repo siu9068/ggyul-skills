@@ -12,7 +12,7 @@
   canvas [--title T]             상태의 보드 목록으로 project/canvas.json의 페이지와 보드 자리를 맞춘다
   stamp                          00 문서 맵의 data-doc-status 칸에 작성 상태를 적는다
   deps                           00 문서 맵에 넣을 근거와 사용처 관계 표
-  report                         문서별 작성 상태, "확인 필요" 수, "소유 문서 미작성" 수 표
+  report                         문서별 작성 상태, "기록 없음" 수, "소유 문서 미작성" 수 표
   check  --doc K [--prev F] [--files a,b]  검토 기준 가운데 기계로 볼 수 있는 것: ID 형식, 남의 ID 정의, 기존 ID 유지, 링크 대상,
                                  괄호 부연, 서술형, 시크릿, 04 번호 짝, 05 시안 누락
 """
@@ -84,6 +84,17 @@ ID_FMT = {
     "V10": [f"PQ-{N3}"], "V11": [f"PQ-DEV-{N3}"], "V12": [], "V13": [], "V14": [], "V15-CHG": [f"CHG-{N3}"],
     "V15-REV": [r"REV-\d{4}-\d{2}"],
 }
+# 문서에 쓰지 않는 코드 위치 표기. 운영 문서는 점검 대상인 파일 위치를 쓰므로 소스 경로만 본다.
+CODE_PATH_RE = re.compile(r"(?<![\w/.])(?:apps|packages)/[^\s,<]+|(?<![\w/.])(?:src|modules|common)/[\w\-./\[\]()*]+"
+                          r"|[A-Za-z0-9_\-.]+\.(?:tsx?|mts|py|java|kt)(?::\d+)?(?![A-Za-z0-9])")
+REF_LABELS = {"근거 코드", "출처", "구현 위치", "코드 위치", "권한 체크 위치", "참조됨", "정의 위치", "코드 함수"}
+OPS_DOCS = {"12", "13", "14", "V06", "V07"}
+# 사람이 읽어도 알 수 없는 개발 내부 매핑 칸. 이슈와 PR 칸은 그 기록이 목적인 문서에서만 쓴다.
+NOISE_LABELS = {"수행자", "시행자", "수행 역할", "담당 역할", "수행자 서명", "역할별 수행자", "요청자", "요청일", "쓰는 API", "담당 API 경로", "담당 테이블", "배포 단위", "사용 컴포넌트", "호출 구성 요소",
+                "스키마 변경 이력", "마이그레이션", "엔티티", "엔티티 주석", "컨트롤러", "검증 위치"}
+ISSUE_LABELS = {"관련 이슈와 PR", "관련 이슈", "연결 이슈", "모듈을 바꾼 이슈"}
+PROCESS_RE = re.compile(r"확인 필요|조회하지 못|찾지 못|확인하지 못|판정 못|알 수 없")
+ISSUE_DOCS = {"09", "10", "11", "V05-DR", "V07", "V09", "V11", "V15-CHG", "V15-REV"}
 SECRET_RE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY|AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|xox[abprs]-[A-Za-z0-9-]{10,}"
                        r"|(?i:(?:password|passwd|secret|token|api[_-]?key)\s*[=:]\s*[\"']?[^\s\"'<]{8,})")
 
@@ -174,11 +185,7 @@ def cmd_plan(args):
     second = set(why)
     written = set(why) | {k for k, s in state["docs"].items() if s.get("boards")}  # 한 번도 안 쓴 문서는 2차에 넣지 않는다
     if why:
-        up = {"00"}  # ID 형식 예시와 작성 상태가 바뀐다
-        for k, _, _, deps in DOCS:
-            if k in why:
-                up.update(deps)  # 근거 문서의 "참조됨" 역링크를 다시 채운다
-        second |= up & written
+        second |= {"00"} & written  # ID 형식 예시와 작성 상태가 바뀐다
     waves = lambda keys: [[w, [k for k, _, ww, _ in DOCS if ww == w and k in keys]] for w in range(1, 14)]
     out = {"target_commit": target, "target_tag": tag, "head": git(args.root, "rev-parse", "HEAD"),
            "pass1": [w for w in waves(why) if w[1]], "pass2": [w for w in waves(second) if w[1]], "why": why}
@@ -413,6 +420,15 @@ def cmd_check(args):
             elif frag.startswith("page-") and frag[len("page-"):] not in pages:
                 bad("링크", b["file"], f"{text.strip()} 링크의 페이지가 아직 없다: #{frag}. 없는 문서는 링크 없이 미작성으로 적는다")
         for t in sc.texts:
+            if t in REF_LABELS:
+                bad("코드위치", b["file"], f"\"{t}\" 칸이나 행을 쓰지 않는다. 코드는 내용을 확인하는 근거로만 쓴다")
+            if key != "needs" and PROCESS_RE.search(t):
+                bad("공식문서", b["file"], f"작성 과정의 사정을 적지 않는다. 값이 없으면 기록 없음, 해당 없음, 미정 중 하나로: {t[:60]}")
+            if t in NOISE_LABELS or (t in ISSUE_LABELS and key not in ISSUE_DOCS):
+                bad("가독성", b["file"], f"\"{t}\" 칸은 사람이 읽어도 알 수 없는 내부 매핑이라 쓰지 않는다")
+            for m in CODE_PATH_RE.finditer(t):
+                if key not in OPS_DOCS or "src/" in m.group(0):
+                    bad("코드위치", b["file"], f"코드 경로나 파일 이름 {m.group(0)}을 쓰지 않는다")
             m = re.search(r"\([^()]*[가-힣][^()]*\)", t)
             if m:
                 bad("괄호", b["file"], f"괄호 부연: {m.group(0)}. 코드 문구를 그대로 옮긴 것이면 <code>로 감싼다")
@@ -460,7 +476,7 @@ def cmd_deps(args):
 def cmd_report(args):
     state = load(args.root)
     proj = project_dir(args.root, state)
-    print("| 문서 | 작성 상태 | 확인 필요 | 소유 문서 미작성 | 사유 |\n|---|---|---|---|---|")
+    print("| 문서 | 작성 상태 | 기록 없음 | 소유 문서 미작성 | 사유 |\n|---|---|---|---|---|")
     tot = [0, 0]
     for key in ORDER:
         st = state["docs"].get(key)
@@ -474,10 +490,10 @@ def cmd_report(args):
                     text += f.read()
             except FileNotFoundError:
                 pass
-        c = [0, 0] if key == NEEDS else [text.count("확인 필요"), text.count("소유 문서 미작성")]
+        c = [0, 0] if key == NEEDS else [text.count("기록 없음") + text.count("미정"), text.count("소유 문서 미작성")]
         tot = [tot[0] + c[0], tot[1] + c[1]]
         print(f"| {page_name(key)} | {st.get('status', '')} | {c[0]} | {c[1]} | {st.get('note', '')} |")
-    print(f"REPORT 확인필요={tot[0]} 미작성참조={tot[1]}")
+    print(f"REPORT 기록없음={tot[0]} 미작성참조={tot[1]}")
 
 
 def cmd_init(args):

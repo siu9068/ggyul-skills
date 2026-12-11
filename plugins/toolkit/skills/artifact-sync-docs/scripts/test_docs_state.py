@@ -50,7 +50,7 @@ with tempfile.TemporaryDirectory() as root:
     head = p["head"]
     for k in ds.KEYS:
         f = f"{ds.page_id(k)}-01.dc.html"
-        cell = '<td data-doc-status="08">미작성</td>' if k == "00" else "확인 필요 소유 문서 미작성 확인 필요"
+        cell = '<td data-doc-status="08">미작성</td>' if k == "00" else "기록 없음 소유 문서 미작성 미정"
         open(os.path.join(proj, f), "w").write(cell)
         rc, out = run(root, "record", "--doc", k, "--status", "자체 승인", "--commit", head,
                       "--sources", "src/api.ts" if k == "08" else "",
@@ -122,12 +122,13 @@ with tempfile.TemporaryDirectory() as root:
     assert rc == 0 and out.strip().endswith("CHECK PASS 04 problems=0"), out
     bad = head + ('<h2 id="FN-002">x</h2><h2 id="S-1">x</h2><span data-n="1"></span><span data-n="2"></span><li data-desc="1"></li>'
                   '<a href="u#artboard-d02-01">FN-009</a><a href="u#artboard-nope">FN-001</a><a href="u#page-d08">08</a>'
-                  '<td>입력 (필수)</td><p>로그인한다. 목록으로 간다.</p><td>supersecretvalue123</td></x-dc>')
+                  '<td>입력 (필수)</td><p>로그인한다. 목록으로 간다.</p><td>supersecretvalue123</td>'
+                  '<th>참조됨</th><td><code>apps/web/src/app/login/page.tsx</code></td><th>요청자</th><th>관련 이슈와 PR</th><td>리뷰 기록을 조회하지 못함</td></x-dc>')
     open(os.path.join(proj, "d04-01.dc.html"), "w").write(bad)
     open(os.path.join(root, "prev.txt"), "w").write('id="SCR-001"\nid="S-OLD"\n')
     rc, out = run(root, "check", "--doc", "04", "--files", "d04-01.dc.html", "--prev", os.path.join(root, "prev.txt"))
     rules = [l.split()[1] for l in out.splitlines() if l.startswith("FAIL ")]
-    assert rc == 1 and sorted(set(rules)) == ["ID변경", "ID형식", "괄호", "남의ID", "링크", "번호짝", "서술형", "시크릿"], out
+    assert rc == 1 and sorted(set(rules)) == sorted(["ID변경", "ID형식", "괄호", "남의ID", "링크", "번호짝", "가독성", "서술형", "시크릿", "코드위치", "공식문서"]), out
     assert rules.count("링크") == 3 and rules.count("ID변경") == 2, out  # 대상 id 없음, 보드 없음, 페이지 없음 / SCR-001, S-OLD
     # 05: 04의 화면마다 시안 보드
     open(os.path.join(proj, "d04-01.dc.html"), "w").write(good.replace("</div>", '</div><h2 id="SCR-002">b</h2>'))
