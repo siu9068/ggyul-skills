@@ -5,7 +5,7 @@ description: >-
   켜면 동작, API, 데이터 모델, 화면, 설정이 바뀐 작업의 커밋 전에 project-docs-update를 부르고 갱신된 문서를 같은 커밋에 넣는다는 규칙이 들어간다.
   끄면 그 절만 지운다. 쓰기 전에 넣을 문구를 보여 주고 확인을 받는다.
   트리거: "/project-docs-setup", "코드 바꿀 때마다 문서도 같이 업데이트되게 세팅해줘", "문서 자동 갱신 꺼줘", "기능 수정하면 프로젝트 문서 갱신하도록 규칙 넣어줘".
-  문서를 만들거나 다시 쓰는 요청, 생성 범위(개발 문서만, CSV 포함)를 고르는 요청은 이 스킬이 아니라 project-docs다. 이 스킬은 문서를 한 장도 쓰지 않는다. Do NOT use for: 문서 내용 갱신 자체(project-docs-update), 결함 이력 기록(change-history),
+  문서를 만들거나 다시 쓰는 요청, 생성 범위(개발 문서만, CSV 포함)를 고르는 요청은 이 스킬이 아니라 project-docs다. 이 스킬은 문서를 한 장도 쓰지 않는다. Do NOT use for: 문서 내용 갱신 자체(project-docs-update), 문서 버전 나누기(project-docs-version), 결함 이력 기록(change-history),
   CLAUDE.md 코드베이스 요약 작성(init), 에이전트 기억 체계 설치(project-memory-init), git hook이나 CI 설정.
 argument-hint: "[on|off]"
 allowed-tools:

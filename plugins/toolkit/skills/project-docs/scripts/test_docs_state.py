@@ -63,7 +63,8 @@ with tempfile.TemporaryDirectory() as root:
     rc, out = run(root, "init", "--scope", "all")
     assert rc == 0 and "INIT OK" in out and os.path.isdir(proj), out
     st = json.load(open(state_file))
-    assert st == {"version": 1, "dir": "docs/project-docs", "scope": "all", "auto_update": False, "docs": {}}, st
+    assert st == {"version": None, "since": None, "since_tag": None, "dir": "docs/project-docs", "scope": "all",
+                  "auto_update": False, "versions": [], "docs": {}}, st
     assert not os.path.exists(os.path.join(root, ".artifact"))
 
     # 처음: 43개 전부, 1차와 2차가 같다
@@ -71,6 +72,7 @@ with tempfile.TemporaryDirectory() as root:
     assert last == "PLAN 43 pass2=43", last
     assert p["pass1"][0] == [1, ["00"]] and p["pass1"][-1] == [13, ["V14", "V15-REV"]]
     assert p["base_commit"] is None and p["changed_files"] == []
+    assert p["version"] is None and p["since"] is None and p["since_tag"] is None
     w = dict((x[0], x[1]) for x in p["pass1"])
     assert w[3][-1] == "15" and w[5] == ["03", "16", "22"] and w[6][:4] == ["04", "14", "17", "19"], w
 
@@ -89,13 +91,14 @@ with tempfile.TemporaryDirectory() as root:
     head = p["head"]
     for k in ds.KEYS:
         f = f"{ds.page_id(k)}-01.dc.html"
-        cell = '<td data-doc-status="08">미작성</td>' if k == "00" else "기록 없음 소유 문서 미작성 미정"
+        cell = '<td data-doc-status="08">미작성</td><td data-doc-version>초안</td>' if k == "00" else "기록 없음 소유 문서 미작성 미정"
         write(os.path.join(proj, f), cell)
         rc, out = run(root, "record", "--doc", k, "--status", "자체 승인", "--commit", head,
                       "--sources", {"08": "src/api.ts", "23": "src/job.ts"}.get(k, ""),
                       "--boards", json.dumps([{"file": f, "title": k, "h": 900}]))
         assert rc == 0, out
     assert plan(root)[1] == "PLAN 0 pass2=0"
+    assert not any("version" in d for d in json.load(open(state_file))["docs"].values())  # 버전 없이 기록하면 버전 칸이 없다
 
     # 08의 근거 경로가 바뀌면 08과 그 사용처만 다시 쓴다. 2차에는 00이 들어간다
     write(os.path.join(root, "src/api.ts"), "b")
@@ -147,9 +150,9 @@ with tempfile.TemporaryDirectory() as root:
     # 작성 상태 칸과 집계. scope dev면 V 문서가 집계에서 빠진다
     run(root, "record", "--doc", "08", "--status", "검토 실패", "--note", "링크 2건")
     assert run(root, "stamp")[1].strip() == "STAMP OK cells=1"
-    assert "검토 실패: 링크 2건</td>" in open(os.path.join(proj, "d00-01.dc.html")).read()
+    assert "검토 실패: 링크 2건</td><td data-doc-version>초안</td>" in open(os.path.join(proj, "d00-01.dc.html")).read()  # 버전 칸은 그대로
     out = run(root, "report")[1]
-    assert "| 08 API 명세서 | 검토 실패 | 2 | 1 | 링크 2건 |" in out, out
+    assert out.startswith("| 문서 |") and "| 08 API 명세서 | 검토 실패 | 2 | 1 | 링크 2건 |" in out, out
     assert "| V05 설계 검토 기록 |" in out and "| 25 릴리스 노트 |" in out
     run(root, "config", "--scope", "dev")
     out = run(root, "report")[1]
@@ -174,6 +177,88 @@ with tempfile.TemporaryDirectory() as root:
     write(os.path.join(proj, "canvas.json"), "{")
     assert run(root, "lint")[0] == 1
 
+
+# 버전 체크포인트: init --version, 동결, 새 버전 계획, 버전 칸, 동결본 거부, 인덱스 링크
+with tempfile.TemporaryDirectory() as root:
+    out_dir = os.path.join(root, "docs/project-docs")
+    proj = os.path.join(out_dir, "project")
+    state_file = os.path.join(out_dir, "docs-state.json")
+    head = git_repo(root)
+    rc, out = run(root, "init", "--scope", "dev", "--version", "v1")
+    assert rc == 0 and out.strip().endswith("version=v1"), out
+    st = json.load(open(state_file))
+    assert st["version"] == "v1" and st["since"] == head and st["versions"] == [], st
+    for k in DEV:
+        f = f"{ds.page_id(k)}-01.dc.html"
+        cell = '<td data-doc-status="08">미작성</td>' if k == "00" else ""
+        write(os.path.join(proj, f), cell + '<table><tr><td data-doc-version>v1</td></tr></table>')
+        run(root, "record", "--doc", k, "--status", "자체 승인", "--commit", head, "--boards", json.dumps([{"file": f, "title": k, "h": 900}]))
+    assert json.load(open(state_file))["docs"]["08"]["version"] == "v1"
+    p, last = plan(root)
+    assert last == "PLAN 0 pass2=0" and p["version"] == "v1" and p["since"] == head, (last, p)
+    run(root, "canvas")
+    with contextlib.redirect_stdout(io.StringIO()):
+        assert build_html.main(["--out", out_dir]) == 0
+    rc, out = run(root, "checkpoint")
+    assert rc == 0 and out.strip() == f"CHECKPOINT OK frozen=v1 dir=versions/v1 current=v2 since={head[:7]}", out
+    v1 = os.path.join(out_dir, "versions/v1")
+    assert os.path.isfile(os.path.join(v1, "project/d08-01.dc.html")) and os.path.isfile(os.path.join(v1, "html/index.html"))
+    fz = json.load(open(os.path.join(v1, "docs-state.json")))
+    assert fz["frozen"] is True and fz["version"] == "v1" and "versions" in fz and not fz["versions"], fz
+    st = json.load(open(state_file))
+    assert st["version"] == "v2" and st["since"] == head and st["since_tag"] is None and "frozen" not in st, st
+    assert st["versions"] == [{"version": "v1", "since": head, "until": head, "until_tag": None,
+                               "date": st["versions"][0]["date"], "dir": "versions/v1"}], st["versions"]
+    # 같은 이름으로 다시 하거나 동결 폴더가 이미 있으면 실패하고 아무것도 바꾸지 않는다
+    before = open(state_file).read()
+    assert run(root, "checkpoint", "--version", "v2")[0] == 2
+    assert run(root, "checkpoint", "--version", "v1")[0] == 2
+    os.makedirs(os.path.join(out_dir, "versions/v2"))
+    rc, out = run(root, "checkpoint")
+    assert rc == 2 and "덮어쓰지 않는다" in out and os.listdir(os.path.join(out_dir, "versions/v2")) == [], out
+    os.rmdir(os.path.join(out_dir, "versions/v2"))
+    assert open(state_file).read() == before
+    assert run(root, "config")[1].strip().endswith("version=v2")
+    # 새 버전 계획: 00, 09, 10, 11, 25만 "버전 시작", 사용처로 번지지 않는다
+    p, last = plan(root)
+    assert p["why"] == {k: "버전 시작" for k in ("00", "09", "10", "11", "25")} and last == "PLAN 5 pass2=5", (p["why"], last)
+    assert p["version"] == "v2" and p["since"] == head
+    # stamp: 모든 보드의 버전 칸을 v2로
+    rc, out = run(root, "stamp")
+    assert rc == 0 and out.strip() == f"STAMP OK cells=1 versions={len(DEV)}", out
+    assert "<td data-doc-version>v2</td>" in open(os.path.join(proj, "d08-01.dc.html")).read()
+    assert "<td data-doc-version>v1</td>" in open(os.path.join(v1, "project/d08-01.dc.html")).read()  # 동결본은 그대로
+    for k in ("00", "09", "10", "11", "25"):
+        run(root, "record", "--doc", k, "--status", "자체 승인")
+    assert plan(root)[1] == "PLAN 0 pass2=0"
+    assert run(root, "report")[1].splitlines()[0] == f"버전: v2 (since {head[:7]}, 이전: v1)"
+    # 동결본은 고치지 않는다
+    for argv in (["record", "--doc", "08", "--status", "자체 승인"], ["plan"], ["stamp"], ["canvas"], ["check", "--doc", "08"], ["checkpoint"]):
+        rc, out = run(root, "--out", "docs/project-docs/versions/v1", *argv)
+        assert rc == 2 and "동결된 버전은 고치지 않는다" in out, (argv, out)
+    with contextlib.redirect_stdout(io.StringIO()):
+        assert build_html.main(["--out", v1]) == 2
+        assert build_html.main(["--out", out_dir]) == 0
+    idx = open(os.path.join(out_dir, "html/index.html"), encoding="utf-8").read()
+    assert '현재 버전 v2, 이전 버전: <a href="../versions/v1/html/index.html">v1</a>' in idx, idx
+    idx1 = open(os.path.join(v1, "html/index.html"), encoding="utf-8").read()
+    assert '<p class="pd-ver">현재 버전 v1</p>' in idx1 and "versions/" not in idx1, idx1  # 동결 때 복사한 그대로
+
+# 버전 없는 세트에 checkpoint: v1으로 동결하고 v2로 잇는다. --at 태그는 since_tag와 until_tag가 된다
+with tempfile.TemporaryDirectory() as root:
+    out_dir = os.path.join(root, "docs/project-docs")
+    head = git_repo(root)
+    sh(root, "git", "tag", "r1")
+    write(os.path.join(root, "src/api.ts"), "b")
+    commit(root, "api")
+    run(root, "init", "--scope", "dev")
+    assert run(root, "checkpoint", "--at", "nope")[0] == 2
+    rc, out = run(root, "checkpoint", "--at", "r1")
+    assert rc == 0 and out.strip() == f"CHECKPOINT OK frozen=v1 dir=versions/v1 current=v2 since={head[:7]}", out
+    st = json.load(open(os.path.join(out_dir, "docs-state.json")))
+    assert st["version"] == "v2" and st["since_tag"] == "r1" and st["versions"][0]["until_tag"] == "r1" and st["versions"][0]["since"] is None, st
+    assert os.path.isdir(os.path.join(out_dir, "versions/v1/project")) and not os.path.exists(os.path.join(out_dir, "versions/v1/html"))
+    assert run(root, "report")[1].splitlines()[0] == f"버전: v2 (since {head[:7]}, 이전: v1)"
 
 # ID 형식: 명세 표의 새 ID가 그 소유 문서의 형식에만 맞는다
 for ex, owner in {"GOAL-001": "15", "KPI-001": "15", "NAV-001": "16", "UF-001": "17", "SEQ-001": "18", "STM-001": "19",
@@ -286,4 +371,5 @@ with tempfile.TemporaryDirectory() as out_dir:
     assert 'href="d00.html#artboard-d00-02"' in open(os.path.join(out_dir, "html/d02.html"), encoding="utf-8").read()
     idx = open(os.path.join(out_dir, "html/index.html"), encoding="utf-8").read()
     assert idx.index('href="d00.html"') < idx.index('href="d02.html"') and "00 문서 맵" in idx
+assert ds.id_owner("DEP-V01") == "13" and ds.id_owner("SHOP-V01") == "00"
 print("ok")

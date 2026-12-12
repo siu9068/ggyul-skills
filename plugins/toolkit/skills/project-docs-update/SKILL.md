@@ -6,7 +6,7 @@ description: >-
   릴리스 노트와 결함 및 변경 이력은 change-history 기록이 있으면 그것을 근거로 갱신한다. 묻지 않고 끝까지 진행하고 커밋하지 않는다.
   트리거: "/project-docs-update", "기능 바꿨으니 프로젝트 문서 갱신해줘", "이번 버그 픽스 문서에 반영", "코드 변경분만 문서 업데이트",
   프로젝트 CLAUDE.md의 "프로젝트 문서 갱신 (project-docs)" 규칙에 따라 커밋 직전.
-  문서가 아직 없거나 전체 재작성이면 project-docs 경유. Do NOT use for: 자동 갱신 규칙 켜고 끄기(project-docs-setup), 결함 이력 한 건 기록(change-history),
+  문서가 아직 없거나 전체 재작성이면 project-docs 경유. Do NOT use for: 자동 갱신 규칙 켜고 끄기(project-docs-setup), 문서 버전 나누기(project-docs-version), 결함 이력 한 건 기록(change-history),
   Claude Design 캔버스 문서 갱신(artifact-sync-docs), README나 CHANGELOG 작성, 리팩터링이나 테스트만 바꾼 커밋.
 argument-hint: "[--since <커밋>] [--only 키,키]"
 allowed-tools:
@@ -57,6 +57,9 @@ DS plan --only 08,18           # 사용자가 문서를 지목했을 때
 3. `DS check --doc <키> --prev TMP/ids-<키>.txt`. `CHECK FAIL`이면 FAIL 줄을 같은 작성 서브에이전트에게 SendMessage로 돌려보낸다.
 4. 검토 서브에이전트를 따로 띄운다. 지시문은 "[갱신 검토]"이고 JSON의 `changed`에 적힌 보드만 넘긴다. `REVIEW FAIL`이면 지적을 작성자에게 돌려보낸다.
 5. 고치는 기회는 3과 4를 합쳐 두 번이다. 통과하면 `DS record --doc <키> --status "자체 승인"`, 못 하면 `--status "검토 실패" --note "<남은 지적>"`.
+
+이유가 "근거 문서 재작성: X, Y"뿐인 문서는 띄우기 전에 X, Y의 결과를 본다. 모두 `unchanged`였으면 서브에이전트를 띄우지 않고 `DS record --doc <키> --status "<지금 상태>" --commit <HEAD>`만 한다.
+근거 문서가 실제로 바뀌지 않았는데 뒤 문서를 모두 다시 보면 변경 하나에 문서 전체를 다시 읽게 된다.
 
 갱신은 기존 ID를 바꾸지 않는다. 코드에서 사라진 항목은 ID를 남기고 "삭제됨"으로 적는다. 다이어그램이 있는 보드는 다이어그램과 표를 함께 맞춘다.
 

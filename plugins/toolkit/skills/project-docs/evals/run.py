@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILLS = os.path.dirname(os.path.dirname(HERE))
 PLUGINS = os.path.dirname(os.path.dirname(SKILLS))
-SET = {"project-docs", "project-docs-update", "project-docs-setup"}
+SET = {"project-docs", "project-docs-update", "project-docs-setup", "project-docs-version"}
 FIELD = sorted(SET | {"artifact-sync-docs", "artifact-sync", "change-history", "onboarding-atlas",
                       "project-memory-init", "backlog-creator", "skill-ops"})
 SKIP = re.compile(r"^(superpowers:|ponytail:|task-observer$|using-superpowers$)")

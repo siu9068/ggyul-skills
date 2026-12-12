@@ -3,19 +3,23 @@
 
 공통 옵션: --root <레포> (기본 .), --out <출력 폴더> (기본 <root>/docs/project-docs, 상대 경로는 root 기준)
 상태 파일: <out>/docs-state.json
-  {"version": 1, "dir": "docs/project-docs", "scope": "dev"|"all", "auto_update": bool,
-   "docs": {"<문서 키>": {"page", "status", "commit", "sources", "boards", "note"}}}
+  {"version": null|"v1", "since": SHA|null, "since_tag": 태그|null, "dir": "docs/project-docs", "scope": "dev"|"all",
+   "auto_update": bool, "versions": [{"version", "since", "until", "until_tag", "date", "dir"}],
+   "docs": {"<문서 키>": {"page", "status", "commit", "sources", "boards", "note", "version"}}}
+  version이 null이면 버전 관리를 하지 않는다. <out>/versions/<버전>/은 동결본이고 그 상태 파일에는 "frozen": true가 있다.
 보드 파일: <out>/project/<file>
 변경 감지는 작업 트리 기준이다: git diff <기준 커밋> (HEAD 인자 없이) + untracked 파일.
 
 명령
-  init   --scope dev|all [--auto-update yes|no]  상태 파일과 project/를 만든다 (있으면 scope와 auto_update만 바꾼다)
+  init   --scope dev|all [--auto-update yes|no] [--version v1]  상태 파일과 project/를 만든다 (있으면 scope와 auto_update만 바꾼다)
+                                 --version을 주면 버전 관리를 켜고 since=HEAD
   config [--scope dev|all] [--auto-update yes|no] 값을 바꾸고 현재 값을 출력한다
+  checkpoint [--version v2] [--at 커밋|태그]  현재 세트를 versions/<버전>/에 동결하고 새 버전으로 잇는다
   plan   [--only K,K | --all | --since SHA]  이번에 쓸 문서를 웨이브별로 낸다. 1차와 2차 목록, 문서별 이유, changed_files.
                                  scope가 dev면 V 문서를 뺀다. --since는 그 커밋 뒤 바뀐 경로와 sources가 겹치는 문서만 낸다
-  record --doc K --status S [--commit SHA] [--sources a,b] [--boards JSON] [--note T] [--page ID]
+  record --doc K --status S [--commit SHA] [--sources a,b] [--boards JSON] [--note T] [--page ID] [--version V]
   canvas [--title T]             상태의 보드 목록으로 project/canvas.json의 페이지와 보드 자리를 맞춘다
-  stamp                          00 문서 맵의 data-doc-status 칸에 작성 상태를 적는다
+  stamp                          00 문서 맵의 data-doc-status 칸에 작성 상태를, 버전 관리 중이면 모든 보드의 data-doc-version 칸에 현재 버전을 적는다
   deps                           00 문서 맵에 넣을 근거와 사용처 관계 표
   report                         문서별 작성 상태, "기록 없음" 수, "소유 문서 미작성" 수 표
   check  --doc K [--prev F] [--files a,b]  검토 기준 가운데 기계로 볼 수 있는 것: ID 형식, 남의 ID 정의, 기존 ID 유지, 링크 대상,
@@ -28,6 +32,7 @@ import datetime
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from html.parser import HTMLParser
@@ -86,6 +91,7 @@ DONE = {"자체 승인", "기존"}
 HISTORY = "docs/history/changes.md"  # change-history 스킬의 기록. 10과 25의 기본 근거
 HISTORY_DOCS = {"10", "25"}  # 이 상태가 아니면 다음 실행에서 다시 쓴다
 GAP = 80
+VERSION_DOCS = {"00", "09", "10", "11", "25"}  # 새 버전을 시작하면 다시 쓰는 문서. 이력 문서는 새 버전 시작 이후 기록만 쓴다
 
 # 문서가 정의하는 ID의 형식. references/docs.md "ID 소유 규칙" 표와 같은 값이다(test_docs_state.py가 맞는지 본다).
 # RAW: 릴리스 태그, 커밋, 이슈 번호, PR 번호처럼 원본 번호를 그대로 쓰는 문서라 형식이 다른 id를 허용한다.
@@ -144,6 +150,19 @@ def load(out):
             return json.load(f)
     except FileNotFoundError:
         raise Fail("상태 파일 없음. init --scope dev|all 먼저")
+
+
+def live(out):
+    """고칠 상태. 동결본이면 거부한다."""
+    state = load(out)
+    if state.get("frozen"):
+        raise Fail("동결된 버전은 고치지 않는다")
+    return state
+
+
+def cur_version(state):
+    v = state.get("version")
+    return v if isinstance(v, str) else None  # 예전 상태 파일의 "version": 1은 스키마 번호였다. 버전 관리 안 함으로 본다
 
 
 def save(out, state):
@@ -207,11 +226,12 @@ def reason(root, proj, key, st, target):
 
 
 def cmd_plan(args):
-    state = load(args.out)
+    state = live(args.out)
     proj = project_dir(args.out)
     target, tag = target_commit(args.root)
     docs = [d for d in DOCS if in_scope(state, d[0])]
-    why = {}
+    ver = cur_version(state)
+    why, vstart = {}, set()
     if args.only:
         for k in (x.strip() for x in args.only.split(",")):
             if k not in KEYS:
@@ -230,8 +250,13 @@ def cmd_plan(args):
                 why[k] = "근거 경로 변경: " + ", ".join(ch[:3])
     else:
         for k, _, _, deps in docs:  # 웨이브 순서라 근거 문서가 먼저 판정된다
-            r = "전체 재작성" if args.all else reason(args.root, proj, k, state["docs"].get(k), target)
-            up = [d for d in deps if d in why]
+            st = state["docs"].get(k)
+            r = "전체 재작성" if args.all else reason(args.root, proj, k, st, target)
+            if ver and k in VERSION_DOCS and st and st.get("version") != ver:
+                # 다른 이유가 있어도 버전 시작을 앞에 붙인다. 작성자가 이전 버전 기록을 빼야 하는지 이 글자로 안다
+                r = "버전 시작" + (", " + r if r else "")
+                vstart.add(k)
+            up = [d for d in deps if d in why and d not in vstart]  # 버전 시작은 사용처로 번지지 않는다
             if r or up:
                 why[k] = r or "근거 문서 재작성: " + ", ".join(up)
     second = set(why)
@@ -243,6 +268,7 @@ def cmd_plan(args):
     outdir = os.path.relpath(args.out, args.root).replace(os.sep, "/") + "/"
     files = [f for f in (changed(args.root, base) or []) if not f.startswith(outdir)] if base else []  # 산출물 자신은 뺀다
     out = {"target_commit": target, "target_tag": tag, "head": git(args.root, "rev-parse", "HEAD"), "scope": state.get("scope"),
+           "version": ver, "since": state.get("since"), "since_tag": state.get("since_tag"),
            "pass1": [w for w in waves(why) if w[1]], "pass2": [w for w in waves(second) if w[1]], "why": why,
            "base_commit": base, "changed_files": files[:200]}
     print(json.dumps(out, ensure_ascii=False, indent=1))
@@ -257,7 +283,7 @@ def oldest(root, commits):
 
 
 def cmd_record(args):
-    state = load(args.out)
+    state = live(args.out)
     if args.doc not in KEYS + [NEEDS]:
         raise Fail(f"모르는 문서 키: {args.doc}")
     st = state["docs"].setdefault(args.doc, {"boards": [], "sources": []})
@@ -281,12 +307,14 @@ def cmd_record(args):
         st["boards"] = new
     if args.note is not None:  # --note 없이 기록하면 남은 지적 요약을 지우지 않는다
         st["note"] = args.note
+    if args.version or cur_version(state):
+        st["version"] = args.version or cur_version(state)
     save(args.out, state)
     print(f"RECORD OK {args.doc} {args.status}")
 
 
 def cmd_canvas(args):
-    state = load(args.out)
+    state = live(args.out)
     proj = project_dir(args.out)
     path = os.path.join(proj, "canvas.json")
     try:
@@ -332,11 +360,14 @@ def cmd_canvas(args):
 
 
 def cmd_stamp(args):
-    state = load(args.out)
+    state = live(args.out)
     proj = project_dir(args.out)
-    n = 0
-    for b in state["docs"].get("00", {}).get("boards", []):
-        p = os.path.join(proj, b["file"])
+    ver = cur_version(state)
+    map_files = {b["file"] for b in state["docs"].get("00", {}).get("boards", [])}
+    files = {b["file"] for d in state["docs"].values() for b in d.get("boards", [])} if ver else map_files
+    n = nv = 0
+    for file in sorted(files):
+        p = os.path.join(proj, file)
         if not os.path.isfile(p):
             continue
         with open(p, encoding="utf-8") as f:
@@ -349,17 +380,27 @@ def cmd_stamp(args):
             label = st.get("status", "미작성") + (f": {st['note']}" if st.get("note") else "")
             return m.group(1) + label + m.group(4)
 
-        new = re.sub(r'(<td\b[^>]*\bdata-doc-status="([^"]+)"[^>]*>)(.*?)(</td>)', put, text, flags=re.S)
+        def put_ver(m):
+            nonlocal nv
+            nv += 1
+            return m.group(1) + ver + m.group(3)
+
+        new = text
+        if file in map_files:
+            new = re.sub(r'(<td\b[^>]*\bdata-doc-status="([^"]+)"[^>]*>)(.*?)(</td>)', put, new, flags=re.S)
+        if ver:
+            new = re.sub(r'(<td\b[^>]*\bdata-doc-version\b[^>]*>)(.*?)(</td>)', put_ver, new, flags=re.S)
         if new != text:
             with open(p, "w", encoding="utf-8") as f:
                 f.write(new)
-    print(f"STAMP OK cells={n}")
+    print(f"STAMP OK cells={n}" + (f" versions={nv}" if ver else ""))
     return 0 if n else 1  # 0칸이면 00 문서 맵에 data-doc-status 칸이 없다는 뜻이다
 
 
 def id_owner(text):
     """ID 형식에 맞으면 그 소유 문서 키."""
-    for k, pats in ID_FMT.items():
+    # 문서 번호(00) 형식은 접두어가 자유라 DEP-V01 같은 다른 형식과도 맞는다. 다른 문서 형식을 먼저 본다
+    for k, pats in sorted(ID_FMT.items(), key=lambda kv: kv[0] == "00"):
         if pats and any(re.fullmatch(p, text) for p in pats):
             return k
     return None
@@ -479,7 +520,7 @@ def env_secrets(root):
 
 
 def cmd_check(args):
-    state = load(args.out)
+    state = live(args.out)
     proj = project_dir(args.out)
     key = args.doc
     st = dict(state["docs"].get(key) or {})
@@ -605,6 +646,11 @@ def cmd_deps(args):
 def cmd_report(args):
     state = load(args.out)
     proj = project_dir(args.out)
+    if cur_version(state):
+        since = f"since {state['since'][:7]}" if state.get("since") else ""
+        prev = "이전: " + ", ".join(v["version"] for v in state.get("versions", [])) if state.get("versions") else ""
+        extra = ", ".join(x for x in (since, prev) if x)
+        print(f"버전: {cur_version(state)}" + (f" ({extra})" if extra else ""))
     print("| 문서 | 작성 상태 | 기록 없음 | 소유 문서 미작성 | 사유 |\n|---|---|---|---|---|")
     tot = [0, 0]
     for key in (k for k in ORDER if in_scope(state, k)):
@@ -626,15 +672,24 @@ def cmd_report(args):
 
 
 def show(state):
-    print(f"CONFIG dir={state['dir']} scope={state['scope']} auto_update={'yes' if state['auto_update'] else 'no'}")
+    ver = cur_version(state)
+    print(f"CONFIG dir={state['dir']} scope={state['scope']} auto_update={'yes' if state['auto_update'] else 'no'}"
+          + (f" version={ver}" if ver else ""))
 
 
 def cmd_init(args):
     if os.path.exists(state_path(args.out)):
         state = load(args.out)  # 문서 기록은 그대로 두고 설정만 바꾼다
     else:
-        state = {"version": 1, "dir": os.path.relpath(args.out, args.root).replace(os.sep, "/"), "scope": args.scope,
-                 "auto_update": False, "docs": {}}
+        state = {"version": None, "since": None, "since_tag": None, "dir": os.path.relpath(args.out, args.root).replace(os.sep, "/"),
+                 "scope": args.scope, "auto_update": False, "versions": [], "docs": {}}
+    if args.version and args.version != cur_version(state):
+        if cur_version(state):
+            raise Fail(f"이미 {cur_version(state)} 버전을 쓰고 있다. 새 버전은 checkpoint로 시작한다")
+        head = git(args.root, "rev-parse", "HEAD")
+        if head is None:
+            raise Fail("HEAD 커밋을 찾지 못함")
+        state.update(version=args.version, since=head, since_tag=None)
     os.makedirs(project_dir(args.out), exist_ok=True)
     return cmd_config(args, state, "INIT OK")
 
@@ -649,6 +704,37 @@ def cmd_config(args, state=None, head="CONFIG OK"):
         save(args.out, state)
         print(head)
     show(state)
+
+
+def cmd_checkpoint(args):
+    """현재 세트를 versions/<버전>/에 복사해 동결하고, 현재 상태를 새 버전으로 잇는다."""
+    state = live(args.out)
+    frozen = cur_version(state) or "v1"
+    m = re.fullmatch(r"v(\d+)", frozen)
+    new = args.version or (f"v{int(m.group(1)) + 1}" if m else None)
+    if not new:
+        raise Fail(f"다음 버전 이름을 정하지 못함: {frozen}. --version으로 준다")
+    if new == frozen or new in {v["version"] for v in state.get("versions", [])}:
+        raise Fail(f"이미 쓴 버전 이름: {new}")
+    at = args.at or "HEAD"
+    until = git(args.root, "rev-parse", "--verify", "-q", at + "^{commit}")
+    if until is None:
+        raise Fail(f"커밋을 찾지 못함: {at}")
+    tag = args.at if args.at and git(args.root, "rev-parse", "--verify", "-q", "refs/tags/" + args.at) else None
+    rel = f"versions/{frozen}"
+    dest = os.path.join(args.out, rel)
+    if os.path.exists(dest):
+        raise Fail(f"{rel}가 이미 있다. 덮어쓰지 않는다")
+    os.makedirs(dest)
+    for d in ("project", "html", "md"):
+        if os.path.isdir(os.path.join(args.out, d)):
+            shutil.copytree(os.path.join(args.out, d), os.path.join(dest, d))
+    save(dest, dict(state, frozen=True))
+    state.setdefault("versions", []).append({"version": frozen, "since": state.get("since"), "until": until, "until_tag": tag,
+                                             "date": datetime.date.today().isoformat(), "dir": rel})
+    state.update(version=new, since=until, since_tag=tag)
+    save(args.out, state)
+    print(f"CHECKPOINT OK frozen={frozen} dir={rel} current={new} since={until[:7]}")
 
 
 SEG_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*$")
@@ -701,6 +787,8 @@ def main(argv=None):
         i = sub.add_parser(name)
         i.add_argument("--scope", choices=["dev", "all"], required=name == "init")
         i.add_argument("--auto-update", choices=["yes", "no"])
+        if name == "init":
+            i.add_argument("--version")
     p = sub.add_parser("plan")
     g = p.add_mutually_exclusive_group()
     g.add_argument("--only")
@@ -709,9 +797,12 @@ def main(argv=None):
     r = sub.add_parser("record")
     r.add_argument("--doc", required=True)
     r.add_argument("--status", required=True)
-    for opt in ("--commit", "--sources", "--boards", "--note", "--page"):
+    for opt in ("--commit", "--sources", "--boards", "--note", "--page", "--version"):
         r.add_argument(opt)
     sub.add_parser("canvas").add_argument("--title")
+    cp = sub.add_parser("checkpoint")
+    cp.add_argument("--version")
+    cp.add_argument("--at")
     sub.add_parser("stamp")
     sub.add_parser("report")
     sub.add_parser("deps")

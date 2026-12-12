@@ -8,7 +8,7 @@ description: >-
   시작할 때 범위(개발 문서만, CSV 포함 전체)와 기능 변경마다 문서를 함께 갱신하는 세팅 여부를 고른다. 다이어그램 위주로 가독성 있게, 서브에이전트가 쓰고 따로 검토한다.
   트리거: "/project-docs", "코드 기반으로 PRD부터 API 명세, ERD, 시퀀스 다이어그램까지 문서 세트 만들어줘", "개발 문서 일괄 생성",
   "CSV 밸리데이션 문서까지 docs 폴더에 만들어줘", "프로젝트 문서 전체 다시 써줘".
-  Do NOT use for: 변경분만 문서 반영(project-docs-update), 자동 갱신 켜고 끄기(project-docs-setup), Claude Design 캔버스에 문서 게시(artifact-sync-docs),
+  Do NOT use for: 변경분만 문서 반영(project-docs-update), 자동 갱신 켜고 끄기(project-docs-setup), 릴리스 시점에서 문서 버전 나누기(project-docs-version), Claude Design 캔버스에 문서 게시(artifact-sync-docs),
   신규 입사자용 온보딩 HTML 한 장(onboarding-atlas), 결함 이력 한 건 기록(change-history), 에픽과 스토리 분해(backlog-creator), README 작성.
 argument-hint: "[--scope dev|all] [--only 키,키] [--all] [--out 폴더]"
 allowed-tools:
@@ -58,17 +58,18 @@ allowed-tools:
 ## 1. 선택
 
 `OUT/docs-state.json`이 있으면 거기 적힌 범위와 자동 갱신 값을 쓰고 묻지 않는다. 인자로 `--scope`가 오면 그 값으로 바꾼다.
-상태 파일이 없으면 AskUserQuestion으로 두 가지를 한 번에 묻는다.
+상태 파일이 없으면 AskUserQuestion으로 세 가지를 한 번에 묻는다.
 
 | 질문 | 선택지 |
 |---|---|
 | 생성 범위 | 개발 문서만 (00~25와 제공받아야 하는 정보) / CSV 포함 전체 (V01~V15 더함) |
 | 자동 갱신 | 기능 추가, 수정, 버그 픽스 때마다 문서도 갱신하도록 세팅 / 세팅하지 않음 |
+| 문서 버전 | 버전 없이 하나의 세트로 계속 / v1부터 버전 관리 |
 
-비대화형 실행이면 묻지 않고 개발 문서만, 자동 갱신 없음으로 진행한다.
+비대화형 실행이면 묻지 않고 개발 문서만, 자동 갱신 없음, 버전 없음으로 진행한다.
 
 ```bash
-DS init --scope dev|all --auto-update yes|no
+DS init --scope dev|all --auto-update yes|no [--version v1]
 ```
 
 ## 2. 계획
@@ -139,6 +140,12 @@ DOCS OK 자체 승인 25, 검토 실패 1
 
 종료 줄은 `DOCS OK|PARTIAL|BLOCKED <요약>` 하나다. 보드와 html이 만들어졌으면 `OK`이고 검토 실패 수를 요약에 적는다.
 작성 실패가 있거나 마무리 명령이 실패했으면 `PARTIAL`, 시작하지 못했으면 `BLOCKED`다.
+
+## 버전
+
+버전 없이 쓰면 `OUT` 하나가 계속 갱신된다. 릴리스 같은 시점에서 세트를 끊고 싶으면 `project-docs-version`이 체크포인트를 둔다.
+체크포인트 뒤에는 `OUT`이 새 버전이고, 이전 버전은 `OUT/versions/<버전>/`에 동결돼 다시 고치지 않는다.
+버전을 쓰는 세트는 모든 문서 머리에 문서 버전 행이 있고, 09, 10, 11, 25는 그 버전 시작 이후 기록만 담는다.
 
 ## 다시 부를 때
 
