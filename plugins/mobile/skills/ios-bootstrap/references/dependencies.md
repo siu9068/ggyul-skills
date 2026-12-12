@@ -33,17 +33,12 @@ Switching globally needs `sudo xcode-select -s`. Exporting the env var for the s
 not, and it is what this skill does:
 
 ```bash
-export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+export DEVELOPER_DIR="<selected Xcode>/Contents/Developer"
 xcodebuild -version              # Xcode 26.5
 xcodebuild -checkFirstLaunchStatus || echo 'first launch pending: ask before xcodebuild -runFirstLaunch'
 ```
 
-All of this, the choice of Xcode included, applies only when `xcode-select -p` ends in
-`CommandLineTools`. A working xcode-select already names an Xcode; that is the user's choice,
-so export nothing and ask nothing. Only in the CommandLineTools case, with several Xcodes
-installed (`ls -d /Applications/Xcode*.app`), ask which one; non-interactively, take
-`/Applications/Xcode.app` if it is there, else the one with the highest `xcodebuild -version`,
-and name it in the `Plan:` line (SKILL.md phase 0).
+Use the phase 0 selection throughout. Name the selected Xcode in the plan.
 
 ### Simulator runtime
 

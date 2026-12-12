@@ -22,7 +22,7 @@ Three blocks, and nothing else in this file changes:
 }
 
 @theme inline {
-  /* the Tailwind mapping — touch only to add --font-* wiring */
+  /* the Tailwind mapping — include aliases for approved additions */
 }
 ```
 
@@ -92,8 +92,9 @@ export const fontVariables = `${fontSans.variable}`;
 - **No component edits.** If a button looks wrong after the tokens land, the
   token is wrong or the component was hardcoded. Fix the token; report the
   hardcoded component to `component-checker` rather than patching it here.
-- **No new token names.** Slots are shared vocabulary. A `--brand-blue-500`
-  invented here is invisible to every other skill and to the next developer.
+- Use the existing semantic slots. Add a proposed extension token only for a
+  state this project already renders, with approval, as in synthesis.md.
+  Keep its light, dark and theme aliases together.
 - **No layout, spacing utility, or component-structure changes.** This skill
   changes what things look like, not how screens are built.
 - **No `docs/design-system/` writes yet** — that's phase 7, after this phase's

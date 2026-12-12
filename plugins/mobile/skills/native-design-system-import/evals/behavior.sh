@@ -19,7 +19,7 @@
 #         GRADLE_USER_HOME (default ~/.gradle) is cloned per run into <out-dir>/gradle-home (its
 #         caches/, wrapper/ and gradle.properties, never daemon/), so this script's `./gradlew --stop`
 #         stops only daemons of this run, never those of a home others share.
-#         Needs claude, git, node, a JDK 17+, Xcode 26+, xcodegen.
+#         Needs claude, git, node, a project JDK, Xcode 26+, xcodegen.
 #         Builds for the simulator only: nothing here boots or shuts down a simulator or emulator.
 # Result: 47/47 on 2026-10-20 with Xcode 27.1 and JDK 21 (every TODO(macos) kept, no Mac app served).
 #         About $3.7 and $2.7 for the two runs.
@@ -35,7 +35,9 @@ NO_STALE="$(node -e 'const m=require(process.argv[1]); console.log(JSON.stringif
 mkdir -p "$1/box" && OUT="$(cd "$1" && pwd)"
 case "$OUT" in */scratchpad/*) echo "warning: $OUT is inside a session scratchpad; prefer \"\$(mktemp -d)/out\"" >&2 ;; esac
 BOX="$OUT/box"; A=apps/mobile/android; I=apps/mobile/ios
-export JAVA_HOME="${JAVA_HOME:-$(/usr/libexec/java_home -v 21 2>/dev/null)}"
+JDK_MAJOR=$(bash "$SKILL_DIR/../android-bootstrap/assets/run.sh" --resolve-jdk "$ANDROID_SEED/apps/mobile/android") || exit 2
+JAVA_HOME=$(bash "$SKILL_DIR/../android-bootstrap/assets/run.sh" --jdk-home "$JDK_MAJOR") || exit 2
+export JAVA_HOME
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 # A per-run Gradle home: an APFS clone (cp -c) of the shared one's caches and wrapper dists, so
 # nothing downloads again, and no daemon of another process can be reached from here.

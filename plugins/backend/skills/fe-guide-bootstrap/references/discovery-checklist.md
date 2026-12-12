@@ -68,7 +68,7 @@ includes the frontend's own commits floods the guide with changes the FE team al
 ## 4. Output
 
 The generated skill writes one timestamped HTML file per run
-(`<dir>/FE_GUIDE_YYYYMMDD-HHMM.html`), so guides accumulate rather than overwrite.
+(`<dir>/FE_GUIDE_YYYYMMDD-HHMMSS.html`), so guides accumulate rather than overwrite.
 
 | Field | Placeholder | Where to look |
 |---|---|---|
@@ -85,6 +85,8 @@ Gate 3 rather than letting a growing pile of untracked HTML clutter `git status`
 wants the history reviewable in PRs, leave it tracked; that is the user's call, not a default.
 
 ## 5. Greenfield fallback
+
+A new repo with no HEAD uses `git symbolic-ref --short HEAD` for the proposed base. Defer history checks and omit a release preset until a release branch exists.
 
 Fresh repo with one commit and no merge history: don't guess. Mark section 1 `assumed` and offer the
 common flows as options (`dev` → `main` gitflow-lite, or trunk-based on `main` alone), and mark

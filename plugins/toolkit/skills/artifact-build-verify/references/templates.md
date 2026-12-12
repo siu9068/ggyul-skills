@@ -11,7 +11,7 @@
 - ROOT: {ROOT}
 - 앱 루트: {앱 루트}
 - 확인할 화면: {출처 페이지 id와 그 페이지를 가리키는 R 번호 목록}
-- 검증 명령의 출처: {ROOT}/.claude/skills/{creator}/SKILL.md 와 그 references (없으면 .codex/skills/)
+- 검증 명령의 출처: {CREATOR_DIR}/SKILL.md와 그 references
 - 증거 폴더: {ROOT}/docs/artifact/{slug}/verify/r{N}/evidence/{platform}/
 
 ## 할 일
@@ -21,6 +21,7 @@
    backend는 그 서버에 R에 걸린 엔드포인트를 curl로 부르고 응답을 저장한다. web은
    ego-browser 스킬로 화면을 연다(먼저 `ego-browser skill`을 돌리고 그 출력을 따른다). android는 에뮬레이터에서
    `adb shell uiautomator dump`와 `adb exec-out screencap -p`, ios는 시뮬레이터에서 `xcrun simctl io booted screenshot`을 쓴다.
+   macos는 macos-screen-creator R2c에 따라 실제 Mac 앱 창과 진입 동작을 확인한다.
    creator 스킬에 화면 확인 레시피가 있으면 그것을 따른다.
 3. 확인할 화면마다 그 화면까지 실제로 이동해서 `shot-<페이지 id>.png`와 UI 덤프(있으면)를 남긴다. 상태가 여럿인
    화면(빈 상태, 에러)은 만들 수 있는 상태만 찍고, 만들 수 없는 상태는 이유를 적는다.

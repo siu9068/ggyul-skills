@@ -27,8 +27,16 @@ while [ $# -gt 0 ]; do
 done
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SCD="$TARGET/.claude/skills/android-screen-creator"
-CCD="$TARGET/.claude/skills/android-component-checker"
+skill_dir() {
+  local cl="$TARGET/.claude/skills/$1" co="$TARGET/.codex/skills/$1"
+  if [ -f "$cl/SKILL.md" ]; then
+    printf '%s\n' "$cl"
+  else
+    printf '%s\n' "$co"
+  fi
+}
+SCD="$(skill_dir android-screen-creator)"
+CCD="$(skill_dir android-component-checker)"
 SC="$SCD/SKILL.md"; CC="$CCD/SKILL.md"; CTX="$SCD/assets/codebase-context.md"
 DS="$TARGET/docs/design-system/mobile"
 TPL_DS="$HERE/../native-design-system-import/assets/template-design-system"
@@ -45,24 +53,28 @@ echo "== recipe checks against $TARGET =="
 # 1. both skills, valid frontmatter, at the repo root ------------------------------------------
 for f in "$SC" "$CC"; do
   n="$(basename "$(dirname "$f")")"
-  if [ ! -f "$f" ]; then bad "$n/SKILL.md exists at the repo root's .claude/skills"; continue; fi
+  if [ -f "$TARGET/.claude/skills/$n/SKILL.md" ] && [ -f "$TARGET/.codex/skills/$n/SKILL.md" ]; then
+    cmp -s "$TARGET/.claude/skills/$n/SKILL.md" "$TARGET/.codex/skills/$n/SKILL.md" ||
+      bad "$n has conflicting installs, preserve both and report"
+  fi
+  if [ ! -s "$f" ]; then bad "$n/SKILL.md empty or missing at the repo root"; continue; fi
+  grep -Eq '\{\{[A-Z][A-Z0-9_]*\}\}' "$f"
+  [ $? -eq 1 ]; check $? "$n/SKILL.md has no unfilled slots"
   python3 - "$f" "$n" <<'PY'
 import re, sys, yaml
 t = open(sys.argv[1]).read()
 m = re.match(r"^---\n(.*?)\n---\n", t, re.S)
-d = yaml.safe_load(m.group(1)) if m else {}
+d = (yaml.safe_load(m.group(1)) or {}) if m else {}
 desc = str(d.get("description", ""))
 sys.exit(0 if d.get("name") == sys.argv[2] and desc and "<" not in desc and ">" not in desc and len(desc) <= 1024 else 1)
 PY
   check $? "$n/SKILL.md frontmatter parses, name matches its folder, description under 1024 with no angle brackets"
 done
-[ -f "$SC" ] && [ -f "$CC" ] || { echo; echo "the pair is not installed; stopping."; exit 1; }
+[ -s "$SC" ] && [ -s "$CC" ] || { echo; echo "the pair is not installed; stopping."; exit 1; }
 [ -z "$(find "$TARGET/apps" -path '*/.claude/skills/android-*' 2>/dev/null | head -1)" ]
 check $? "no nested apps/*/.claude/skills copy (it would never load)"
 
 # 2. fully generated --------------------------------------------------------------------------
-LEFT="$(grep -RIl '{{' "$SCD" "$CCD" 2>/dev/null || true)"
-[ -z "$LEFT" ]; check $? "no {{PLACEHOLDER}} left in either skill" "still in: $(echo "$LEFT" | tr '\n' ' ')"
 TPLS="$(find "$SCD" "$CCD" -name '*.tpl' 2>/dev/null)"
 [ -z "$TPLS" ]; check $? "no .tpl left unrenamed" "$TPLS"
 for s in update-skill-context.sh scan-drift.sh; do
@@ -156,8 +168,12 @@ done
 # 4. the snapshot: exact command, runs, non-zero counts ---------------------------------------------
 grep -m1 'Immediate action' "$SC" | grep -qF 'run `bash .claude/skills/android-screen-creator/scripts/update-skill-context.sh` from the repo root'
 check $? "the Immediate action line is the one snapshot command, in one code span"
-( cd "$TARGET" && bash .claude/skills/android-screen-creator/scripts/update-skill-context.sh ) >/dev/null 2>&1
+FRESH=$(mktemp) || exit 1
+trap 'rm -f "$FRESH"' EXIT
+( cd "$TARGET" && SNAPSHOT_ROOT="$PWD" SNAPSHOT_OUT="$FRESH" bash "$SCD/scripts/update-skill-context.sh" ) >/dev/null 2>&1
 check $? "the snapshot runs clean from the repo root"
+cmp -s "$FRESH" "$CTX"
+check $? "installed snapshot equals a fresh run"
 [ -s "$CTX" ] && grep -q '^## 10\. Scale' "$CTX"; check $? "the snapshot wrote assets/codebase-context.md through section 10"
 ! grep -qF "$TARGET" "$CTX" 2>/dev/null; check $? "the tracked snapshot names no absolute path (it would differ per checkout)"
 row() { awk -F'|' -v k="$1" 'index($2, k) { gsub(/ /, "", $3); print $3 }' "$CTX" 2>/dev/null | head -1; }
@@ -173,12 +189,12 @@ else
 fi
 
 # 5. the drift scan honours its contract --------------------------------------------------------------
-DR="$(cd "$TARGET" && bash .claude/skills/android-screen-creator/scripts/scan-drift.sh 2>&1)"; DRC=$?
+DR="$(cd "$TARGET" && bash "$SCD/scripts/scan-drift.sh" 2>&1)"; DRC=$?
 [ "$DRC" -eq 0 ] && printf '%s\n' "$DR" | tail -1 | grep -qE '^# total [0-9]+$'
 check $? "scan-drift exits 0 and ends with '# total N'"
 printf '%s\n' "$DR" | { grep -v '^# ' || true; } | awk -F'\t' 'NF && (NF != 3 || $2 !~ /:[0-9]+$/) { b = 1 } END { exit b }'
 check $? "every finding is RULE<TAB>path:line<TAB>snippet"
-( cd "$TARGET" && bash .claude/skills/android-screen-creator/scripts/scan-drift.sh no/such/path ) >/dev/null 2>&1; [ $? -eq 2 ]
+( cd "$TARGET" && bash "$SCD/scripts/scan-drift.sh" no/such/path ) >/dev/null 2>&1; [ $? -eq 2 ]
 check $? "scan-drift exits 2 on a usage error"
 
 # 6. descriptions route correctly -------------------------------------------------------------------------
@@ -204,7 +220,7 @@ PTR_BAD="$(for h in 'Component structure & commonization' 'Design system & token
 [ -z "$PTR_BAD" ] && ! grep -qE '^\| *command *\| *declared *\| *observed' "$CC"
 check $? "the checker points at the creator's Appendix A sections instead of copying them (no second verify table)" \
   "port the template checker's Appendix A (pointers, no copied facts); unresolved: $(echo $PTR_BAD)"
-SEEN="$(cd "$TARGET" && bash -c '. .claude/skills/android-screen-creator/scripts/config.sh; printf "%s\n" "$SHARED_DIRS"' 2>/dev/null)"
+SEEN="$(cd "$TARGET" && bash -c '. "$1"; printf "%s\n" "$SHARED_DIRS"' _ "$SCD/scripts/config.sh" 2>/dev/null)"
 UNSEEN="$(awk '/^### Component structure/{f=1; next} f && /^### /{exit} f' "$SC" | grep -iE 'shared|domain-aware|design-system' \
   | grep -oE '`[A-Za-z0-9_./-]+/`' | tr -d '`' | sed 's|/$||' | sort -u | while read -r p; do
     # folders under these names are detected by config.sh once they exist

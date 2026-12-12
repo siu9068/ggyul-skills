@@ -85,7 +85,7 @@ These are the reasons this skill exists; each is handled in the phase noted.
 | 0 | Preflight, layout, inputs | `references/dependencies.md` | macOS host (or the files-only path noted), xcodegen, Xcode 26+ or the reduced ladder chosen, `Plan:` line composed |
 | 1 | Swift package + seed slice | `references/app.md` | `swift test` in `Packages/` green |
 | 2 | App target + project spec | `references/project.md` | `xcodegen generate` exits 0; `git check-ignore` confirms the `.xcodeproj` is ignored |
-| 3 | Env bridge | `references/config-env.md` | `Config/Local.xcconfig` written; Debug `API_BASE_URL` resolves to `http://localhost:<API_PORT>` (without Xcode: the file holds it, reported `partial`); no `.env*` under `MACOS_ROOT` |
+| 3 | Env bridge | `references/config-env.md` | `Config/Local.xcconfig` written; Debug `API_BASE_URL` resolves to `http://localhost:<API_PORT>` (without Xcode: the file holds it, reported `partial`); no app-local `.env*` in a monorepo |
 | 4 | Verify | `references/testing.md` | lint clean, build + entitlement check + test green (or the reduced ladder, with the gap reported) |
 
 Create one todo per phase so progress is visible and resumable.
@@ -96,16 +96,20 @@ Create one todo per phase so progress is visible and resumable.
 
 1. Toolchain. A macOS host is required: on any other host, write the files, skip phase 4,
    and say every check is unverified. Then:
-   - Xcode. If `xcode-select -p` ends in `CommandLineTools`, export
-     `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` and run the checks below in
-     that same command. Do not `sudo xcode-select -s`. `xcodebuild -version` must be 26 or
-     newer. `xcodebuild -checkFirstLaunchStatus` non-zero means `-runFirstLaunch` is
+   - Preserve explicit project toolchain pins. For new apps, check Apple's
+     [SDK matrix](https://developer.apple.com/support/xcode/) for the latest stable Xcode
+     compatible with the host and deployment target. Exclude previews and release candidates.
+     Match `xcodebuild -version` (minimum 26) and `xcrun --sdk macosx --show-sdk-version`.
+     Set `DEVELOPER_DIR=<chosen Xcode>/Contents/Developer` per command. Leave global settings
+     alone. If the release cannot be confirmed or is unavailable, use an older confirmed stable
+     installation only with explicit approval and report the version.
+   - `xcodebuild -checkFirstLaunchStatus` non-zero means `-runFirstLaunch` is
      needed: a side effect that needs its own yes.
    - No Xcode at all: ask whether the user installs it first or accepts the reduced ladder
      (lint, package tests and an app typecheck on the Command Line Tools; no app build, no
      signature check, no hosted test). Record the answer; do not decide it silently.
    - `xcodegen --version`. Missing: offer `brew install xcodegen` (or
-     `mise use xcodegen@2.46.0`) and wait for a yes.
+     `mise use xcodegen@2.46.0`) and wait for a yes if the user has not approved it yet.
 2. Layout. Look before asking:
    - `pnpm-workspace.yaml` or `apps/` exists: **monorepo**, `MACOS_ROOT=apps/desktop/macos`.
      State it back instead of asking.
@@ -139,10 +143,9 @@ Create one todo per phase so progress is visible and resumable.
    to proceed, continue without waiting. The report's plan row quotes it.
 
 When `toolkit:project-setup` calls this skill it passes `ROOT`, `LAYOUT`, `MACOS_ROOT`, the
-app name and the bundle id, and says not to re-ask. Use them as given, skip steps 2 and 3
-(step 4 still composes the line), and treat the caller's approval as the confirmation for
-writing files. Still run step 1: installing xcodegen or choosing the reduced ladder is a
-separate yes the orchestrator could not have given.
+app name and the bundle id, and says not to re-ask. Use those inputs. Check for a resume and verify the toolchain.
+Compose the plan using the caller's approval for writing, any explicitly approved commands and
+the agreed verification level. Ask only for new decisions.
 
 Gate: macOS host (on any other host, the files-only path in step 1 instead), xcodegen
 present, the Xcode question answered, and the `Plan:` line composed.
@@ -208,7 +211,7 @@ Next:
 - optional: DEVELOPMENT_TEAM and CODE_SIGN_IDENTITY = Apple Development in Config/Local.xcconfig to sign local builds with a team
 - after every clone: scripts/sync-env.sh, then xcodegen generate
 - when API_PORT changes: scripts/sync-env.sh only (Local.xcconfig is read at build time)
-- export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer (only when xcode-select points at CommandLineTools)
+- export DEVELOPER_DIR=<selected Xcode>/Contents/Developer (when it differs from xcode-select)
 - <root script suggestions, such as "macos:gen">
 - <the Out of scope items that apply>
 - theme from references: mobile:native-design-system-import; screens: mobile:macos-screen-creator-bootstrap once, then macos-screen-creator; release: mobile:macos-release

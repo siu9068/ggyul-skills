@@ -27,8 +27,7 @@ Copy it verbatim and change one line: `Scope` is `apps/api/` in the monorepo and
 <!-- axum-api:start -->
 ## API conventions (Rust, axum + SeaORM)
 
-Scope: `apps/api/`. Paths below are relative to it. Add a domain with the
-`axum-domain-module` skill and a schema change with `axum-migration`.
+Scope: `apps/api/`. Paths below are relative to it. For new domains, use the repo’s `api-creator` if installed. Otherwise use `axum-domain-module` for scaffolding. Follow `axum-migration` for schema changes.
 
 ### Verify before calling a change done
 

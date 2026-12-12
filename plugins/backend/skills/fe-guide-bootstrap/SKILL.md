@@ -37,8 +37,11 @@ GATE 2  Confirm   → show the Profile, interview only the gaps (STOP-and-wait)
 GATE 3  Generate  → fill the template, write the skill, self-verify
 ```
 
-**Hard block:** write nothing under the target's `.claude/skills/` until Gate 2 is approved.
-Before that, only read and search.
+Before Gate 2 approval, only read and search. Check `fe-guide/SKILL.md` under both
+`.claude/skills/` and `.codex/skills/`. A nonempty skill with frontmatter `name: fe-guide`
+and no slots matching `\{\{[A-Z][A-Z0-9_]*\}\}` is installed. Other double braces are valid.
+During setup or repair, keep a working skill in either location and return its actual path.
+Report divergent copies or occupied links without replacing them.
 
 ---
 
@@ -78,16 +81,13 @@ tap, and include a one-line reason it's undetermined ("두 브랜치 이름이 �
 (`AskUserQuestion` in Claude Code), prefer it and batch up to 4 fields per call. Where it does
 not, ask the same numbered questions in plain text.
 
-If `<target>/.claude/skills/fe-guide/SKILL.md` already exists, this run is a regeneration — add one
-line to the recap saying the existing skill will be replaced ("기존 fe-guide 스킬을 교체합니다").
-Gate 3 then overwrites it whole; never merge old and new content. Regenerating over a stale or
-hardcoded variant is a normal use of this skill, but the user approves the replacement, not just
-the profile.
-
-Then show the fully-decided recap and ask for the go-ahead. "생성할까요?" is a question, not an
-approval — wait for the answer.
+Confirm only changes outside the scope already approved. For a partial install, repair
+missing files or unfilled slots in the selected directory. Preserve user edits. Replacing
+an existing skill requires explicit approval for that path. If approval is needed, show the
+recap and wait for it.
 
 **Non-interactive run** (subagent / cron / headless: no human is there to answer): don't block.
+Leave an existing skill unchanged unless replacement was explicitly authorized.
 Take the recommended default for each undetermined field, mark it `assumed`, and list every
 auto-decision in the Gate 3 report. Non-interactive means **no human is present**, not "this
 runtime has no `AskUserQuestion`". A runtime that lacks the tool but has a user in front of it is
@@ -97,7 +97,8 @@ interactive: ask in plain text and wait for the answer.
 
 ## GATE 3 — Generate
 
-1. Copy `assets/template/SKILL.md.tpl` to `<target>/.claude/skills/fe-guide/SKILL.md`. It ships
+1. For a new install, copy `assets/template/SKILL.md.tpl` to `<target>/.claude/skills/fe-guide/SKILL.md`.
+   Use the actual selected path for an approved repair or replacement. It ships
    as `.tpl` so the unfilled template is not itself discovered as a live skill (Codex registers
    every `SKILL.md` under a skill directory; Claude Code does not).
 2. Replace every `{{PLACEHOLDER}}` from the Profile. The full list, with what each one expects, is
@@ -111,19 +112,16 @@ interactive: ask in plain text and wait for the answer.
    the HTML skeleton's section headings and `.meta` labels, `<html lang>`, `<title>`, the Step 2
    table's headers, and the picklist prompt strings. The skill's own instruction prose stays as
    written; only the human-facing output strings move. This is the one field that isn't a
-   substitution, which is why it survives a `{{`-free check while still shipping a Korean-headed
+   substitution, which is why it survives a slot check while still shipping a Korean-headed
    guide to an English team.
 5. Delete the placeholder table itself from the generated file — it's build-time scaffolding, not
    runtime instruction.
-6. **Cross-runtime discovery** (skip unless another agent runs in this repo): Claude Code finds
-   the generated skill at `<target>/.claude/skills/`. Codex reads `<target>/.codex/skills/` and
-   never looks in `.claude/`, so on a repo where `.codex/` already exists or `codex` is on PATH,
-   point one at the other and a single copy serves both:
-   ```bash
-   mkdir -p .codex && ln -sfn ../.claude/skills .codex/skills
-   ```
-   Skip the step otherwise. Where symlinks are unavailable, copy the skill instead and say so in
-   the report, because a copy has to be refreshed on every re-run while a link does not.
+6. For a new `.claude` install when Codex is in use, keep an existing `.codex/skills` link intact. If it points
+   elsewhere or is broken, report it without changing it. If absent, create a link to
+   `../.claude/skills`. For an existing real directory, link only newly installed skill
+   directories from it to `../../.claude/skills/<name>`. Skip and report occupied paths
+   (including broken symlinks). Never force-replace anything. If symlinks are unavailable,
+   copy only to absent paths and report the independent copies.
 
 **Self-verify** before reporting:
 
@@ -135,11 +133,11 @@ interactive: ask in plain text and wait for the answer.
 - [ ] `description` is ≤ 1024 characters *after* substitution — the spec caps it there, and an
       over-limit description risks being dropped from the skill listing, which kills every trigger
       phrase at once. Count it, don't estimate it.
-- [ ] No `{{` remains anywhere in the generated file, and no `.tpl` file landed in
-      `<target>/.claude/skills/fe-guide/` — the entrypoint is `SKILL.md`, not `SKILL.md.tpl`.
-- [ ] Every git command in the generated skill runs clean in the target repo — actually run the
-      branch listing and the merge-commit listing and check they return sane rows. A picklist that
-      renders empty is the failure this step exists to catch.
+- [ ] No upper-case slots remain (`\{\{[A-Z][A-Z0-9_]*\}\}`). The selected directory contains
+      `SKILL.md` with no unrenamed `SKILL.md.tpl`.
+- [ ] Test branch and history commands against available commits. In an unborn repository
+      (`git rev-parse --verify HEAD` fails), record history checks as deferred until the first
+      commit. With no merges check the plain-commit fallback.
 - [ ] The FE-impact criteria name real directories that exist in the target.
 - [ ] No template-stack vocabulary leaked anywhere in the generated file — grep it for
       `controller|DTO|guard|TypeORM|Nest` (and the equivalents of whatever stack the template
@@ -154,7 +152,7 @@ interactive: ask in plain text and wait for the answer.
       just `<html lang>` and `<title>`. Checking only the two attributes passes a guide whose section
       headings are still in the template's language.
 - [ ] Placeholder parity both ways: every field in the discovery checklist appears in the generated
-      file, and every variation point in the generated file was actually decided. A `{{`-free check
+      file, and every variation point in the generated file was actually decided. A slot check
       only catches the half that was placeholdered in the first place.
 
 Report briefly: generated path, base/release branch and merge style it was tuned to, the diff scope,

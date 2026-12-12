@@ -123,7 +123,7 @@ Then generation is two steps, wired as a root `package.json` script:
 ```jsonc
 {
   "scripts": {
-    "codegen:api": "cd apps/api && uv run export-openapi > ../../packages/contracts/openapi.json && cd ../.. && pnpm dlx openapi-typescript packages/contracts/openapi.json -o packages/contracts/src/api.d.ts"
+    "codegen:api": "cd apps/api && uv run export-openapi > ../../packages/contracts/openapi.tmp.json && cd ../.. && pnpm dlx openapi-typescript packages/contracts/openapi.tmp.json -o packages/contracts/src/api.tmp.d.ts && mv packages/contracts/openapi.tmp.json packages/contracts/openapi.json && mv packages/contracts/src/api.tmp.d.ts packages/contracts/src/api.d.ts"
   }
 }
 ```

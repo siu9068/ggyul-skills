@@ -31,9 +31,10 @@ there are fewer** — and extract, so new tests match exactly:
 Tests are written to the installed major's idioms (`api-creator` Appendix A "Framework version +
 version-locked idioms"): never a newer major's API, never one this major removed.
 
-**Scope:** if the user names a file/domain, audit only that. **In a non-interactive run** (no human present to answer — headless, cron, subagent; a runtime without `AskUserQuestion` but with a user in front of it is interactive, ask in plain text) do not stop: take the
-default scope (the module the request names, or the feature under test), run the audit, and report;
-nothing is applied without a human. Otherwise confirm scope before proceeding.
+**Scope:** use the named file, feature or domain. Clarify ambiguous scope. Only edit tests
+when asked to add or improve them. In audit mode return findings without changes.
+Never edit production code as part of a test audit.
+
 **Respect this project's test bar (Appendix A "Coverage bar"):** audit and fill only the layers this
 project actually tests — do not add tests for layers it deliberately leaves untested.
 
@@ -55,30 +56,9 @@ return); edge cases (null/empty, boundary values, type coercion).
 
 ## Step 3 — Fill & report
 
-Six audit principles:
-- **Add what's missing** — tests for uncovered public methods / exception paths.
-- **Strengthen what's weak** — tighten tests with feeble assertions or unverified boundaries.
-- **Update what changed** — align tests to changed source signatures/logic.
-- **Flag dead tests** — mark tests referencing removed methods (delete only after developer confirms).
-- **Cut what cannot fail** — a test exists to protect business logic (api-creator §5.4 "Business-logic
-  rule"); one that passes with the logic broken is padding, whatever coverage it adds. The usual shapes:
-  a mock that returns a value the test then asserts on (mock-returns-mock), an is-defined / not-null check
-  as the only assertion, the same branch tested twice under two names, a private method tested directly,
-  a snapshot of an entire response that nobody reads. One line each —
-  `<file>:L<n>: <tag> <what>. <replacement>.` with the tag `delete:` (nothing replaces it) or `shrink:`
-  (same protection, fewer lines) — ranked biggest cut first, and end with `net: −<N> lines possible.`
-  A single smoke test or self-check is never a Cut; that is the minimum, not bloat.
-- **Keep the ledger** — `grep -rnE '(//|#|/\*) ?ponytail:' <scope>` (skip `node_modules`, `.venv`, build
-  output). Every marker `api-creator` left is a row: `<file>:<line>, <what>. ceiling: <limit>. upgrade:
-  <trigger>.` Two findings: a marker with **no trigger** (`no-trigger` — it will rot) and one whose
-  trigger **has been met** (the table it capped at ~5k rows now holds 40k) — that is work due now, not
-  later. Reads and reports; applies only what the developer picks.
-
-Gap report line: `covered: N | added: M | strengthened: K | updated: L | dead: J | cut: C (net −L lines)
-| deferred: D (E no-trigger, F trigger-met)`.
-
-If the whole audit finds nothing to add, strengthen, update, flag, cut, or upgrade, the report is one
-line — `Lean already. Ship.` — not an empty set of headings.
+Report uncovered behavior, weak assertions, obsolete tests and duplication by location.
+When authorized, add or strengthen tests for those gaps. Keep smoke tests and obtain approval
+before deleting existing tests. Report product issues separately. If no gaps exist, say so briefly.
 
 ### Query-shape testing (only if this project's data layer uses an ORM with raw/QueryBuilder queries)
 
@@ -86,8 +66,7 @@ line — `Lean already. Ship.` — not an empty set of headings.
 
 ## Step 4 — Verify
 
-Type check first ({{VERIFY_TYPECHECK}}), then run the tests ({{VERIFY_TEST}}). If anything fails, debug and
-fix — never hand off failing tests, and **no improvised debugging: root cause before any fix.** Reproduce
+Type check first ({{VERIFY_TYPECHECK}}), then run the tests ({{VERIFY_TEST}}). If a test fails, identify the cause and change only authorized tests. Report production issues. Reproduce
 (re-run and read the whole output; a failure that does not reproduce is a flake to isolate, not a pass),
 locate (start from your own diff; trace a bad value up to where it is produced), hypothesise one or two
 causes with the check that would settle the first, then verify and fix at that source — reverting a fix
@@ -106,9 +85,8 @@ edit, its full output was read, and the claim matches it. No output, no claim.
    per the top of this file.
 4. Emails use `@example.com`, URLs `example.com`. Build test data the way this project's existing tests
    build it — {{TEST_DATA_IDIOM}} — never a shape the repo does not use.
-5. An added or strengthened test is delivered only after it was **seen failing** against the broken or
-   absent logic (comment out the branch or flip the condition → run → must fail → restore → pass). A
-   test that has never failed is a `cut` candidate by Step 3's own rule.
+5. Demonstrate that a regression test catches the observed failure when reproducible.
+   For existing behavior, exercise meaningful boundaries without mutating product code.
 6. Test through the public API — do not test private/internal methods directly.
 7. One assertion concept per test; no multi-purpose test functions.
 8. Tests are isolated and order-independent — reset global state, clean up side effects in teardown.
@@ -116,9 +94,6 @@ edit, its full output was read, and the claim matches it. No output, no claim.
    error code, an enum, a status plus a response field, whichever Step 1 actually read off them. Prefer
    those over exact message strings, so message edits don't break tests; assert on a message only where
    the existing specs already do, and in their form. Do not import an assertion idiom the repo does not use.
-10. A `Cut` is applied as a deletion — if the replacement is longer than what it replaces, it was not a
-    Cut. A `Deferred` row whose trigger is met is applied as the upgrade the marker named, with the marker
-    removed in the same edit; a `no-trigger` row gets its trigger written in, never silently deleted.
 
 <!-- APPENDIX-A:START — project test conventions (source of truth). Rewrite from the confirmed recipe;
      delete subsections that do not apply (e.g. no ORM query-shape rules for a project without an ORM). -->

@@ -16,13 +16,12 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # scripts/ -> screen-creator/ -> skills/ -> .claude/ -> project root
-# `pwd -P`, not `pwd`: the logical form echoes how the caller arrived (/var vs /private/var on
-# macOS), and this path is written into the committed snapshot — two runs then differ for no reason.
+PRINT_ONLY=false
+if [ "${1:-}" = --stdout ]; then PRINT_ONLY=true; fi
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd -P)"
 OUTPUT="$SCRIPT_DIR/../assets/codebase-context.md"
 
 cd "$PROJECT_ROOT"
-mkdir -p "$(dirname "$OUTPUT")"
 
 TMP="$(mktemp)"
 trap 'rm -f "$TMP"' EXIT
@@ -87,7 +86,7 @@ scan() { find "$SRC" -type f "$@" \
   echo "# Frontend context (auto-generated — do not edit by hand)"
   echo
   echo "> This context replaces L0 (route + component inventory), so no full-repo exploration is needed."
-  echo "> Project root: \`$PROJECT_ROOT\`  ·  web app: \`$WEB_ROOT\`  ·  source: \`$SRC\`"
+  echo "> Project root: \`.\`  ·  web app: \`$WEB_ROOT\`  ·  source: \`$SRC\`"
   echo
   echo "> **This file is the authority on counts.** Any number written into a skill's Appendix A —"
   echo "> inventory, capability, \"the largest file is N lines\" — was measured when that skill was"
@@ -283,8 +282,9 @@ SCREENS_N="n/a — routes are declared in code, count them from the router setup
   # under src/atomics/ (ui/ for the vendored kit, components/ for house) and deliberately never creates
   # src/components/, so without this entry a freshly bootstrapped repo reports "0 shared" for a tree
   # that is entirely shared components.
-  for base in "$SRC/components" "$SRC/ui" "$SRC/atomics" "$SRC/lib/ui" "$SRC/lib/components" \
-              "$WEB_ROOT/../../packages/ui/src"; do
+  bases=("$SRC/components" "$SRC/ui" "$SRC/atomics" "$SRC/lib/ui" "$SRC/lib/components")
+  if [ "$WEB_ROOT" != . ]; then bases+=("packages/ui/src"); fi
+  for base in "${bases[@]}"; do
     [ -d "$base" ] || continue
     FOUND="$(find "$base" -type f \( -name '*.tsx' -o -name '*.ts' \) \
       -not -name '*.test.*' -not -name '*.spec.*' -not -name 'index.ts' \
@@ -324,8 +324,12 @@ SCREENS_N="n/a — routes are declared in code, count them from the router setup
   TOTAL_C="$(printf '%s' "$COMPONENT_FILES" | grep -c . || true)"
   if [ "${TOTAL_C:-0}" -gt 0 ]; then
     SHARED_C="$(awk -F'|' '/^\| `/ { gsub(/ /,"",$4); if ($4+0 >= 2) n++ } END { print n+0 }' "$TMP")"
-    echo "**$SHARED_C of $TOTAL_C** shared components have 2+ call sites today."
-    [ "$SHARED_C" -eq 0 ] && echo "> Nothing clears the promotion bar yet, so the reuse rule is forward-looking rather than a check against existing duplication."
+    if [ "$TOTAL_C" -gt "$CAP_COMPONENTS" ]; then
+      echo "**$SHARED_C of the first $CAP_COMPONENTS** have 2+ call sites ($TOTAL_C components total)."
+    else
+      echo "**$SHARED_C of $TOTAL_C** shared components have 2+ call sites today."
+      [ "$SHARED_C" -eq 0 ] && echo "> Nothing clears the promotion bar yet."
+    fi
     echo
   fi
 } >> "$TMP"
@@ -383,19 +387,23 @@ SCREENS_N="n/a — routes are declared in code, count them from the router setup
   # grep each candidate directly — piping into xargs with an empty list makes grep read stdin and hang
   TOKEN_FILES="$(scan \( -name '*.css' -o -name '*.scss' \) 2>/dev/null \
     | while read -r c; do grep -qs -e '@theme' -e '^[[:space:]]*--[a-z]' "$c" 2>/dev/null && echo "$c"; done \
-    | cap "$CAP_TOKEN_FILES" | grep -v '^…and ' || true)"
+    | sort | cap "$CAP_TOKEN_FILES" || true)"
+  printf '%s\n' "$TOKEN_FILES" | grep '^…and ' || true
+  TOKEN_FILES="$(printf '%s\n' "$TOKEN_FILES" | grep -v '^…and ' || true)"
   CONFIGS="$(ls "$WEB_ROOT"/tailwind.config.* "$WEB_ROOT"/components.json 2>/dev/null || true)"
   # Only files that DECLARE tokens are sources. docs/design-system/*.md documents them and used to be
   # listed here too, which read as "the docs are a token source" — they are not; Appendix A points at them.
   if [ -n "$TOKEN_FILES$CONFIGS" ]; then
     echo "Sources:"
     echo
-    for f in $TOKEN_FILES $CONFIGS; do echo "- \`${f#./}\`"; done
+    printf '%s\n' "$TOKEN_FILES" "$CONFIGS" | while IFS= read -r f; do
+      [ -z "$f" ] || echo "- \`${f#./}\`"
+    done
     echo
     echo "Custom properties defined:"
     echo
     echo '```'
-    for f in $TOKEN_FILES; do
+    printf '%s\n' "$TOKEN_FILES" | while IFS= read -r f; do
       # Match *declarations* only: `--name:` at a line/block/statement start. A bare
       # `--[a-zA-Z0-9-]*` also matches CSS comment rules (`/* ---- Brand ---- */`) and names
       # merely mentioned in prose comments, which land in the list as `----` and `--brand-`.
@@ -500,8 +508,9 @@ SCREENS_N="n/a — routes are declared in code, count them from the router setup
 {
   echo "## 8. Config & run scripts"
   echo
+  if [ "$WEB_ROOT" != . ] && [ -f .env.example ]; then echo '- `.env.example`'; fi
   for f in next.config.mjs next.config.js next.config.ts vite.config.ts vite.config.js \
-           remix.config.js react-router.config.ts tsconfig.json vitest.config.ts \
+           remix.config.js react-router.config.ts tsconfig.json vitest.config.ts vitest.config.mts \
            playwright.config.ts eslint.config.mjs .eslintrc.json biome.json .env.example; do
     [ -f "$WEB_ROOT/$f" ] && echo "- \`$WEB_ROOT/$f\`"
   done
@@ -542,15 +551,14 @@ SCREENS_N="n/a — routes are declared in code, count them from the router setup
 {
   echo "## 9. Scale"
   echo
-  COMPONENTS_N="$(awk -F'|' '/^\| `/ { n++ } END { print n+0 }' "$TMP")"
   BIGGEST="$(scan \( -name '*.tsx' -o -name '*.ts' \) -not -name '*.test.*' 2>/dev/null \
     | while read -r f; do echo "$(wc -l < "$f" | tr -d ' ') ${f#./}"; done | sort -rn | head -1 || true)"
   echo "| metric | value |"
   echo "|--------|-------|"
-  echo "| shared components | $COMPONENTS_N |"
+  echo "| shared components | $TOTAL_C |"
   echo "| screens (page files only — layouts, loading/error files and API handlers are not counted) | $SCREENS_N |"
   echo "| largest source file | ${BIGGEST:-unknown} |"
-  echo "| source files | $(scan \( -name '*.ts' -o -name '*.tsx' \) 2>/dev/null | grep -c . || echo 0) |"
+  echo "| source files | $(scan \( -name '*.ts' -o -name '*.tsx' \) 2>/dev/null | grep -c . || true) |"
   echo
   echo "_Compare these to the counts a skill's Appendix A recorded at generation time. If they differ,"
   echo "that appendix's measured lines — inventory, capability, \"not applicable yet\" verdicts — are"
@@ -560,5 +568,10 @@ SCREENS_N="n/a — routes are declared in code, count them from the router setup
   echo
 } >> "$TMP"
 
+if "$PRINT_ONLY"; then
+  cat "$TMP"
+  exit 0
+fi
+mkdir -p "$(dirname "$OUTPUT")"
 mv "$TMP" "$OUTPUT"
 echo "✅ context written: $OUTPUT ($(wc -l < "$OUTPUT" | tr -d ' ') lines)"

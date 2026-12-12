@@ -76,7 +76,7 @@ default-members = [".", "migration"]
 name = "api"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.100"   # RUST_STABLE's minor from phase 0, the newest stable Rust
+rust-version = "<RUST_MAJOR_MINOR>"   # RUST_STABLE's minor from phase 0, the newest stable Rust
 publish = false
 ```
 
@@ -87,7 +87,7 @@ publish = false
 name = "migration"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.100"   # RUST_STABLE's minor from phase 0, the newest stable Rust
+rust-version = "<RUST_MAJOR_MINOR>"   # RUST_STABLE's minor from phase 0, the newest stable Rust
 publish = false
 
 [lib]

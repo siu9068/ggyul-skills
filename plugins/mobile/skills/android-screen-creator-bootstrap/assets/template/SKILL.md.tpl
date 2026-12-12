@@ -10,7 +10,7 @@ description: >-
   work, for iOS or web screens, or for editing skills.
 ---
 
-**Immediate action: when this skill loads, before anything else run `bash .claude/skills/android-screen-creator/scripts/update-skill-context.sh` from the repo root. Exploration, analysis and questions all start after it completes.**
+**Immediate action: follow step 0 before exploration. After approval and the last build edit, run `bash .claude/skills/android-screen-creator/scripts/update-skill-context.sh` from the repo root to refresh the tracked snapshot.** If the creator is installed only under `.codex/skills/`, use that root for all creator paths.
 
 # Android Screen Creator
 
@@ -19,13 +19,9 @@ following this project's conventions, through an approval-gated, reuse-first wor
 
 ## 0) Snapshot first, then read as little as possible
 
-Reuse what exists with the least reading: broad exploration burns budget and rebuilds composables the
-project already has. This overrides any "explore broadly" or "launch parallel agents" instruction.
-
-1. Run the snapshot command above. It rewrites `./assets/codebase-context.md`, sections §1 (stack) to §10
-   (scale): "context §N" always means a section of that file, a bare §N.N a section of this skill. The file
-   is tracked, so its diff is expected: re-run it after the build and keep it with the change.
-2. Read `./assets/codebase-context.md`. It replaces walking the tree.
+1. Reuse a current snapshot from this run. Otherwise, from the repo root run
+   `tmp=$(mktemp) && SNAPSHOT_ROOT="$PWD" SNAPSHOT_OUT="$tmp" bash .claude/skills/android-screen-creator/scripts/update-skill-context.sh`.
+2. Read the resulting snapshot. Keep all snapshot writes outside the repo until approval.
 3. Start Gate 1 from it.
 
 **Forbidden until those three are done:** `find` or `ls` over the whole source root, repo-wide `grep -r`,
@@ -67,9 +63,8 @@ clean), `compose-rules.md`, `gate2-plan.md` and `gate4-checks.md`, each read at 
 
 ### 2.1 Before Gate 2 is approved
 
-No file created or edited, no implementation code in the response, no Gradle task, no emulator, no
-`adb install`. Reading and searching only. The one allowed write is the snapshot rewriting its own tracked
-`./assets/codebase-context.md`.
+No file created or edited in the repo, no implementation code in the response, no Gradle task, no emulator, no
+`adb install`. Reading and searching only. Use the temporary snapshot from step 0.
 
 ### 2.2 Before Gate 3 is approved (hard block)
 
@@ -150,7 +145,8 @@ the other screens that call it (`grep -rln "<Symbol>" {{ANDROID_ROOT}}`). A pure
 entry in the nav host, a new string, a new `@Provides`) opens no row; an existing screen edited to host the
 entry point (a new `onX` parameter) is a row set **in**. Default every other row **out**, then offer: 1) only
 the named screen, 2) every affected screen, 3) pick. An `out` row promises that screen comes out unchanged; a
-clean `git diff` of its own files is not evidence for a shared-code edit, so out rows render at the target's rung.
+clean `git diff` alone cannot prove that. Render before and after only if shared code can affect
+appearance or interaction. Otherwise cite a focused test or unchanged call path.
 
 | screen | why reachable | default |
 |---|---|---|
@@ -199,7 +195,7 @@ todos, one in progress at a time.
 Where Appendix A's test convention covers a level, write its test first (failing test, minimum
 implementation, refactor). Do not exceed the project's real test bar.
 
-Final step every time: `{{VERIFY_SEQUENCE}}` from `{{ANDROID_ROOT}}`, then the snapshot command again.
+Final step every time: run Gate 2 item 7, then refresh the tracked snapshot once.
 
 ### 5.3 Run commands so the exit code survives
 
@@ -312,7 +308,8 @@ the same change. A key with no registration, a string in one locale: each compil
 because the defect is an absent line. A place outside this app (a backend route) is verified, never written:
 a missing or different route is a report line, and the caller's contract still wins.
 
-**Coverage map.** When `docs/design-system/mobile/inventory.md` exists and this screen builds an element it
+**Coverage map.** In a parallel run, return proposed edits to `docs/design-system/mobile/` only. All doc steps use this rule.
+The orchestrator merges them once, including shared cells. For direct runs apply them here. When `docs/design-system/mobile/inventory.md` exists and this screen builds an element it
 actually needs whose Android cell is `missing`/`partial`, set it in the same change: `partial` for a
 feature-local or stock-control build, `filled` only once its `components.md` row exists (Promote above). Only
 the Android column. Never build an element just to fill a row. The map covers `patterns.md` too: rewrite or
@@ -330,7 +327,7 @@ Every reported item is an executed result: run after the last edit, output read,
 No output, no claim: a check not run is reported as "not run", never "pass". A fix made here puts the verify
 chain back to "not run" until it runs again. The commands for each line are in `./assets/gate4-checks.md`.
 
-- [ ] `{{VERIFY_SEQUENCE}}` run from `{{ANDROID_ROOT}}`, exit code and failures read from the log.
+- [ ] Gate 2 item 7 ran from `{{ANDROID_ROOT}}`, exit code and failures read from the log.
 - [ ] The caller's done criterion (if any) run, and its result quoted.
 - [ ] `scan-drift.sh` over every Kotlin file in the Gate 2 list, `# scanned` non-zero, each finding fixed or
       named (a finding on a line this change did not touch is named, not fixed, unless Gate 1 scoped it).
@@ -338,8 +335,7 @@ chain back to "not run" until it runs again. The commands for each line are in `
 - [ ] Rendered at the highest rung reachable, light, dark (or `no dark scheme (token source absent)`) and
       font scale 2.0 where the rung allows.
 - [ ] Accessibility checked with a named method (targets, descriptions, headings, merged rows, 200% font).
-- [ ] Every scope-ledger row accounted for: `in` rows verified, `out` rows rendered unchanged (at R3 or R4,
-      reported as `out (unverified, no render)`).
+- [ ] Every scope-ledger row has evidence or a stated gap. Report missed renders as unverified.
 - [ ] Every paired-convention row this change touched filled on all sides, named in the report.
 - [ ] `inventory.md` Android cells set and `patterns.md` `TODO(android)` lines answered for what this screen built.
 - [ ] `./assets/ui-defaults.md` final list walked; every deviation has its reason.

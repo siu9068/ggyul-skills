@@ -4,7 +4,7 @@
 
 ```dockerfile
 # syntax=docker/dockerfile:1
-FROM ghcr.io/astral-sh/uv:python3.15-trixie-slim AS builder
+FROM ghcr.io/astral-sh/uv:python<PY>-trixie-slim AS builder
 
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
@@ -25,7 +25,7 @@ COPY . /app
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev
 
 
-FROM python:3.15-slim-trixie AS runtime
+FROM python:<PY>-slim-trixie AS runtime
 
 RUN groupadd --system app && useradd --system --gid app --home-dir /app app
 
@@ -45,17 +45,14 @@ CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${API_PORT:-9999}"]
 ```
 
 **The two stages must agree on the Python minor version and on the Debian release.** Both
-take `PY` from phase 0 (`3.15` here): `uv:python<PY>-trixie-slim` in the builder and
+take `PY` from phase 0: `uv:python<PY>-trixie-slim` in the builder and
 `python:<PY>-slim-trixie` in the runtime. The virtualenv copied between them contains
 compiled artifacts and hardcoded interpreter paths, so a 3.15 venv on a 3.14 runtime fails
 at import with a `ModuleNotFoundError` for a package that is visibly present on disk, and
 wheels built against one glibc can fail to load on an older one. Change one, change both.
 
-Check that both tags exist before writing them: `docker manifest inspect <image:tag>`. The
-uv image is not published for every Debian release of every Python:
-`uv:python3.15-bookworm-slim` does not exist while `uv:python3.15-trixie-slim` does
-(measured 2026-12-01). If `PY` has no uv image yet, step `PY` down one minor everywhere
-(phase 0 lists the five places) and say so in the report.
+Check that both tags exist before writing them: `docker manifest inspect <image:tag>`. If a tag
+is missing, report it. Obtain approval before selecting a different minor for both stages.
 
 `UV_COMPILE_BYTECODE=1` pays a few seconds at build time to precompile `.pyc` files,
 which removes the compile-on-first-import stall from the container's cold start —
@@ -215,10 +212,22 @@ alongside yours, and no host port is bound twice.
   `env_file: .env` fails `docker compose config` outright (`env file …/.env not found`)
   whenever the file is missing, so no `:-default` can keep a fresh clone or CI clean.
   The long form needs Docker Compose ≥ 2.24.
-- Every `${VAR}` has a `:-default`, so **with `.env` moved aside** `docker compose config`
-  exits 0 and prints no "variable is not set" warning. Running `config` against a
-  populated `.env` passes either way and proves nothing. Run it as
-  `mv .env .env.bak; docker compose config >/dev/null; mv .env.bak .env`.
+- Use `:-default` for every interpolated variable.
+
+Check interpolation defaults from the repo root without changing `.env` or inheriting application variables.
+Require exit 0 and no unset-variable warnings. For external includes or required relative files,
+report the limitation of the isolated check. Verify the real merged services separately.
+
+```bash
+(
+  set -e
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  cp docker-compose.yml "$tmp/"
+  cd "$tmp"
+  env -i PATH="$PATH" HOME="$HOME" docker compose config >/dev/null
+)
+```
 
 Only run `docker compose up` if the user has agreed — it binds host ports and creates
 a named volume.

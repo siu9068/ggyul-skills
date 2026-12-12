@@ -29,8 +29,7 @@ code blocks under them.
 <!-- nestjs-api:start -->
 ## API conventions (NestJS, Fastify + TypeORM)
 
-Scope: `apps/api/`. Paths below are relative to it, and `pnpm` commands run from it. Add a
-domain with the `nestjs-domain-module` skill and a schema change with `nestjs-migration`.
+Scope: `apps/api/`. Paths below are relative to it, and `pnpm` commands run from it. For new domains, use the repo’s `api-creator` if installed. Otherwise use `nestjs-domain-module` for scaffolding. Follow `nestjs-migration` for schema changes.
 
 ### Verify before calling a change done
 

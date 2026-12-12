@@ -31,9 +31,9 @@ and that file's default with no recorded reason is a finding).
 
 ## Step 0: Refresh context
 
-Run `bash .claude/skills/ios-screen-creator/scripts/update-skill-context.sh` from the repo root (the
-sibling's snapshot; this skill ships no script of its own), then read
-`.claude/skills/ios-screen-creator/assets/codebase-context.md`.
+Reuse a current snapshot from this run. Otherwise, from the repo root run
+`tmp=$(mktemp) && SNAPSHOT_OUT="$tmp" bash .claude/skills/ios-screen-creator/scripts/update-skill-context.sh`.
+Read the temporary output. Keep audits read-only. If the creator is installed only under `.codex/skills/`, use that root for all creator paths.
 
 Two reconciliations before detecting anything:
 
@@ -139,13 +139,13 @@ If the audit finds nothing, the report is one line: `Lean already. Ship.`
 For each approved fix:
 
 1. **In order, all inside the one approved fix:** change or create the component, migrate every call
-   site, verify (step 3, then step 4), then delete the old one. A promotion that leaves a copy behind is
+   site, then delete the old one before final verification. A promotion that leaves a copy behind is
    worse than none.
 2. A promotion into DesignSystem may need the feature target to depend on it (`Package.swift`) and a new
    `#Preview` with disabled, dark and accessibility-size variants (the sibling's quality rules).
 3. Run `{{VERIFY_TYPECHECK}}` after each fix, not once at the end; a rename that breaks 20 files is easier
    to unwind immediately.
-4. Then the full chain, every command runnable from the repo root: {{VERIFY_SEQUENCE}}
+4. After all approved edits and deletions run the full chain once, from the sibling creator's Gate 2 item 7.
 5. Re-run the drift scan over the touched files.
 6. **A fix that came from `docs/design-system/mobile/migration.md` sets its row's Status in the
    `## iOS` section to `applied` (with the change) in the same edit.** A row the user declined becomes
@@ -186,10 +186,6 @@ editing during a pure consolidation means behaviour moved: stop and check.
 ### Design tokens
 
 {{DESIGN_TOKEN_RULES}}
-
-### Verify commands
-
-{{VERIFY_SEQUENCE}}
 
 ### Forbidden patterns / house rules
 

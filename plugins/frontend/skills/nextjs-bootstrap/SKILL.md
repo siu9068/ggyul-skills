@@ -1,8 +1,8 @@
 ---
 name: nextjs-bootstrap
 description: >-
-  Bootstraps a new Next.js frontend from scratch on the house convention: Next.js 16 (App
-  Router) + React 19 + TypeScript(strict), Tailwind v4 + shadcn/ui under `atomics/`, TanStack
+  Bootstraps a new Next.js frontend from scratch on the house convention: Next.js (App
+  Router) + React + TypeScript(strict), Tailwind v4 + shadcn/ui under `atomics/`, TanStack
   Query + Zustand, one typed `apiClient` singleton against a separate API server, Vitest contract
   tests, Docker/compose. Standalone, or `apps/web` in a pnpm workspace monorepo when `apps/api`
   from nestjs-bootstrap already exists, sharing `packages/contracts`. Use when the user
@@ -56,18 +56,18 @@ detail these references don't cover — they are its distilled, executable form.
 
 | # | Phase | Reference | Gate |
 |---|-------|-----------|------|
-| 0 | Preflight + **layout choice** | — | host node on the latest LTS major (`NODE_LTS`) or newer, pnpm present, `WEB_ROOT` agreed (standalone `.` vs `apps/web`) |
+| 0 | Preflight + **layout choice** | — | Node meets the resolved project version, pnpm present, `WEB_ROOT` agreed (standalone `.` vs `apps/web`) |
 | 1 | Scaffold + workspace wiring | `references/scaffold.md` | app dir has `src/` + `@/*` alias; monorepo: workspace resolves, `packages/contracts` present |
 | 2 | Dependencies | `references/dependencies.md` | `pnpm install` exits 0, single react version, no excluded package installed |
 | 3 | Build config | `references/build-config.md` | tsconfig(+include order) · next.config(turbopack svgr) · svg.d.ts · eslint · prettier · scripts; `pnpm typecheck` exits 0 |
 | 4 | Styling · assets · fonts | `references/styling.md` | one `src/styles/globals.css`; `components.json` house aliases; a primitive lands in `src/atomics/ui/` |
 | 5 | App shell | `references/app-shell.md` | one root layout, `(auth)`/`(app)` groups, `Providers`, error/loading/not-found |
 | 6 | Client state (Zustand) | `references/state.md` | authStore is memory-only — nothing persists `accessToken` |
-| 7 | API layer + session bootstrap + env | `references/api-layer.md` | single `apiClient` export, `ApiError`, single-flight refresh, `(app)` gated on `bootstrapped`, `WEB_PORT`/`NEXT_PUBLIC_*` appended to the **repo-root** `.env.example` (no `apps/web/.env*`) |
+| 7 | API layer + session bootstrap + env | `references/api-layer.md` | single `apiClient` export, `ApiError`, single-flight refresh, `(app)` gated on `bootstrapped` if seeded, `WEB_PORT`/`NEXT_PUBLIC_*` appended to the **repo-root** `.env.example` (no `apps/web/.env*`) |
 | 8 | Test setup | `references/testing.md` | `vitest run` picks up config (0 tests is fine here) |
-| 9 | First feature (auth seed) | `references/first-feature.md` | `api/auth/{types,index}.ts` + tests green, thin login page, form validates via the request schema |
+| 9 | First feature (skip for a bare skeleton) | `references/first-feature.md` | `api/auth/{types,index}.ts` + tests green, thin login page, form validates via the request schema |
 | 10 | Infra | `references/infra.md` | root `docker-compose.yml` (merged, not clobbered) + Dockerfile(+debug) + root `.dockerignore`; `<WEB_ROOT>/public/.gitkeep` exists (the Dockerfile COPYs `public/` and `create-next-app --empty` never creates it); every `NEXT_PUBLIC_*` is a build `ARG` |
-| 11 | Verify | — | typecheck + lint + test + build all pass, `pnpm dev` serves `/login`, `docker compose config` clean |
+| 11 | Verify | — | typecheck + lint + test + build all pass, `pnpm dev` serves `/` and, with the auth seed, `/login`, `docker compose config` clean |
 
 Create one todo per phase so progress is visible and resumable.
 
@@ -75,24 +75,18 @@ Create one todo per phase so progress is visible and resumable.
 
 **0 · Preflight + layout choice.** This is the branch everything else hangs off.
 
-1. Toolchain: `node -v` and `pnpm -v`. The scaffold targets the **latest LTS major of Node**,
-   resolved now and not from memory, because the answer moves every October:
+1. Check `node -v` and `pnpm -v`. Respect explicit user choices and existing runtime,
+   package manager and framework pins. Reuse the chain's `NODE_LTS` when supplied.
+   Otherwise resolve the latest Node LTS for a new project from the official release
+   index at execution time. Use the newest stable release only for SDKs without LTS.
    ```bash
-   NODE_LTS=$(node -e 'fetch("https://nodejs.org/dist/index.json").then(r=>r.json()).then(d=>console.log(parseInt(d.find(v=>v.lts).version.slice(1))))' 2>/dev/null || echo 26)
+   NODE_LTS=$(node -e 'fetch("https://nodejs.org/dist/index.json").then(r=>{if(!r.ok) throw Error(r.status);return r.json()}).then(d=>{const v=d.find(v=>v.lts);if(!v) throw Error("No LTS found");console.log(parseInt(v.version.slice(1)))})')
    ```
-   (`26` is the offline fallback: Node 26 "Lithium", LTS since 2026-10-28. Next 16's own minimum is
-   20.9.) Three places take this value, and every `26` in the references stands for it:
-   `engines.node` (`>=26`, scaffold.md), every Dockerfile `FROM node:26-alpine` (infra.md) and
-   `@types/node@^26` (scaffold.md). The host's `node -v` major has to be `NODE_LTS` or newer: the
-   build and test gates run on the host's Node, and a pass on an older major proves nothing about
-   the runtime the project pins (pnpm only prints `Unsupported engine` on every command and
-   carries on). On an older host, stop and ask the user to install it with
-   their version manager (`nvm install --lts`, `fnm install --lts`); do not switch their default
-   Node yourself. A repo that already pins `engines.node` keeps its pin (a backend bootstrap wrote
-   it): report it when it sits below `NODE_LTS` and leave raising it to the user. TS: this convention
-   runs **`typescript@^6`** (6.0.3 today, where the phase 2 peer check lands it), *not* TS 7. TS 7 passes `next build` and typecheck on
-   Next ≥ 16.2.11, but `eslint-config-next` loads `typescript-eslint`, which **throws at require
-   time** on TS 7 — so the lint gate in phases 3 and 11 cannot pass at all (dependencies.md).
+   If resolution fails or the output is not a positive integer, report it and stop before writing. Never guess a release or
+   switch the user's default Node. Use the selected major for `engines.node`,
+   `@types/node` and Docker images. Verify with the selected runtime. A newer non-LTS major does not satisfy the LTS choice.
+   For new dependencies use current compatible stable versions and check peer ranges
+   (dependencies.md). Version-specific examples describe tested combinations only.
 2. Look at the target directory before asking anything:
    - `apps/api/` or `pnpm-workspace.yaml` exists → **recommend `apps/web`** and
      confirm. The two apps then share `packages/contracts`, which is the whole
@@ -122,8 +116,8 @@ suggestion the next run tries to enact. Gate: `WEB_ROOT/package.json` +
 **2 · Dependencies.** Read `references/dependencies.md`. Add the runtime bundle
 (`@tanstack/react-query zustand zod`) and devDeps (`vitest`, `@svgr/webpack`,
 prettier). shadcn's runtime companions arrive with its init in phase 4 — don't
-pre-install them by hand. Versions follow one rule: install the newest, then
-`pnpm peers check` names what has to step down (today `typescript` to `^6`). Gate: install exits 0,
+pre-install them by hand. Keep existing pins. For new dependencies install the newest stable version, then
+`pnpm peers check` names what has to step down. Gate: install exits 0,
 `pnpm why react` shows one version and the peer check finds no issues in the web app. *Fallback:* on a resolver error, stop — every later phase compiles
 against these.
 
@@ -170,13 +164,13 @@ wraps children in, and `.env.example`. Phase order matters here — the store ha
 no imports, the client imports the store, the gate imports the client. Gate:
 `apiClient` is the only network entry point exported (no `apiGet`/`apiPost`
 siblings), `refreshPromise` is module-shared, `(app)` renders nothing until
-`bootstrapped`.
+`bootstrapped`. For a bare skeleton, leave the shell ungated until a login route exists.
 
 **8 · Test setup.** Read `references/testing.md`. `vitest.config.mts` with the `@`
 alias, `environment: "node"`, `include: ["src/**/*.test.ts"]`. Gate: `pnpm test`
 runs and reports (zero tests is fine — phase 9 fills them).
 
-**9 · First feature (auth seed).** Read `references/first-feature.md`. Seeds one
+**9 · First feature (skip for a bare skeleton).** Read `references/first-feature.md`. Seeds one
 vertical slice — `api/auth/{types,index}.ts` + colocated tests, a
 `hooks/queries/useLogin.ts` mutation, a thin `(auth)/login/page.tsx`, and the
 `"use client"` form. This is the proof that the convention actually runs
@@ -203,7 +197,7 @@ fails at container start, never at build.
 
 **If a root `docker-compose.yml` already exists** — the common case here, since
 `apps/api` is usually bootstrapped first — merge into it: add only the `web` service,
-reuse its `db` and network, never rewrite it wholesale (infra.md → "Merging into an
+preserve existing services and networks (infra.md → "Merging into an
 existing root `docker-compose.yml`"). Gate: images version-pinned (no `latest`), every
 `${VAR}` carries a `:-default`, container runs as non-root, pre-existing compose services
 survive with no host port bound twice, and the prod image serves `/`.
@@ -215,11 +209,11 @@ pnpm --filter web typecheck     # or plain `pnpm typecheck` standalone
 pnpm --filter web exec eslint .
 pnpm --filter web test
 pnpm --filter web build
-pnpm --filter web dev                   # must print Local: http://localhost:<WEB_PORT>; open /login there
+pnpm --filter web dev                   # must print Local: http://localhost:<WEB_PORT>; open / and, if seeded, /login
 docker compose config                   # from the repo root — where compose lives
 ```
-Then check: `/login` renders the form, `/` (the `(app)` group) shows the session
-gate's loading state and does not crash, the build emits no hydration or
+Check `/` renders. With the auth seed, verify the session gate and the `/login` form.
+Confirm the build emits no hydration or
 `metadataBase` warnings, and `src/components/` does not exist (that directory
 reappearing means a shadcn command ran with unpatched aliases). On the monorepo
 path also check that **`@app/contracts` is actually imported** by `src/`

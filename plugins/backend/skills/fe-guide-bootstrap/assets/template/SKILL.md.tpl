@@ -15,6 +15,7 @@ to be actionable without opening the code — a backend auth class name is usele
 
 ## Step 0 — Decide what to compare
 
+If `git rev-parse --verify HEAD` fails, report that history is unavailable and write nothing.
 Resolve this before reading any diff, and ask only what you can't derive. Guessing the range wrong
 means the entire guide is about the wrong changes.
 
@@ -28,7 +29,7 @@ git for-each-ref --sort=-committerdate refs/heads \
 
 **Range.** Compare `git rev-parse --abbrev-ref HEAD` against the base:
 
-- **On a feature branch** (`HEAD` ≠ base) → the range is `{{BASE_BRANCH}}...HEAD`. Don't ask
+- **On a feature branch** (`HEAD` ≠ base) → the range is `<resolved-base>...HEAD`. Don't ask
   anything; this is the normal case and the answer is unambiguous.
 - **On `{{BASE_BRANCH}}` itself** → the range would be empty, so a starting point is required. Show
   the picklist below and let the user choose.
@@ -128,13 +129,13 @@ Get the timestamp from the machine — never from memory. A guessed date on a do
 job is "what changed and when" is a quiet correctness bug:
 
 ```bash
-mkdir -p {{OUTPUT_DIR}}
-STAMP=$(date '+%Y%m%d-%H%M')            # filename:  FE_GUIDE_20260803-0032.html
+mkdir -p "{{OUTPUT_DIR}}"
+STAMP=$(date '+%Y%m%d-%H%M%S')
 HUMAN=$(date '+%Y-%m-%d %H:%M (%Z)')    # 머리말:     2026-08-03 00:32 (KST)
 echo "{{OUTPUT_DIR}}/FE_GUIDE_$STAMP.html"
 ```
 
-Each run writes a new file, so guides accumulate as a history and nothing is ever overwritten. In
+Create the file exclusively. On a collision, append a numeric suffix until the path is free. In
 chat, report only: the file path, how many impacts, and whether there are open confirmation items.
 Do not paste the guide into chat — it defeats the purpose of the file.
 

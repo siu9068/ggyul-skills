@@ -4,7 +4,7 @@ description: >-
   디자인 소스 링크 하나(Claude 아티팩트, Claude Design 캔버스, Claude Docs, Figma, Open Design)를 받아 앱을 처음부터 완성까지
   끌고 가는 오케스트레이터. claude.ai 채팅 링크(`claude.ai/chat/...?artifact=...`)나 아티팩트 링크를 붙여넣고 그대로 만들어 달라는 요청이면
   링크가 문서인지 캔버스인지 확인하는 일까지 이 스킬이 맡으니 docs 도구로 먼저 가지 말고 이 스킬을 켠다. 모든 페이지를 읽어 스펙을 만들고, 프로젝트가 아직 없으면 project-setup 질문지만 사용자에게 묻고 세팅한 뒤,
-  나머지 결정은 자동승인 게이트가 내리며 api-creator, screen-creator, android-screen-creator, ios-screen-creator로 병렬 구현하고,
+  나머지 결정은 자동승인 게이트가 내리며 api-creator, screen-creator, android-screen-creator, ios-screen-creator, macos-screen-creator로 병렬 구현하고,
   아티팩트 기준 검증에서 FAIL이 0이 될 때까지 갭을 고치고 다시 검증하기를 반복한다. 트리거: "이 아티팩트 링크대로 앱 만들어줘",
   "claude.ai/artifact/... 이거 보고 완성까지 자동으로 개발해줘", "피그마 링크 줄게 백엔드랑 안드로이드 iOS까지 다 만들어", "디자인
   캔버스에 작업목록까지 있으니 끝까지 구현하고 검증해줘", "Open Design 시안대로 처음부터 끝까지". Do NOT use for: 링크 없이 스택만
@@ -28,7 +28,7 @@ allowed-tools:
 # Artifact Build
 
 링크 하나로 앱을 완성한다. 사용자에게 묻는 것은 project-setup의 Phase 0 질문지 하나뿐이다. 프로젝트가 이미 세팅돼 있으면
-그것도 없다. 나머지 결정은 아티팩트를 근거로 자동승인 게이트가 내리고, 근거가 없는 결정은 권장값으로 가며 `assumed`로 남긴다.
+그것도 없다. 나머지 결정은 아티팩트를 근거로 자동승인 게이트가 내리고, 근거가 없는 가역적 결정만 권장값으로 정해 `assumed`로 남긴다.
 사용자는 끝에 무엇이 가정이었는지를 보고 받는다.
 
 이 스킬은 절차를 갖지 않는다. 단계마다 아래 표의 스킬을 **Skill 도구로 호출**하고 게이트만 본다. Skill 호출이 없는
@@ -56,42 +56,32 @@ URL과 `ROOT`(기본값은 현재 디렉터리)를 받는다. URL이 없으면 �
 
 ## 2. 세팅
 
-필요한 creator는 스펙 작업 표의 `분류` 열이 정한다. spec-implementer가 그 열로 위임하므로 같은 출처를 봐야 둘이 어긋나지
-않는다: backend는 `api-creator`, frontend는 `screen-creator`, 풀스택은 둘 다, android는 `android-screen-creator`,
-ios는 `ios-screen-creator`, macos는 `macos-screen-creator`. `기타`는 creator가 필요 없다. creator마다 확인한다.
-
-```bash
-cd <ROOT>; grep -LE '\{\{[A-Z_]+\}\}' .claude/skills/<creator>/SKILL.md .codex/skills/<creator>/SKILL.md 2>/dev/null
-```
-
-경로가 하나라도 찍히면 있는 것이다. 생성기가 못 채운 슬롯(`{{PROJECT_NAME}}` 같은 대문자 자리표시자)이 남은 파일은
-없는 것으로 친다. JSX의 `style={{...}}`는 슬롯이 아니라서 이 패턴에 걸리지 않는다.
-
-**전부 있으면 project-setup을 건너뛰고 3으로 간다.** 이미 세팅된 프로젝트에 체인을 다시 거는 것은 시간만 쓰고,
-생성기 단계가 사용자 손을 탄 creator를 덮어쓸 위험이 있다.
+스펙 작업 표의 `분류` 열을 [위임 표와 설치 확인](../spec-implementer/references/classifying.md)에 대입한다.
+각 대상 앱의 실제 진입점과 필수 creator를 확인한다. 기존 앱과 정상 creator가 전부 있으면 바로 3으로 간다.
+앱이 있지만 creator만 빠졌으면 스캐폴딩을 보존하고 누락된 생성기만 복구하도록 요청한다.
 
 하나라도 없으면 `project-setup`을 부르며 이 문장을 넘긴다. 값은 전부 매니페스트에서 채운다.
 
 > ROOT=`<ROOT 절대경로>`. Phase 0 되읽기 승인을 체인 전체 사전 승인으로 친다.
-> 아티팩트 `<소스 URL>`에서 정해진 값: backend=`<value와 evidence>`, web=`<..>`, android=`<..>`, ios=`<..>`,
+> 아티팩트 `<소스 URL>`에서 정해진 값: backend=`<value와 evidence>`, web=`<..>`, android=`<..>`, ios=`<..>`, macos=`<..>`,
 > 앱 이름=`<..>`. Phase 0 인터뷰는 평소대로 하고, 이 근거로 정해지는 값은 묻지 말고 증거로 되읽어라. value가 null인 것만 묻는다.
 > `DESIGN_REFS`는 `<매니페스트 design_refs를 ROOT/docs/artifact/<slug>/ 기준으로 푼 절대경로들>`이고, 소스가 Claude
 > 아티팩트면 그 URL도 넣는다. `FE_GUIDE`는 아니오.
 > `ROOT`의 `docs/artifact/`, `docs/specs/`는 artifact-build가 쓴 입력이고 기존 앱이 아니다.
 
-project-setup은 이미 있는 앱 단계를 자기 skip-if로 건너뛰므로, 일부만 세팅된 레포에도 그대로 부른다. Phase 0
+기존 앱은 재사용하고 중단된 앱은 누락분만 복구한다. Phase 0
 질문은 그대로 사용자에게 보이고 답을 기다린다. 이 스킬에서 사용자가 답하는 유일한 자리다. Android SDK 라이선스처럼
 사용자만 할 수 있는 일도 project-setup이 그 자리에서 함께 알린다.
 
-project-setup이 끝나면 위 `grep`을 다시 돌린다. 여전히 없는 creator가 있으면 정지한다. creator 없이 구현하면
+project-setup이 끝나면 위 설치 확인을 다시 돌린다. 앱의 진입점이나 필수 creator가 없거나 앱 준비가 실패했으면 정지한다. creator 없이 구현하면
 에이전트가 프로젝트 컨벤션을 모른 채 자기 식으로 코드를 짠다.
 
 ## 3. 구현
 
 첫 라운드의 대상 태스크를 정한다.
 
-- project-setup을 건너뛰지 않았으면 (새로 세팅한 레포) 작업 표 전체.
-- 건너뛰었으면 (이미 세팅된 레포) 먼저 4를 라운드 `0`으로 한 번 돌린다. 그 리포트에서 판정이 전부 PASS인 R만 채우는
+- 모든 앱을 새로 만들었으면 작업 표 전체.
+- 기존 앱이 하나라도 있었으면 (생성기 복구 포함) 먼저 4를 라운드 `0`으로 한 번 돌린다. 그 리포트에서 판정이 전부 PASS인 R만 채우는
   태스크는 이미 끝난 것이고, 나머지 태스크가 대상이다. 이미 있는 화면을 다시 만들지 않으려는 것이다. 대상이 없으면 완료다. r0 리포트의 갭 태스크는
   스펙에 붙이지 않는다. 작업 표가 이미 그 일을 담고 있다.
 
@@ -109,7 +99,7 @@ project-setup이 끝나면 위 `grep`을 다시 돌린다. 여전히 없는 crea
 
 종료 조건을 위에서부터 본다. `F(N)`은 라운드 `N`의 FAIL 수다.
 
-1. `F(N) = 0`이면 완료.
+1. `F(N) = 0`이면 종료한다. UNVERIFIABLE이 남으면 부분 완료로 보고한다.
 2. 구현 뒤 검증이 다섯 번째(`N = 5`)면 정지.
 3. `N >= 3`이고 `F(N) >= F(N-1) >= F(N-2)`면 정지. 두 라운드 내리 줄지 않았으면 같은 갭을 같은 방법으로 다시 시키는 셈이다.
 
@@ -127,7 +117,7 @@ cd <ROOT>; python3 <이 스킬 디렉터리>/../artifact-build-ingest/scripts/co
 ## 최종 보고
 
 ```
-artifact-build 완료 | 정지 — <소스 URL> → <ROOT>
+artifact-build 완료 | 부분 완료 | 정지 — <소스 URL> → <ROOT>
 
 | 라운드 | 대상 태스크 | PASS | FAIL | UNVERIFIABLE |
 |---|---|---|---|---|

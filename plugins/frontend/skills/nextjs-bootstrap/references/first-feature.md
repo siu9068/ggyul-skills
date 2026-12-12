@@ -79,7 +79,7 @@ import { apiClient } from "@/api/api-client";
 import { loginResponseSchema, type LoginRequest, type LoginResponse } from "./types";
 
 export async function login(body: LoginRequest): Promise<LoginResponse> {
-  return loginResponseSchema.parse(await apiClient.post<unknown>("/api/v1/auth/login", body));
+  return loginResponseSchema.parse(await apiClient.post<unknown>("/api/v1/auth/login", body, { skipAuthRetry: true }));
 }
 ```
 
@@ -286,7 +286,7 @@ describe("login", () => {
 
     await login(body);
 
-    expect(post).toHaveBeenCalledWith("/api/v1/auth/login", body);
+    expect(post).toHaveBeenCalledWith("/api/v1/auth/login", body, { skipAuthRetry: true });
   });
 
   it("rejects a response that does not match the session shape", async () => {
@@ -339,6 +339,13 @@ describe("apiClient", () => {
     await apiClient.post("/api/v1/auth/login", { email: "a@example.com" });
 
     expect(fetchMock.mock.calls[0][1]).toMatchObject({ credentials: "include" });
+  });
+
+  it("does not refresh or retry rejected credentials", async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 401 }));
+    await expect(apiClient.post("/api/v1/auth/login", {}, { skipAuthRetry: true }))
+      .rejects.toMatchObject({ status: 401 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("carries the error code and the x-request-id of a failed request", async () => {

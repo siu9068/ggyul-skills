@@ -12,7 +12,7 @@ Audit components that **already exist** and consolidate them. This skill maintai
 
 The commonization rules for this project (reuse / promote / new, the prop-explosion signal, the runtime
 boundary rule, data ownership, token discipline, semantic markup) live in the sibling **`screen-creator`
-skill: `.claude/skills/screen-creator/SKILL.md`, its "Quality rules" section**. Follow them; do **not**
+skill: `{{CREATOR_DIR}}/SKILL.md`, its "Quality rules" section**. Follow them; do **not**
 restate or fork them here. Both skills were generated from the same project recipe, so that section is the
 single authority — keeping the rules in one place is what stops the two skills from drifting apart.
 
@@ -21,22 +21,21 @@ The token names and the component inventory live in **{{DESIGN_SYSTEM_PATH}}**.
 The catalog of defects that pass every check and still render broken — or cluttered (family I:
 composition & density), or merely unfinished (family J: edges, corners & interaction states) — lives
 there too:
-`.claude/skills/screen-creator/assets/visual-defect-checklist.md`. Its grep block is a static audit — run
+`{{CREATOR_DIR}}/assets/visual-defect-checklist.md`. Its grep block is a static audit — run
 it across the components under review, not only over a diff, and report hits as findings like any other.
 Composition drift is audited the same way as token drift: screens that wrap themselves in ad-hoc widths
 instead of the project's page container, and tables whose header sits on a different axis than its cells,
 are findings against Appendix A's "Layout & composition" rules in the sibling skill. So is an
 **unchosen value**: a control row with no `gap`, an icon button under the touch minimum, an input at
 14px, a toast on a 2-second timer. The bar is the sibling's
-`.claude/skills/screen-creator/assets/ui-defaults.md` — the project's own value first, that file's
+`{{CREATOR_DIR}}/assets/ui-defaults.md` — the project's own value first, that file's
 default second — and a value that leaves both with no recorded reason is a finding, while one with a
 reason beside it is not.
 
 ## Step 0 — Refresh context
 
-Run `{{CONTEXT_SNAPSHOT_CMD}}` (the sibling skill's snapshot; this skill ships none of its own), then read
-`.claude/skills/screen-creator/assets/codebase-context.md` for the current component inventory. Auditing
-from a stale inventory produces findings about components that moved or no longer exist.
+Run `{{CONTEXT_SNAPSHOT_CMD}} --stdout` and read its output. Keep the audit
+read-only until the user approves fixes in Step 4.
 
 Two reconciliations before detecting anything:
 
@@ -46,8 +45,7 @@ Two reconciliations before detecting anything:
   permission to skip a check; on this pair's first real audit, the strongest findings were in exactly the
   category a stale line said to skip.
 - **Snapshot vs {{DESIGN_SYSTEM_PATH}}.** If the snapshot lists components absent from the design-system
-  doc (or the reverse), the doc is stale: audit from the snapshot, and **update the doc as part of this
-  pass** — its role lines and known-duplicates table are this audit's output as much as the report is.
+  doc (or the reverse), the doc is stale: audit from the snapshot, and **propose the doc correction for Step 4** — its role lines and known-duplicates table are this audit's output as much as the report is.
   If the folder carries an `inventory.md` coverage map, reconcile it the same way: a `filled` row whose
   Where no longer resolves gets downgraded, and an element the snapshot proves exists but the map still
   calls `missing` gets its row filled. Never flip a row to `filled` from the map's own optimism — only
@@ -160,10 +158,8 @@ For each approved fix:
    path behind is worse than no promotion.
 2. Keep the public prop shape compiling where you can; when it must change, update all callers rather
    than leaving a compatibility shim.
-3. Run {{VERIFY_TYPECHECK}} after each fix, not once at the end — a rename that breaks 20 files is far
-   easier to unwind immediately.
-4. Then run the full chain: {{VERIFY_SEQUENCE}}.
-5. **If the fix came from `{{BACKLOG_PATH}}`, strike the row in the same edit.** That file
+3. Check {{VERIFY_TYPECHECK}} after risky interface changes. Group related edits.
+4. **If the fix5. **If the fix came from `{{BACKLOG_PATH}}`, strike the row in the same edit.** That file
    is the tokenization backlog the bootstrap handed over; a row applied but still listed sends the next
    audit to redo work that is already done, and the file stops being trusted the first time that happens.
    Rows the user declined get a one-line note saying so, not deletion — a decision recorded is what stops
@@ -174,6 +170,9 @@ For each approved fix:
    and would not take a filename. One fixed place to look is the whole point; the path is written in above
    so that place is unambiguous even when it is not the default `docs/design-system/migration.md`.
    {{BACKLOG_INDEX_RULE}}
+
+Run the full chain once after the approved batch: {{VERIFY_SEQUENCE}}. Refresh the snapshot
+with `{{CONTEXT_SNAPSHOT_CMD}}` if the inventory changed.
 
 If a component has tests, they must still pass unchanged where behavior is unchanged. A test that needed
 editing during a pure consolidation is a signal that behavior moved — stop and check.

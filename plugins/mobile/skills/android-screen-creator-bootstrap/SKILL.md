@@ -56,31 +56,27 @@ B3  Generate   weld the recipe into the machine, write the docs' Android parts, 
 
 **Hard block:** create or edit nothing in the target (not `.claude/skills/`, not `docs/design-system/mobile/`,
 not `.codex/`) until B2 is approved; a `.codex/skills` link an earlier step made is accepted as found. Before
-B2: reading, the read-only dry-run snapshot, and running the verify chain once. Whatever that run leaves
+B2: reading, the read-only dry-run snapshot, and running missing checks. Whatever that run leaves
 (`build/`, a filled Gradle cache) is listed in the B2 recap.
 
 ---
 
 ## B1: Discover
 
-### B1.0 Is this a re-run? (first, before reading anything else)
+### B1.0 Check each installed skill
 
-Generation copies directories and fills docs. Overwriting a skill the team hand-edited destroys work,
-which is worse than generating something wrong. So first, from the repo root:
+Check `android-screen-creator` and `android-component-checker` separately in both
+`.claude/skills/` and `.codex/skills/` at the repo root. A missing or empty `SKILL.md`, a mismatched
+frontmatter `name` or an unfilled slot matching `\{\{[A-Z][A-Z0-9_]*\}\}` needs repair. Literal
+lowercase braces are fine. If two copies differ, preserve both and report the conflict.
 
-```bash
-ls -d .claude/skills/android-screen-creator .claude/skills/android-component-checker docs/design-system/mobile 2>/dev/null
-grep -n 'TODO(android)' docs/design-system/mobile/*.md 2>/dev/null | head
-```
-
-- **Nothing exists:** first run; continue to B1.1.
-- **Only `docs/design-system/mobile/` exists:** also a first run. The folder's only consequence is the
-  marker rule: fill only parts still holding `TODO(android)` (design-harvest.md).
-- **One skill of the pair exists:** a partial install. Say so, then do both: first-run copy for the
-  missing one, Refresh for the existing one.
-- **Both exist:** report what is there (any `{{` left, the Appendix A provenance line, `git status
-  --porcelain .claude/skills/android-*` for hand edits), then ask and **wait**; this is a blocking
-  question, not a B2 batch item, because the wrong answer deletes work:
+- On setup or feature dispatch, return the paths immediately when both members are healthy.
+- For a partial install, repair only missing or unfinished members. Keep the other member intact,
+  including its snapshot. Use the existing location for each member throughout B1 to B3. Add a
+  missing sibling beside the installed member. With neither present, use `.claude/skills/`.
+  Inspect local edits first and never overwrite user changes without explicit approval.
+- Only a standalone re-run on a complete pair uses the choices below. Honor a choice already made.
+  In non-interactive mode, choose Refresh only. Regenerate requires explicit approval.
 
 | choice | what happens |
 |---|---|
@@ -88,15 +84,12 @@ grep -n 'TODO(android)' docs/design-system/mobile/*.md 2>/dev/null | head
 | **Regenerate** | full re-copy of both skills. Say plainly that hand edits are lost; confirm the tree is committed first |
 | **Stop** | report the current state and exit |
 
-In a non-interactive or pre-approved run ("기본값으로 진행해" pre-approves this question too), take
-**Refresh only** and say so in the Brief. Regenerate is never a default: it deletes work.
-
 ### B1.1 Scope: which app, and where the skills go
 
 Two variables, never one:
 
 - **Install root** = the repo root (`git rev-parse --show-toplevel`, or the directory with
-  `pnpm-workspace.yaml` / `.git`). The pair always installs at `<repo root>/.claude/skills/`; a nested
+  `pnpm-workspace.yaml` / `.git`). Use B1.0 for each member; a nested
   `apps/*/.claude/skills` is never loaded.
 - **ANDROID_ROOT** = the Gradle root the conventions are learned from: `apps/mobile/android` in a monorepo
   (what `android-bootstrap` creates beside `apps/api`), `.` standalone. Detect it: a settings file plus the
@@ -126,7 +119,9 @@ Two variables, never one:
 6. **Map the paired conventions** (checklist section 14): every convention registered in more than one
    place (key and registration, string and every locale, repository and its binding, light and dark
    scheme). Registration rows go to Appendix A; half-filled instances go on the Findings list.
-7. **Run the verify chain once**, with `--rerun-tasks --no-daemon` so it measures this tree and leaves no
+7. **Verify once.** Reuse an earlier check from this chain only with its passing log,
+   unchanged inputs, command and toolchain.
+   Run missing Gradle checks, with `--rerun-tasks --no-daemon` so it measures this tree and leaves no
    daemon, and record `command | declared | observed` (checklist section 11): command, pass/fail and test
    counts only (no device, no cache, no timing). Then probe the render rung without booting anything (section 12).
 8. **Fill the profile.** Each field `detected` (`file:line`), `uncertain`, `assumed` or `N/A`. Interview
@@ -154,8 +149,8 @@ stop.
 
 | test | you are | do |
 |---|---|---|
-| a human can answer and the prompt did not pre-approve | **interactive** | ask the batch, then **stop and wait**. Write nothing |
-| nobody can answer (headless, cron, subagent), or a question comes back empty | **non-interactive** | do not ask, do not stop: take every recommended default, mark it `assumed`, generate, list every auto-decision in the Brief |
+| a human can answer and the prompt did not pre-approve | **interactive** | combine open questions with the recap and request approval once |
+| nobody can answer (headless, cron, subagent), with no approval channel | **non-interactive** | do not ask, do not stop: take every recommended default, mark it `assumed`, generate, list every auto-decision in the Brief |
 | the prompt pre-approved ("기본값으로 진행해", "all defaults, go") | **pre-approved** | same as non-interactive |
 
 Ending a non-interactive run on a question is a failure, not caution: nobody answers, and no skill gets
@@ -178,12 +173,14 @@ Always surface in the recap:
   what B1's verify run already left behind.
 - **Verify commands observed failing**: they stay in the chain as named pre-existing blockers.
 
-Then show the final recap and, interactively, wait for an explicit "진행해 / go / looks right".
+Apply approvals already given for this scope, including those forwarded by the caller.
+Wait only for decisions and writes still awaiting approval. A new overwrite needs explicit approval.
 
 ---
 
 ## B3: Generate
 
+Apply these steps only to B1.0 targets. Paths below show a first install.
 Follow [references/generation-guide.md](references/generation-guide.md). In short:
 
 1. **Copy the machine** with the shell: `assets/template/` to
@@ -208,11 +205,12 @@ Follow [references/generation-guide.md](references/generation-guide.md). In shor
    `.claude/skills/android-component-checker/SKILL.md`, fill its few slots, check its Step 3 example names
    collide with nothing in the repo, confirm its pointers to the creator's "Quality rules" (§5.4) and
    Appendix A resolve. It copies no project fact and ships no script of its own.
-7. **Codex:** keep a `.codex/skills` that already links `../.claude/skills`. Otherwise, if `.codex/` exists or
-   `codex` is on PATH, `mkdir -p .codex && ln -sfn ../.claude/skills .codex/skills`.
+7. **Codex**: follow the generation guide Codex rule for this pair.
+
+Return the installed snapshot path and verification output to the caller for reuse.
 
 Then **self-verify**: `bash <this skill>/evals/check.sh <repo root> --design-system yes|no` (`no` only when
-the folder was neither found nor created; mechanical: no `{{` left, the machine text identical to the
+the folder was neither found nor created; mechanical: no unfilled slots, the machine text identical to the
 template outside the slots, scripts executable, snapshot runs with non-zero counts and no absolute path,
 drift scan format, negative triggers, no bootstrap vocabulary, provenance, citations, size, design-doc
 markers), plus the judgement checklist in the generation guide section 7.
@@ -264,7 +262,7 @@ The order a repo usually meets these skills (none calls another):
 
 - **`android-bootstrap` is the expected upstream, not a prerequisite.** Its shape is the likely discovery
   result; follow what the repo actually has.
-- **`feature-builder` and `spec-implementer`** check for `.claude/skills/android-screen-creator/SKILL.md`
+- **`feature-builder` and `spec-implementer`** check both roots for `android-screen-creator/SKILL.md`
   and dispatch it for `android` tasks in plan rounds ("GATE 1-2 only") and build rounds, passing the
   preceding backend task's API contract. The generated creator's §2.4 is written for exactly that.
 - **Theme ownership is not here.** This skill harvests and documents; creating `ui/theme/` from a

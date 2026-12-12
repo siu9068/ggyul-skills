@@ -11,7 +11,7 @@
 #         Copied without build/, .gradle/, .kotlin/, .claude/, .serena/, CLAUDE.md or git history.
 # Env:    ANDROID_HOME / GRADLE_USER_HOME / JAVA_HOME are passed through to every `claude -p` and
 #         Gradle call (point the first two at a scratch SDK overlay and Gradle home). Needs claude,
-#         git, node, python3 + pyyaml, rsync, JDK 17+. Nothing here runs `./gradlew --stop`: on a
+#         git, node, python3 + pyyaml, rsync, project JDK. Nothing here runs `./gradlew --stop`: on a
 #         GRADLE_USER_HOME shared with a parallel eval it kills that eval's build. The harness verify
 #         runs with --no-daemon instead, and the generated skills are told never to stop daemons.
 # Cost:   about $9 and 28 min for all three runs on 2026-10-17 (run 3 booted the emulator for R2).
@@ -26,7 +26,9 @@ NO_STALE="$(node -e 'const m=require(process.argv[1]); console.log(JSON.stringif
   Object.fromEntries(m.plugins.map(p => [p.name + "@" + m.name, false]))}))' "$SKILL_DIR/../../../../.claude-plugin/marketplace.json")"
 [ -e "${1:?usage: SEED_BOX=<dir> behavior.sh <out-dir>}" ] && { echo "$1 exists" >&2; exit 2; }
 [ -d "${SEED_BOX:-}/apps/mobile/android" ] || { echo "SEED_BOX must hold apps/mobile/android" >&2; exit 2; }
-export JAVA_HOME="${JAVA_HOME:-$(/usr/libexec/java_home -v 21 2>/dev/null)}"
+JDK_MAJOR=$(bash "$SKILL_DIR/../android-bootstrap/assets/run.sh" --resolve-jdk "$SEED_BOX/apps/mobile/android") || exit 2
+JAVA_HOME=$(bash "$SKILL_DIR/../android-bootstrap/assets/run.sh" --jdk-home "$JDK_MAJOR") || exit 2
+export JAVA_HOME
 [ -n "${ANDROID_HOME:-}" ] && export ANDROID_HOME
 [ -n "${GRADLE_USER_HOME:-}" ] && export GRADLE_USER_HOME
 mkdir -p "$1/box" && OUT="$(cd "$1" && pwd)"
@@ -81,16 +83,18 @@ run 1 "$ASK"
 check "run 1 is_error=false" ran_ok 1
 installed() { [ -f "$SC/SKILL.md" ] && [ -f "$CC/SKILL.md" ] && [ -z "$(find apps -path '*/.claude' 2>/dev/null)" ]; }
 check "pair installed at the repo root, nothing under apps/*/.claude" installed
-check "no {{ left in either skill" bash -c "[ -d $SC ] && [ -d $CC ] && ! grep -RIl '{{' $SC $CC"
+check "no unfilled slots in either skill" bash -c "[ -d $SC ] && [ -d $CC ] && ! grep -Eq '\{\{[A-Z][A-Z0-9_]*\}\}' $SC/SKILL.md $CC/SKILL.md"
 bash "$SKILL_DIR/evals/check.sh" "$BOX" --design-system yes > "$OUT/check-run1.log" 2>&1
 [ $? -eq 0 ] && echo "PASS evals/check.sh (see check-run1.log)" || { echo "FAIL evals/check.sh (see check-run1.log)"; fail=1; }
-git checkout -q -- .   # check.sh re-ran the snapshot; run 2 must start from what run 1 committed
 snap() { bash $SC/scripts/update-skill-context.sh && [ -s $SC/assets/codebase-context.md ] && grep -q '^## 10\. Scale' $SC/assets/codebase-context.md; }
 check "snapshot command runs from the repo root and writes a full context" snap
 check "the snapshot run 1 committed is current (re-run changes nothing)" bash -c "git ls-files --error-unmatch $SC/assets/codebase-context.md && git diff --quiet"
 git checkout -q -- .
-codex_link() { ! command -v codex || [ "$(readlink .codex/skills)" = ../.claude/skills ]; }
-check "codex on PATH, so .codex/skills links ../.claude/skills" codex_link
+codex_link() {
+  ! command -v codex || { cmp -s "$SC/SKILL.md" .codex/skills/android-screen-creator/SKILL.md &&
+    cmp -s "$CC/SKILL.md" .codex/skills/android-component-checker/SKILL.md; }
+}
+check "Codex can read both generated skills" codex_link
 
 # ---- run 2: same ask; Refresh only should leave the tree as run 1 left it ----
 run 2 "$ASK"

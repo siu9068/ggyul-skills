@@ -7,26 +7,10 @@ the primary CTA is.
 Keep the records in a scratch file (`/tmp/ds-import/<ref>.md` or the session
 scratchpad) — phase 2 reconciles them and phase 7 cites them.
 
-## A. Site URLs — use the `browse` skill
+## A. Site URLs
 
-House rule: **all web browsing goes through the `browse` skill.** Never the
-Chrome MCP tools.
-
-Two commands do the work — navigate, then evaluate in the page context:
-
-```bash
-browse goto https://example.com        # → "Navigated to … (200)"
-browse js "<expression>"               # → the returned value, as JSON
-browse screenshot                      # for phase 4 and anything the DOM misses
-```
-
-(If the skill isn't on `PATH`, its binary ships inside the installed `gstack`
-skill: `~/.claude/skills/gstack/browse/dist/browse` under Claude Code, the same
-tail under `~/.codex/skills/` or `~/.agents/skills/` elsewhere. Locate it with
-`find ~/.claude/skills ~/.codex/skills ~/.agents/skills -path '*gstack/browse/dist/browse' 2>/dev/null | head -1`.
-The server starts itself on first use. `browse` also has `style`, `scrape`,
-and `snapshot` — but the tally below is what turns a page into token
-candidates, so prefer `js`.)
+Follow the project's browser instructions. Open the reference, run the following
+expression in the page context, and capture the rendered result.
 
 The expression walks the rendered DOM and counts what is actually painted, which
 is the difference between "the stylesheet defines 40 colors" and "the page uses
@@ -79,8 +63,8 @@ When a site is canvas-rendered, paywalled, or blocks headless browsers, log it
 as unusable and move on. Don't substitute a guess for the measurement.
 
 A local `.html` file in the repo (a saved page, an exported mockup) goes the same
-way: `browse goto "file://$PWD/<path>.html"`, then the same tally (and `browse stop` from the same directory when ingest is done, since the daemon outlives the session), so its values
-are computed styles. With no browser available, read its CSS declarations as the
+way. Open it in the approved browser and collect the same measurements.
+With no browser available, read its CSS declarations as the
 values and write "declared, not computed" in its record, so phase 2 weighs them
 as the weaker evidence they are.
 

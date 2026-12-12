@@ -65,7 +65,7 @@ class-validator class-transformer joi qs dotenv reflect-metadata
 
 ```
 @nestjs/cli@^12 @nestjs/schematics@^12 @nestjs/testing@^12 typescript ts-node ts-loader   # the peer check steps typescript down to ^6 — TS 7 is refused by the Nest CLI, see notes
-@types/node@^26 @types/qs vitest @vitest/coverage-v8   # @types/node major = NODE_LTS (phase 0), so the types match the runtime; vitest (nest new 12's default runner, no swc plugin needed) and its coverage package share one major
+@types/node@^<NODE_LTS> @types/qs vitest @vitest/coverage-v8   # @types/node major = NODE_LTS (phase 0), so the types match the runtime; vitest (nest new 12's default runner, no swc plugin needed) and its coverage package share one major
 oxlint oxlint-tsgolint prettier                          # nest new 12 default lint (type-aware) — see build-config.md
 ```
 

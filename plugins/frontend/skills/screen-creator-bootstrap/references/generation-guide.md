@@ -3,6 +3,10 @@
 Run this after Gate B2 approval. It turns the confirmed Discovery Profile into the generated
 `screen-creator` + `component-checker` pair.
 
+Use the repo-relative `CREATOR_DIR` and `CHECKER_DIR` chosen in B1.0. On a partial install,
+skip working entries and their snapshots. Copy whole directories only for new entries or explicitly
+approved regeneration. For an unfinished entry, fill only the missing files or slots.
+
 > **Re-run first — the full Refresh recipe.** If Gate B1.0 found an existing pair and the user chose
 > **Refresh only**, do not run section 1 or 5's copy step at all. `cp -R` over a directory the team has
 > edited is the one irreversible thing this skill can do. A refresh runs in **two directions, both
@@ -39,7 +43,7 @@ Run this after Gate B2 approval. It turns the confirmed Discovery Profile into t
 
 ## 1. File manifest
 
-Copy `assets/template/` into `<target>/.claude/skills/screen-creator/`, producing:
+Copy `assets/template/` into `<target>/<CREATOR_DIR>/`, producing:
 
 | File | Portable? | What to change |
 |------|-----------|----------------|
@@ -51,7 +55,7 @@ Copy `assets/template/` into `<target>/.claude/skills/screen-creator/`, producin
 | `assets/wireframe.html` | **fully portable — copy verbatim** | nothing. It consumes the Gate 2 component tree, which every generated pair produces, so it knows nothing about the target's router, styling, or folders. Do not "tailor" it; the only thing rewritten is its `wf-boxes` JSON, and that happens per screen at Gate 2, in a scratch copy, never in this file |
 | `assets/visual-defect-checklist.md` | **fully portable — copy verbatim** | nothing is required. It is the symptom → cause → fix catalog for defects that pass lint/type/test/build and still render broken (zero gaps, flex overflow, clipped overlays, the `0 &&` leak), cluttered (family I — composition & density, judged against Appendix A's "Layout & composition" rules), or unfinished (family J — edges, corners & interaction states, judged against Appendix A's "Edges & interaction states"), and it is written against CSS properties *and* utility-class spellings so it fits either styling system — a CSS-Modules project simply gets no hits from the utility patterns. Optional: if discovery found a house-specific look-broken defect (something in Appendix A's forbidden patterns that shows up visually), append it to the marked "Project-specific additions" comment at the bottom, keeping the symptom → cause → fix shape |
 | `assets/ui-defaults.md` | **fully portable — copy verbatim** | nothing. The defaults for every value a screen has to pick and the project may have no token for — gaps, insets, line-heights, touch targets, toast timings, modal/overlay behaviour — each as a default plus the cases where leaving it is right. It carries no project values on purpose: its priority rule sends the reader to the design-system docs and Appendix A first and uses itself only as the fallback, so tailoring it would create a second copy of the project's tokens that drifts. Project values live where they already live (`tokens.md` Spacing / Typography / Breakpoints, Appendix A's recipes) |
-| `assets/render-check.mjs` | **fully portable — copy verbatim** | nothing. The §6.0 render tool — screenshot at N widths, a forced hover/press/focus/disabled state, and in-page eval — driving whatever Chrome/Chromium/Edge the machine has over the DevTools protocol through a pipe (Node ≥ 18): no browser library, no external skill. It knows nothing about the target's framework; URL, widths and selectors are arguments. Run `node assets/render-check.mjs --selftest` once after copying so a missing browser is found at generation time, not at Gate 4 |
+| `assets/render-check.mjs` | **fully portable — copy verbatim** | nothing. The §6.0 render tool — screenshot at N widths, a forced hover/press/focus/disabled state, and in-page eval — driving whatever Chrome/Chromium/Edge the machine has over the DevTools protocol through a pipe (Node ≥ 18): no browser library, no external skill. It knows nothing about the target's framework; URL, widths and selectors are arguments. Use the project-approved browser first. Only self-test this harness when allowed and needed |
 | `assets/measure-alignment.js` | **fully portable — copy verbatim** | nothing. A plain IIFE over `getBoundingClientRect` that `render-check.mjs --eval` runs in the page (or DevTools, pasted); it knows nothing about the target's framework. The `targets` map is edited per screen at Gate 4, never in this file. It exists because the eye cannot say *which* element in a row is off or by how much, and the fix depends on exactly that — §6.0 requires its numbers at two widths and the Brief carries them as a table |
 
 `assets/codebase-context.md` is not copied — it is produced the first time the snapshot script runs.
@@ -123,8 +127,8 @@ because its neighbours were right:
 wrong sentence rather than a checker to argue with.
 
 **Copy, don't retype.** Use a real file copy
-(`cp -R assets/template/. <target>/.claude/skills/screen-creator/` followed by
-`mv <target>/.claude/skills/screen-creator/SKILL.md.tpl <target>/.claude/skills/screen-creator/SKILL.md`),
+(`cp -R assets/template/. <target>/<CREATOR_DIR>/` followed by
+`mv <target>/<CREATOR_DIR>/SKILL.md.tpl <target>/<CREATOR_DIR>/SKILL.md`),
 then edit only the `{{…}}` slots and
 the Appendix A region **in place**. Never regenerate the machine sections from memory — paraphrasing
 silently drops words and degrades the gating logic. The portable methodology text must survive
@@ -148,12 +152,10 @@ Filling rules for the `{{DOUBLE_BRACE}}` tokens:
 - **Top variables** (`{{PROJECT_NAME}}`, `{{FRAMEWORK}}`, `{{LANGUAGE}}`, `{{PKG_MANAGER}}`,
   `{{CONTEXT_SNAPSHOT_CMD}}`): direct substitution from the profile. `{{FRAMEWORK}}` should carry the
   router too — "Next.js 15 App Router", not just "Next.js".
-- **`{{CONTEXT_SNAPSHOT_CMD}}` is already wrapped in backticks at every render site** (two in
-  `screen-creator`, one in `component-checker`), so fill it with a
-  **bare single command and nothing else** — `pnpm update:skill-context`, not `` `pnpm x` (or `bash y`) ``.
-  A value carrying its own backticks or an "or" alternative nests them and the skill's mandatory first
-  instruction renders as garbage (observed in testing on a yarn/Pages-Router target). If a fallback
-  invocation is worth documenting, add it as a following sentence, outside the code span.
+- Fill `{{CONTEXT_SNAPSHOT_CMD}}` with the bare command
+  `bash <CREATOR_DIR>/scripts/update-skill-context.sh`. Fill `{{CREATOR_DIR}}` in both skills with the
+  actual screen-creator directory, for example `.codex/skills/screen-creator`. The templates supply the backticks
+  and use `--stdout` before write approval.
 - **`{{RECIPE_PROVENANCE}}`** (Appendix A's opening blockquote): one sentence stating where these
   conventions came from, and it must be true. When they were read from real code: "It was generated from
   the project's actual code and convention docs." When most fields were `assumed` because the project had
@@ -426,7 +428,7 @@ Filling rules for the `{{DOUBLE_BRACE}}` tokens:
   |---|---|---|
   | `screen-creator` §0 "the design tokens and shared-component inventory live in …" | a CSS file holds no component inventory | name the token source for tokens, and the context snapshot's §3 for the component inventory |
   | `screen-creator` §0 reference list, "token names and the component inventory this screen must reuse from" | same | "token names"; drop the inventory half |
-  | `component-checker` Step 0 "If the snapshot lists components absent from the design-system doc … update the doc as part of this pass" | a stylesheet cannot take a component row | say plainly that this project keeps no component doc, so the reconciliation is snapshot-only |
+  | `component-checker` Step 0 "If the snapshot lists components absent from the design-system doc … propose the doc correction for Step 4" | a stylesheet cannot take a component row | say plainly that this project keeps no component doc, so the reconciliation is snapshot-only |
   | `screen-creator` Gate 1 decision #7 ("if an `inventory.md` coverage map lives there …") | a stylesheet holds no coverage map | drop the clause, or say the project keeps no coverage map |
   | `screen-creator` §5.4 "Fill the coverage map as you build" ("when {{DESIGN_SYSTEM_PATH}} carries an `inventory.md` …") | same | same |
   | `component-checker` line 19 "The token names and the component inventory live in …" | same defect as `screen-creator` §0 above | name the token source for tokens; the snapshot's §3 for components |
@@ -564,22 +566,15 @@ Adjust:
 - The shared-component folder list in section 3 if this project keeps them somewhere else
   (`src/ui/`, `packages/design-system/src/`).
 - The route-local folder name in section 4 if the project uses something other than `_components`.
-- Wire the run trigger: add a package script
-  (`"update:skill-context": "bash .claude/skills/screen-creator/scripts/update-skill-context.sh"`).
-  **Add the line, do not rewrite the file.** Parsing `package.json` and re-serialising it reformats
-  every line — key order, indentation, the compact one-line `"scripts": { … }` many repos use — and the
-  user's diff then shows the whole manifest changed for a one-line addition, which is both alarming and
-  a merge conflict waiting to happen. Edit the text in place.
+- Pin the confirmed web app in the installed script when discovery found several candidates.
+  Invoke the script directly with Bash. Do not add a package script.
 
-Run the script once after generating, after §4 has written the design-system files (an earlier run
+Skip this write when only repairing component-checker. For a new creator, run the script once after §4 has written the design-system files (an earlier run
 records "No drift backlog is written" beside a backlog that exists), so `codebase-context.md` exists and
 the first real invocation is fast. **Sanity-check the `uses` column** — if every component reads 0, the name extraction is not matching
 this project's file naming and the reuse baseline is worthless; fix it before reporting.
 
-> Adding this run-trigger is one of the few changes the bootstrap makes outside
-> `<target>/.claude/skills/`. The others: seeding `docs/design-system/`, the `DESIGN.md` and
-> `.impeccable/` that the DESIGN.md sync writes, and the `.codex/skills` link when that step runs. Call
-> each one that happened out in the Brief report so the user knows which files outside the skills were touched.
+Report any docs, derived design files and Codex links created outside the generated pair.
 
 ## 4. Writing the design system (token source × applied design)
 
@@ -658,14 +653,14 @@ where tokens are defined.
 `component-checker` is emitted from the **same** recipe, so the two never drift.
 
 1. **Copy** `assets/template-component-checker/SKILL.md.tpl` to
-   `<target>/.claude/skills/component-checker/SKILL.md` (verbatim; edit slots in place).
+   `<target>/<CHECKER_DIR>/SKILL.md` (verbatim; edit slots in place).
 2. **Fill** its slots from the confirmed recipe: `{{PROJECT_NAME}}`, `{{LANGUAGE}}`, `{{FRAMEWORK}}`,
    `{{CHECKER_TRIGGER_PHRASES}}`, `{{CONTEXT_SNAPSHOT_CMD}}`, `{{DESIGN_SYSTEM_PATH}}`,
    `{{BACKLOG_PATH}}`, `{{BACKLOG_INDEX_RULE}}`, `{{TOKEN_EXEMPTIONS}}`,
    `{{COMPONENT_LOCATION_RULES}}`, `{{PROMOTION_RULES}}`, `{{DESIGN_TOKEN_RULES}}`,
    `{{TEST_CONVENTION_RULES}}`, `{{VERIFY_TYPECHECK}}`, `{{VERIFY_SEQUENCE}}`,
    `{{VERIFY_COMMANDS_BLOCK}}`, `{{FORBIDDEN_PATTERNS}}`, `{{TOKEN_EXAMPLE}}`,
-   `{{SHARED_COMPONENT_PATH}}`, `{{ROUTE_LOCAL_PATH}}` — then `grep -n '{{' ` the file, because this
+   `{{SHARED_COMPONENT_PATH}}`, `{{ROUTE_LOCAL_PATH}}` — then run `grep -nE '\{\{[A-Z][A-Z0-9_]*\}\}'` on the file, because this
    list goes stale before the template does.
    `{{TOKEN_EXAMPLE}}` is the token the example's dark-gray **text** colour (`#1f2937`) would map to in
    *this* project — a text/foreground/ink token, never a brand or primary one: a gray mapped to `bg-brand`
@@ -733,9 +728,9 @@ where tokens are defined.
 > items below (vocabulary, provenance, build-order fit) are the ones that actually decide whether the
 > generated pair is any good, and no grep settles them.
 
-- [ ] `<target>/.claude/skills/screen-creator/SKILL.md` and `component-checker/SKILL.md` both exist with
+- [ ] `<target>/<CREATOR_DIR>/SKILL.md` and `<target>/<CHECKER_DIR>/SKILL.md` both exist with
       valid YAML frontmatter and a `description:` carrying triggers.
-- [ ] **No `{{…}}` placeholder tokens remain** anywhere (`grep -R "{{" <dir>` returns nothing).
+- [ ] **No `{{…}}` placeholder tokens remain** anywhere (`grep -RE '\{\{[A-Z][A-Z0-9_]*\}\}' <dir>` returns nothing).
 - [ ] **No generator comments remain** (`grep -R "Generated by screen-creator-bootstrap" <dir>` returns
       nothing) — a leftover one means that gate template was copied but never tailored.
 - [ ] **No bootstrap vocabulary or bootstrap-document citation leaked** —
@@ -746,8 +741,8 @@ where tokens are defined.
       `grep -n 'Immediate action' <dir>/SKILL.md | grep '``'` returns nothing. A filled slot that carried
       its own backticks breaks the span it was dropped into. Scope the grep to that line: a bare
       `grep '``'` matches every ordinary ``` fence in the file and cries wolf.
-- [ ] The snapshot command in the "Immediate action" line **actually runs** from the project root. If it
-      names a package script, that script exists in the manifest you edited.
+- [ ] The Bash snapshot command runs from the project root. With `--stdout` it
+      prints the current inventory without changing any tracked file.
 - [ ] Appendix A's provenance sentence matches reality — provisional wording if the fields were assumed,
       confident wording only if they were read from code.
 - [ ] The discovery **Findings** list (discovery-checklist.md, "Defects are not conventions — keep a
@@ -781,12 +776,9 @@ where tokens are defined.
 - [ ] The build order's levels match how this project actually composes a screen — no hook level in a
       server-fetching app, no server-component level in a Pages Router app.
 - [ ] Verification commands are the project's real commands (spot-check one actually runs, e.g. lint).
-- [ ] `node <target>/.claude/skills/screen-creator/assets/render-check.mjs --selftest` ran. The selftest
-      answers one question only — can this machine drive a browser — and it is **not** the render rung.
-      A passing selftest on a target that cannot serve a page (no `node_modules`, no dev command, an
-      unreachable route) is still R3 or R4: the rung comes from §12b, and Appendix A records both, in
-      those words. "no browser found" is not a generation failure — it goes into Appendix A's render-reachability sentence as R4
-      on this machine, so Gate 2 plans with it instead of discovering it at Gate 4.
+- [ ] Identify the project-approved browser path. When using the optional harness,
+      `node <target>/<CREATOR_DIR>/assets/render-check.mjs --selftest`
+      checks that harness only. The rung comes from §12b and the reachable app.
 - [ ] **A rung capped by the machine or the checkout carries its condition and the read-only check that
       voids it** (no `node_modules`, no browser, a stylesheet that only exists after a build), plus the
       rung the repo reaches once that condition clears. Gate 2 runs that check before trusting the line;
@@ -794,8 +786,8 @@ where tokens are defined.
 - [ ] **`component-checker`'s promotion-threshold section points at `screen-creator`'s rule or overrides
       it — it never repeats it.** The same sentence in both files is the drift the pair is built to
       avoid, and the checker's own header forbids it.
-- [ ] The snapshot runs clean, writes `assets/codebase-context.md`, and its `uses` column is non-zero for
-      at least one component.
+- [ ] After generating screen-creator, write its initial `assets/codebase-context.md`. When preserving
+      an existing creator, verify with `--stdout` only. Check the `uses` counts against real imports.
 - [ ] `component-checker`'s quality-rules cross-reference names a section that actually exists in the
       generated `screen-creator/SKILL.md`.
 - [ ] **`{{BACKLOG_PATH}}` resolves to a file that exists** (or the backlog genuinely was not written and
@@ -815,7 +807,7 @@ where tokens are defined.
       paths. Rewrite or drop both rows when there is no route-local tier. `check.sh` now fails on the
       contradiction; it cannot tell you the rewrite is *good*.
 - [ ] **The test-scenario table and checklist match the project's real test bar.** If the target forbids
-      component render tests, `grep -rn 'getByRole\|userEvent\|testing-library' <target>/.claude/skills`
+      component render tests, `grep -rn 'getByRole\|userEvent\|testing-library' <target>/<CREATOR_DIR> <target>/<CHECKER_DIR>`
       returns nothing outside the snapshot script's detection branches. A generated skill that teaches a
       forbidden practice is worse than one that says nothing about testing.
 - [ ] **No unfilled design-system template survived** — `grep -RIl 'Seeded by screen-creator-bootstrap'
@@ -865,5 +857,4 @@ where tokens are defined.
 ## 7. Brief report
 
 Report: both generated skill paths; the design-system path (seeded or pre-existing); the conventions they
-were tuned to (router, boundary, state split, styling); which fields were `assumed`; the manifest line you
-added; and the one-line command to regenerate the snapshot. Keep it short unless something failed.
+were tuned to (router, boundary, state split, styling); which fields were `assumed`; the Bash snapshot command. Keep it short unless something failed.

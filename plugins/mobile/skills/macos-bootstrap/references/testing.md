@@ -12,7 +12,7 @@ simulator is involved: the Mac is the destination.
 ## Full ladder (Xcode installed)
 
 ```bash
-case $(xcode-select -p) in */CommandLineTools) export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer ;; esac
+export DEVELOPER_DIR="<selected Xcode>/Contents/Developer"  # phase 0
 DEST="platform=macOS,arch=$(uname -m)"
 APP=.build/DerivedData/Build/Products/Debug/MyApp.app
 

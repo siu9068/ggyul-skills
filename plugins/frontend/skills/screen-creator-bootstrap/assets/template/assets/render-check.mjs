@@ -225,7 +225,7 @@ async function render(o) {
   if (!['light', 'dark'].includes(o.scheme)) throw new Error(`--scheme wants light or dark, got ${o.scheme}`);
   if (o.eval && !existsSync(o.eval) && (/^[~.]{0,2}[\\/]/.test(o.eval) || /\.[cm]?js$/.test(o.eval))) throw new Error(`--eval ${o.eval}: no such file`);
   const evalSrc = o.eval ? (existsSync(o.eval) ? readFileSync(o.eval, 'utf8') : o.eval) : null;
-  for (const c of o.cookie) if (c.indexOf('=') < 1) throw new Error(`--cookie wants name=value, got ${c}`);
+  for (const c of o.cookie) if (c.indexOf('=') < 1) throw new Error('--cookie wants name=value');
   if (o.focus && (o.hover || o.press)) throw new Error('--focus cannot be combined with --hover/--press: a mousedown moves focus. One interaction state per run');
 
   const browser = await launch(findChrome(o.chrome), o.insecure);

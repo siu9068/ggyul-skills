@@ -10,7 +10,7 @@ and the compose `app` service runs the release image.
 ```dockerfile
 # Build from the repo root: docker build -f docker/Dockerfile .
 # cargo-chef splits the build so dependencies are a cached layer: editing src/ rebuilds only our crates.
-FROM lukemathwalker/cargo-chef:0.1.78-rust-1.100.0-slim-trixie AS chef
+FROM lukemathwalker/cargo-chef:<CHEF_TAG> AS chef
 WORKDIR /app
 
 FROM chef AS planner
@@ -51,7 +51,7 @@ from `apps/api`, and `--bin` stops the release build from also compiling
 ```dockerfile
 # Build from the repo root: docker build -f apps/api/docker/Dockerfile .
 # cargo-chef splits the build so dependencies are a cached layer: editing src/ rebuilds only our crates.
-FROM lukemathwalker/cargo-chef:0.1.78-rust-1.100.0-slim-trixie AS chef
+FROM lukemathwalker/cargo-chef:<CHEF_TAG> AS chef
 WORKDIR /app
 
 FROM chef AS planner
@@ -101,8 +101,7 @@ CMD ["/app/api"]
   ```
   On 2026-12-01 that printed `0.1.78-rust-1.100.0-slim-trixie` for Rust 1.100.1. The rustc in
   the image has to be at or above `rust-version`, which a tag inside the same minor is. If
-  the minor has no tag yet, use the newest tag of the previous minor and lower
-  `rust-version` to it, and say so in the report.
+  the minor has no tag yet, report the unavailable builder. Keep the selected Rust version.
 - **G6: HEALTHCHECK in shell form.** A hardcoded `9999` failed the check when the
   container ran with `API_PORT=9998`. `${API_PORT:-9999}` is expanded by the shell at
   check time, from the container's environment.
@@ -265,9 +264,23 @@ was taken by another process on the measuring machine; the defaults stay 5432 / 
   shell-form HEALTHCHECK; repo-root `.dockerignore` and `docker-compose.yml` (top-level
   `name:`, `postgres:16`, `migrate` waiting on `service_healthy` and `app` waiting on
   `migrate` with `service_completed_successfully`) exist.
-- With `.env` moved aside, `docker compose config` exits 0 and prints no "variable is not
-  set" warning: `mv .env .env.bak; docker compose config >/dev/null; mv .env.bak .env`
-  (`;`, so the file always comes back).
+- Use `:-default` for every interpolated variable.
+
+Check interpolation defaults from the repo root without changing `.env` or inheriting application variables.
+Require exit 0 and no unset-variable warnings. For external includes or required relative files,
+report the limitation of the isolated check. Verify the real merged services separately.
+
+```bash
+(
+  set -e
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  cp docker-compose.yml "$tmp/"
+  cd "$tmp"
+  env -i PATH="$PATH" HOME="$HOME" docker compose config >/dev/null
+)
+```
+
 - Pre-existing compose services survive the merge and no host port is bound twice.
 - When the user agreed to run docker: `docker compose up -d --build app`, then
   `docker compose ps -a` shows `migrate` exited `(0)` and `app` `healthy` (the first cold

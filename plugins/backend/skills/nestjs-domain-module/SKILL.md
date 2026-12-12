@@ -38,9 +38,9 @@ that rot; splitting them keeps each interface honest.
 ```
 
 If the caller (or user) omits fields, ask only for what blocks generation:
-domain name and which interfaces. Everything else has a safe default
-(`interfaces: ["admin","client"]`, no entity, `useContracts` = true only if
-`packages/contracts` exists in the repo).
+domain name and any genuinely ambiguous interface choice. Use the requested subset, otherwise
+both interfaces. Default to no new entity and enable `useContracts` only when
+`packages/contracts` exists in the repo.
 
 ## Outputs (contract)
 
@@ -61,9 +61,8 @@ migration here — that is a separate, safety-gated step.
 1. **Locate the api root.** Find the package whose `package.json` has the Nest
    deps (usually `apps/api`, or repo root for a single-repo). All paths below are
    relative to that root's `src/`.
-2. **Verify the target is free.** If `src/modules/<domain>/` already exists, stop
-   and report — do not overwrite an existing module. (Idempotency: adding a
-   missing interface to an existing domain is fine; overwriting is not.)
+2. **Verify the target is free.** Check the requested interface files individually. Add only
+   missing interfaces, preserve the existing module and entity, and stop on a conflicting file.
 3. **Create the folder tree** under `src/modules/<domain>/` and, if an entity is
    requested, `src/entities/<domain>/`.
 4. **Write files** from the templates below for each requested interface.

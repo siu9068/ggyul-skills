@@ -20,6 +20,9 @@ as is; `spotlessApply` in phase 5 should then change nothing.
 
 ## Phase 3: app module
 
+Use the confirmed phase 0 values for `<JDK_MAJOR>`, `<SDK_MAJOR>` and `<SDK_MINOR>`.
+For a major-only SDK omit the whole `{ minorApiLevel = ... }` block.
+
 ### `app/build.gradle.kts`
 
 ```kotlin
@@ -50,13 +53,13 @@ val apiBaseUrlOverride = providers.gradleProperty("apiBaseUrl").orNull
 android {
     namespace = "<applicationId>"
     compileSdk {
-        version = release(37) { minorApiLevel = 2 }
+        version = release(<SDK_MAJOR>) { minorApiLevel = <SDK_MINOR> }
     }
 
     defaultConfig {
         applicationId = "<applicationId>"
         minSdk = 24
-        targetSdk = 37
+        targetSdk = <SDK_MAJOR>
         versionCode = 1
         versionName = "0.1.0"
     }
@@ -81,8 +84,8 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_25
-        targetCompatibility = JavaVersion.VERSION_25
+        sourceCompatibility = JavaVersion.VERSION_<JDK_MAJOR>
+        targetCompatibility = JavaVersion.VERSION_<JDK_MAJOR>
     }
 
     buildFeatures {

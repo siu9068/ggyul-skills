@@ -124,7 +124,7 @@ check "TODO(android), TODO(ios) and TODO(shared) counts equal the template's in 
   "for f in tokens.md components.md patterns.md inventory.md migration.md; do for o in android ios shared; do
      [ \"\$(grep -c \"^TODO(\$o)\" $DS/\$f)\" = \"\$(grep -c \"^TODO(\$o)\" $TPL_DS/\$f)\" ] || exit 1; done; done"
 check "tokens.md and migration.md are the template's" "cmp -s $DS/tokens.md $TPL_DS/tokens.md && cmp -s $DS/migration.md $TPL_DS/migration.md"
-check "no {{ left in the pair" "! grep -rIq '{{' $SC $CC"
+check "no unfilled slots in the pair" "! grep -Eq '\{\{[A-Z][A-Z0-9_]*\}\}' $SC/SKILL.md $CC/SKILL.md"
 check "snapshot runs and is non-empty" "bash $SC/scripts/update-skill-context.sh && [ -s $SC/assets/codebase-context.md ]"
 check "committed snapshot is current" "git diff --quiet -- $SC/assets/codebase-context.md"
 git clone -q "$BOX" "$OUT/clone2"

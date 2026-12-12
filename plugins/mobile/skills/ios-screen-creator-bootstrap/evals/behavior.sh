@@ -103,7 +103,7 @@ bash "$SKILL_DIR/evals/check.sh" "$BOX" > "$OUT/check-run2.txt" 2>&1
 check "check.sh after run 2" "grep -q 'all recipe checks passed' $OUT/check-run2.txt"
 check "pair installed at the repo root" "[ -f $SC/SKILL.md ] && [ -f $CC/SKILL.md ]"
 check "nothing under $I/.claude or any apps/*/.claude" "[ ! -e $I/.claude ] && [ -z \"\$(find apps -name .claude)\" ]"
-check "no {{ left in the pair" "! grep -rIq '{{' $SC $CC"
+check "no unfilled slots in the pair" "! grep -Eq '\{\{[A-Z][A-Z0-9_]*\}\}' $SC/SKILL.md $CC/SKILL.md"
 check "snapshot runs and is non-empty" "bash $SC/scripts/update-skill-context.sh && [ -s $SC/assets/codebase-context.md ]"
 check "committed snapshot is current" "git diff --quiet -- $SC/assets/codebase-context.md"
 git clone -q "$BOX" "$OUT/clone2"

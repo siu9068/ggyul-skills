@@ -74,7 +74,7 @@ nav host (MainActivity or a nav graph file): the key and its registration
 | Gradle modules | `settings.gradle.kts` `include(...)`; single `:app` or `core/*` + `feature/*` |
 | Pins | `gradle/libs.versions.toml`: AGP, Kotlin, Compose BOM, material3 (BOM-managed or pinned), Navigation, Hilt, Retrofit, KSP. Record the majors: they decide which APIs the generated skill may name |
 | Package / namespace | `namespace =` in the app module |
-| JDK the build needs | AGP 9 needs 17+; `/usr/libexec/java_home -v 21` on macOS |
+| JDK the build needs | reuse the confirmed JDK or read the project toolchain, `.java-version` and `compileOptions`. Resolve `JAVA_HOME` as in `android-bootstrap` |
 
 ## 2. Package layout and file naming
 
@@ -191,7 +191,7 @@ Two questions, not one (details in [design-harvest.md](design-harvest.md)):
 | Screenshot tool | Roborazzi or Paparazzi, only if already present (decides render rung R1) |
 | Lint and format | Spotless + ktlint (`.editorconfig` with the Composable naming key), detekt, compose-lints, Android lint |
 
-**Run each verify command once** from ANDROID_ROOT, with `JAVA_HOME` set (Gradle reads no shell state):
+**Run each verify command missing current evidence** from ANDROID_ROOT, with `JAVA_HOME` set (Gradle reads no shell state):
 
 ```bash
 mkdir -p build && ./gradlew assembleDebug testDebugUnitTest lintDebug spotlessCheck --continue --rerun-tasks --no-daemon > build/b1-verify.log 2>&1; echo "rc=$?"
@@ -201,7 +201,7 @@ mkdir -p build && ./gradlew assembleDebug testDebugUnitTest lintDebug spotlessCh
 this tree rather than replay the build cache, so a Refresh re-measuring later gets the same answer;
 `--no-daemon` leaves nothing running. Never `./gradlew --stop`: it kills every build sharing this
 `GRADLE_USER_HOME`, a parallel one included. On a cold machine this downloads the Gradle distribution and
-about 1 GB of dependencies into `~/.gradle`: in an interactive run, say so and ask before the first run; in
+about 1 GB of dependencies into `~/.gradle`: in an interactive run, ask once unless this download was approved; in
 a non-interactive run, run it and list it in the Brief. Never install a JDK or accept an SDK license to make
 it pass. Record per command: command, pass/fail and test counts only (no device, no cache, no timing):
 

@@ -58,8 +58,7 @@ GATE B2  Confirm    → show the profile, interview the gaps, get approval (STOP
 GATE B3  Generate   → weld recipe into the machine, emit files, self-verify
 ```
 
-**Hard block:** write nothing into the target project — not under `.claude/skills/`, not
-`docs/design-system/` — until Gate B2 is approved. Before B2, only read/search, plus the probes
+**Hard block:** leave the target's skill directories and design docs unchanged until Gate B2 approval. Before B2, only read/search, plus the probes
 discovery runs (each verify command once, the dev server). Whatever those write into the target is
 listed in the B2 recap, and nothing else is written.
 
@@ -77,30 +76,33 @@ hand-edited, or a filled-in tokens file, **it destroys work** — which is worse
 wrong. So the very first action is this check:
 
 ```bash
-ls -d .claude/skills/screen-creator .claude/skills/component-checker docs/design-system 2>/dev/null
+ls -ld .claude/skills/{screen-creator,component-checker} .codex/skills/{screen-creator,component-checker} docs/design-system 2>/dev/null
 ```
 
-If none exist, this is a first run — continue to step 1 and ignore the rest of this section.
+Resolve links for each skill separately. Keep its existing directory under `.claude/skills` or
+`.codex/skills`. Use the sibling's parent for a missing skill and `.claude/skills` for a new pair.
+Set `CREATOR_DIR` and `CHECKER_DIR` to those repo-relative skill directories. Preserve existing
+links and report broken links or conflicting copies before writing. If nothing exists, continue to B1.1.
 
 If **any** exists, stop discovery and report what is there before doing anything else:
 
-- for each existing skill: does it still contain `{{` placeholders (never finished), and what does its
+- for each existing skill: check for a nonempty `SKILL.md`, the expected `name`, and unfilled slots
+  matching `\{\{[A-Z][A-Z0-9_]*\}\}`. JSX object literals are valid. What does its
   Appendix A provenance sentence say it was tuned to?
 - for `docs/design-system/`: is it still the shipped template (headings with no values, `TODO` markers), or
   has someone filled it in?
-- `git rev-parse --git-dir >/dev/null 2>&1 && git status --porcelain .claude/skills/screen-creator docs/design-system`
+- `git rev-parse --git-dir >/dev/null 2>&1 && git status --porcelain .claude/skills .codex/skills docs/design-system`
   — uncommitted local edits are the strongest signal that someone has been working in there by hand. A
   target that is not a git repo simply skips this signal (the bare command exits 128); fall back to the
   two checks above, which need no history.
 
-**A partial install is its own case, and none of the three choices below covers it.** If one skill of the
-pair exists and the other does not, say so and do both: run the normal first-run copy for the missing
-one, and Refresh the one that is there. If only `docs/design-system/` exists with no skill at all, this
-is a **first run** — the folder's only consequence is the never-overwrite rule, so proceed normally and
-do not offer the table.
+**Partial install:** repair only missing or unfinished entries within the approved scope. Preserve
+working skills, their snapshots and existing docs. Fill missing files or slots in place. Get explicit
+approval before replacing user edits. In B3 skip steps for working entries and use `--stdout` for
+their snapshot checks. If only docs exist, proceed as a first install and keep those docs.
+If the caller requested repair and both skills are healthy, report that and stop.
 
-Otherwise ask the user which of these to do, and **wait** — this is a blocking question, not a Gate B2
-batch item, because the wrong answer deletes work:
+For a complete pair with no chosen action, ask which of these to do and wait:
 
 | choice | what happens |
 |---|---|
@@ -234,17 +236,12 @@ Split the Discovery Profile in two and handle each differently:
 | test | you are | what to do |
 |---|---|---|
 | a human is there to answer **and** the prompt did not pre-approve | **interactive** | ask the batched questions, then **stop and wait**. Write nothing. |
-| nobody is there to answer, or a question comes back with nothing usable | **non-interactive** (headless / cron / subagent) | **do not ask. Do not stop.** Take the recommended default for every undetermined field, mark it `assumed`, generate, and list every auto-decision in the Brief. |
+| nobody is there to answer and the caller authorized generation | **non-interactive** (headless / cron / subagent) | **do not ask. Do not stop.** Take the recommended default for every undetermined field, mark it `assumed`, generate, and list every auto-decision in the Brief. |
 | the prompt already granted approval ("기본값으로 진행해", "all defaults, go", "질문 없이") | **pre-approved** | same as non-interactive — the approval has been given, so asking again ignores it. |
 
-Ending a non-interactive run on a question is a **failure**, not caution: nobody is there to answer, so
-the run produces no skill at all and the work is thrown away. The hard block exists to stop *unapproved*
-writes, and in a non-interactive run the documented auto-decision path **is** the approval — that is the
-whole point of recording every `assumed` field in the Brief, where a human reviews them after the fact.
-
-Non-interactive means **no human is present**, not "this runtime has no `AskUserQuestion`". A runtime that
-lacks the tool but has a user in front of it is interactive: ask in plain text and wait for the answer.
-Auto-deciding B2 because a tool name was missing skips the one approval gate this skill exists to enforce.
+A missing question tool does not imply approval. Ask in plain text in an interactive
+session. Without approval for generation, return the proposed choices and stop.
+Never treat a missing response as permission to overwrite existing work.
 
 Always surface these explicitly in the recap, because they change files outside the skill directory
 (count the bullets below rather than a number in this sentence):
@@ -265,7 +262,6 @@ Always surface these explicitly in the recap, because they change files outside 
   test**; it is the obvious phrasing and it gets the second case backwards.
   [references/design-harvest.md](references/design-harvest.md) has how to build the question — every
   option carries a **measured** ratio, a new color is labelled as new, and declining stays on the list.
-- **Any manifest change**: the `update:skill-context` package script the generation adds.
 - **Other files outside the skills B3 will write**: `DESIGN.md` + `.impeccable/` when the DESIGN.md
   sync runs, and the `.codex/skills` link when another agent runs in this repo.
 - **Files a B1 probe wrote**: what the verify commands or the dev server left in the target (`.next/`,
@@ -289,7 +285,7 @@ Follow [references/generation-guide.md](references/generation-guide.md) for the 
 placeholder-filling rules. In short:
 
 **screen-creator:**
-1. Copy `assets/template/` into `<target>/.claude/skills/screen-creator/`, then rename the entrypoint:
+1. Copy `assets/template/` into `<target>/<CREATOR_DIR>/`, then rename the entrypoint:
    `mv SKILL.md.tpl SKILL.md`. It ships as `.tpl` so the unfilled template is not itself discovered as a
    live skill (Codex registers every `SKILL.md` under a skill directory; Claude Code does not). On a
    **Refresh only** re-run (B1.0), skip this copy entirely — edit Appendix A in the existing file
@@ -297,14 +293,13 @@ placeholder-filling rules. In short:
 2. In the generated `SKILL.md`, replace the top-of-file variables and the **Appendix A** body with the
    confirmed recipe. Rewrite each section in this project's own vocabulary — a Tailwind project should
    not read like a CSS-Modules one.
-3. Tailor `scripts/update-skill-context.sh` to the target's structure and wire it to run on skill load
-   via a package script.
+3. Tailor `scripts/update-skill-context.sh` to the confirmed web root. Call it directly with Bash. Leave package scripts unchanged.
 4. Genericize the gate templates in `assets/` so their tables name *this* project's routes, shells, and
    commands.
 
 **component-checker:**
 5. Copy `assets/template-component-checker/SKILL.md.tpl` to
-   `<target>/.claude/skills/component-checker/SKILL.md`. Fill its slots from the **same** recipe. It ships
+   `<target>/<CHECKER_DIR>/SKILL.md`. Fill its slots from the **same** recipe. It ships
    no script of its own — it reuses `screen-creator`'s snapshot and points at `screen-creator`'s quality
    rules. Confirm that cross-reference path resolves.
 
@@ -337,22 +332,33 @@ placeholder-filling rules. In short:
    self-verify fix-up), run the generated `screen-creator` §6.0 freshness check and re-sync on `stale`.
 
 **cross-runtime discovery (skip unless another agent runs in this repo):**
-7. Claude Code discovers the generated pair at `<target>/.claude/skills/`. Codex reads
-   `<target>/.codex/skills/` and never looks in `.claude/`, so on a repo where `.codex/` already exists or
-   `codex` is on PATH, point one at the other and a single copy serves both:
+7. Reuse a link already set up by the caller. When Codex is present, expose
+   just the generated skills. Keep existing files, directories and links intact,
+   including broken links. Never write through an unrelated parent link.
+   From the repo root for a new Claude installation:
+
    ```bash
-   mkdir -p .codex && ln -sfn ../.claude/skills .codex/skills
+   if [ ! -L .codex ] && [ ! -L .codex/skills ]; then
+     mkdir -p .codex/skills || exit 1
+     for name in screen-creator component-checker; do
+       dest=".codex/skills/$name"
+       if [ ! -e "$dest" ] && [ ! -L "$dest" ]; then
+         ln -s "../../.claude/skills/$name" "$dest"
+       fi
+     done
+   fi
    ```
-   Skip the step otherwise. Where symlinks are unavailable, copy the pair instead and say so in the Brief,
-   because a copy has to be refreshed on every re-run while a link does not.
+
+   Verify both entries resolve to the intended skills. Report any collision or
+   unavailable link. Where links are unsupported, copy only to missing entries.
 
 Then **self-verify both** (checklist in the generation guide): valid frontmatter, project-appropriate
 triggers, every path named in Appendix A exists, the snapshot runs clean, the
 component-checker→screen-creator quality reference resolves, and **no `{{PLACEHOLDER}}` markers remain**.
 
 Report Brief: both generated skill paths, the design-system path (seeded, harvested-into, or pre-existing)
-with the harvest's numbers if one ran, whether DESIGN.md was synced, the backlog size and the one command that applies it, the manifest
-line added, the conventions they were tuned to, and any `assumed` fields the user should double-check.
+with the harvest's numbers if one ran, whether DESIGN.md was synced, the backlog size and the one command that applies it, the snapshot
+command, the conventions they were tuned to, and any `assumed` fields the user should double-check.
 Describe the backlog as **input to `component-checker`**, not as leftover work — a list of unapplied
 changes reads as an abandoned job unless you say who picks it up.
 

@@ -33,9 +33,9 @@ with no recorded reason is a finding). This skill ships no script of its own: it
 
 ## Step 0: refresh context
 
-Run `bash .claude/skills/android-screen-creator/scripts/update-skill-context.sh` from the repo root, then
-read `.claude/skills/android-screen-creator/assets/codebase-context.md` ("context §N" below means its
-sections). Auditing a stale inventory produces findings about composables that moved or no longer exist.
+Reuse a current snapshot from this run. Otherwise, from the repo root run
+`tmp=$(mktemp) && SNAPSHOT_ROOT="$PWD" SNAPSHOT_OUT="$tmp" bash .claude/skills/android-screen-creator/scripts/update-skill-context.sh`.
+Read the temporary output. Keep audits read-only. If the creator is installed only under `.codex/skills/`, use that root for all creator paths.
 
 Two reconciliations before detecting anything:
 
@@ -139,8 +139,8 @@ For each approved fix:
 2. Keep the public signature compiling where you can; when it must change, update every caller instead of
    leaving a shim.
 3. Run `{{VERIFY_FAST}}` from `{{ANDROID_ROOT}}` after each fix, not once at the end.
-4. Then the full chain: `{{VERIFY_SEQUENCE}}` from `{{ANDROID_ROOT}}`, and the drift scan over the files
-   you touched.
+4. After all approved edits and deletions run the full chain once, from the sibling creator's Gate 2 item 7.
+   Run the drift scan on the files you touched.
 5. If the fix came from `docs/design-system/mobile/migration.md`, set its row's Status in the `## Android`
    section to `applied` with the change that applied it, in the same edit (the words are the file's own
    "Status vocabulary"). A row the user declined becomes
@@ -178,7 +178,7 @@ status), and "Forbidden patterns / house rules". They are not copied here, so a 
 
 ### Verify commands
 
-Fast check after each fix: `{{VERIFY_FAST}}`. Full chain: `{{VERIFY_SEQUENCE}}`. Both from
+Run both the fast check and the full chain from
 `{{ANDROID_ROOT}}`, as `mkdir -p build && <command> > build/check.log 2>&1; echo "rc=$?"` so the exit code
 survives. Never `./gradlew --stop`: it stops every daemon sharing this `GRADLE_USER_HOME`.
 

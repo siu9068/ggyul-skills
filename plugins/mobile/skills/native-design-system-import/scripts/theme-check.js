@@ -17,7 +17,9 @@ const code = (s) => s.replace(/\/\*[\s\S]*?\*\//g, "").split("\n")
   .map((l) => l.replace(/\/\/.*$/, "").replace(/\s+/g, "")).filter(Boolean);
 
 function check(rendered, theme) {
-  return fs.readdirSync(rendered).filter((f) => /\.(kt|swift)$/.test(f)).sort().map((f) => {
+  const files = fs.readdirSync(rendered).filter((f) => /\.(kt|swift)$/.test(f)).sort();
+  if (!files.length) throw new Error("no rendered .kt or .swift files");
+  return files.map((f) => {
     const target = path.join(theme, f);
     if (!fs.existsSync(target)) return `missing   ${target}`;
     const have = code(fs.readFileSync(target, "utf8"));
@@ -36,6 +38,7 @@ function selftest() {
   try {
     const [r, t] = ["rendered", "theme"].map((d) => path.join(dir, d));
     fs.mkdirSync(r); fs.mkdirSync(t);
+    require("assert").throws(() => check(r, t), /no rendered/);
     fs.writeFileSync(path.join(r, "Tokens.swift"), "// new header\nenum Spacing {\n    static let xs = 4\n}\nenum Radius {\n    static let xs = 4\n}\n");
     fs.writeFileSync(path.join(t, "Tokens.swift"), "/* old header */\nenum Spacing {\n  static let xs   = 4\n}\nenum Radius {\n  static let xs = 4\n  static let pill = 99 // a screen added it\n}\n");
     assert(check(r, t)[0].startsWith("unchanged"), "comments, spacing and added lines are not changes");

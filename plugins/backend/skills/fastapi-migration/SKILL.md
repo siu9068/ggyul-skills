@@ -51,14 +51,12 @@ generates the migration **and forces a review gate** before it counts as safe.
 2. **Check preconditions.** Autogenerate diffs models against a *live* database, so
    both of these must hold or the diff is meaningless:
 
-   - **The database is reachable.** Whatever Postgres `.env` points at — local
-     `docker compose up -d db`, a native cluster, a remote dev instance. If it is
-     unreachable, stop and report. Never hand-write a migration file to work around
-     a missing database; a fabricated revision hash will corrupt the version chain.
-   - **The schema is at head.** Run `uv run alembic current` and compare with
-     `uv run alembic heads`. If migrations are pending, `uv run alembic upgrade head`
-     first — otherwise the new revision re-emits everything the pending ones already
-     contain.
+   - **The database is reachable.** Verify the resolved DB is this project's local
+     development instance. Stop on an unknown target or unreachable database.
+   - **The schema is at head.** Compare `uv run alembic current` and `uv run alembic heads`
+     from the API root. Report unknown revisions or `blocked: pending migrations <names>`.
+     The caller reviews and applies pending migrations separately. Never run an upgrade
+     as part of generation or diff against a stale schema.
 
 3. **Verify the new model is visible to Alembic.** `env.py` imports
    `app/db/base.py` and nothing else, so `target_metadata` only knows about models
@@ -95,7 +93,8 @@ generates the migration **and forces a review gate** before it counts as safe.
      they can apply it with `uv run alembic upgrade head`, which is a deploy step and
      not this skill's job.
    - `destructiveOps` non-empty → `verdict: "needs-review"`. **Stop.** Show the user
-     each risky operation and ask whether it is intended:
+     each risky operation and ask whether it is intended. A headless run returns
+     `needs-review` without applying anything.
      - *Intended* (the column really is being removed) → keep it, and say so.
      - *Unintended* → fix the cause, delete the bad revision file, regenerate. Do not
        hand-edit around the symptom; the next autogenerate will re-emit it.

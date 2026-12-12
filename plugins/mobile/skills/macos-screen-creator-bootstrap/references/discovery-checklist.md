@@ -188,11 +188,10 @@ its shortcut; `.refreshable` alone is a Finding). Where the toolbar sits relativ
 `Makefile`/`mise` task. Record the exact command with the explicit paths it lints, so `.build/` is never
 linted.
 
-## 15. Verify commands: pull them, then run them once
+## 15. Verify commands: reuse matching evidence and run missing checks
 
 Pull the commands from the project (`Makefile`, CI, README), else from the house ladder
-([macos-baseline.md](macos-baseline.md) "Full ladder"), then run each one once with `DEVELOPER_DIR` set when
-`xcode-select -p` points at CommandLineTools and Xcode is installed. Run build and test commands as
+([macos-baseline.md](macos-baseline.md) "Full ladder"), then run missing checks with the selected `DEVELOPER_DIR`. Run build and test commands as
 `<command> > <macOS root>/.build/<step>.log 2>&1; echo "rc=$?"`, never piped. Record per command:
 
 | command | declared | observed (date) |

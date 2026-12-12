@@ -5,7 +5,7 @@ Multi-stage Dockerfile, docker-compose, .dockerignore. Build context is the
 root. Paths below are the monorepo (`apps/api`) form; each section ends with its
 standalone variant.
 
-Every image tag is `node:<NODE_LTS>-alpine`, the LTS major resolved in phase 0 (`26` below). Node
+Every image tag is `node:<NODE_LTS>-alpine`, the LTS major resolved in phase 0 (substitute before writing). Node
 stopped bundling corepack in 25, so each build stage installs it from npm before `corepack enable`;
 a bare `RUN corepack enable` fails `corepack: not found` on these images (measured 2026-12-01 on
 `node:26-alpine`).
@@ -15,7 +15,7 @@ a bare `RUN corepack enable` fails `corepack: not found` on these images (measur
 ```dockerfile
 # Build from repo root: docker build -f apps/api/docker/Dockerfile .
 # 'api' = apps/api package.json name — substitute your project name.
-FROM node:26-alpine AS build
+FROM node:<NODE_LTS>-alpine AS build
 RUN npm install -g corepack && corepack enable   # pins pnpm from root packageManager; Node 25+ images ship no corepack
 WORKDIR /repo
 # pnpm-workspace.yaml carries injectWorkspacePackages (needed by `pnpm deploy`) and the allowBuilds answers
@@ -31,7 +31,7 @@ RUN pnpm --filter api... build                  # contracts → api
 # pnpm 11 ignores the `.npmrc` spelling; with it, this line fails ERR_PNPM_DEPLOY_NONINJECTED_WORKSPACE.
 RUN pnpm --filter api deploy --prod /out
 
-FROM node:26-alpine AS production
+FROM node:<NODE_LTS>-alpine AS production
 # server UTC; display tz is the client's job.
 # NOTE: no inline `# comment` on ENV/USER lines — BuildKit parses the rest of an
 # `ENV key=value` line as more key=value pairs and errors ("can't find = in #").
@@ -56,7 +56,7 @@ source and runs `start:dev` in watch mode with the 9229 debug port exposed.
 
 ```dockerfile
 # Build from repo root: docker build -f apps/api/docker/Dockerfile.debug .
-FROM node:26-alpine AS build
+FROM node:<NODE_LTS>-alpine AS build
 RUN npm install -g corepack && corepack enable
 WORKDIR /repo
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
@@ -95,7 +95,7 @@ after the build: one install, then strip devDependencies in place and copy the w
 
 ```dockerfile
 # Build from repo root: docker build -f docker/Dockerfile .
-FROM node:26-alpine AS build
+FROM node:<NODE_LTS>-alpine AS build
 RUN npm install -g corepack && corepack enable
 WORKDIR /app
 # pnpm-workspace.yaml carries the allowBuilds answers — without it the install dies with ERR_PNPM_IGNORED_BUILDS (dependencies.md).
@@ -106,7 +106,7 @@ COPY . .
 RUN pnpm build
 RUN pnpm prune --prod                  # devDeps out; node_modules stays linkable
 
-FROM node:26-alpine AS production
+FROM node:<NODE_LTS>-alpine AS production
 # server UTC; display tz is the client's job.
 # NOTE: no inline `# comment` on ENV/USER lines — see the monorepo Dockerfile above.
 ENV TZ=UTC
@@ -125,7 +125,7 @@ CMD ["node", "dist/main.js"]
 `docker/Dockerfile.debug` — same install stage, no `pnpm build`/`prune`:
 ```dockerfile
 # Build from repo root: docker build -f docker/Dockerfile.debug .
-FROM node:26-alpine AS build
+FROM node:<NODE_LTS>-alpine AS build
 RUN npm install -g corepack && corepack enable
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -209,9 +209,7 @@ name the user gave; ask when there is none, and a non-interactive run takes the 
 directory's name and marks it `assumed`.
 
 `API_PORT` is both the listen port (the app reads it from `env_file`) and the host
-side of the mapping, so changing one number in `.env` moves both. `DB_PORT` (inside
-the network) and `DB_PORT_HOST` (published) are separate on purpose — they diverge
-exactly when 5432 is already taken on the host.
+side of the mapping, so changing one number in `.env` moves both. Keep host `DB_PORT` equal to `DB_PORT_HOST`. Compose sets the internal port to 5432.
 
 ### Standalone
 
@@ -269,11 +267,21 @@ alongside yours, and no host port is bound twice.
 and root `docker-compose.yml` (top-level `name:`, pinned `postgres:16`, `depends_on` healthcheck) exist —
 compose and `.dockerignore` sit at the **repo root with context `.` in both layouts**,
 and `env_file:` names the repo-root `.env` (`required: false`) — never `apps/api/.env`.
-No `latest` tags anywhere. Every `${VAR}` in the compose file has a `:-default`, so
-**with `.env` moved aside** `docker compose config` exits 0 and prints no "variable is
-not set" warning — that is the check, not `config` with a populated `.env`, which passes
-either way. Run it as `mv .env .env.bak; docker compose config >/dev/null; mv .env.bak .env`
-(`;`, not `&&`, so the file always comes back).
+No `latest` tags anywhere. Use `:-default` for every interpolated variable.
+Check interpolation defaults from the repo root without changing `.env` or inheriting application variables.
+Require exit 0 and no unset-variable warnings. For external includes or required relative files,
+report the limitation of the isolated check. Verify the real merged services separately.
+
+```bash
+(
+  set -e
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  cp docker-compose.yml "$tmp/"
+  cd "$tmp"
+  env -i PATH="$PATH" HOME="$HOME" docker compose config >/dev/null
+)
+```
 
 Layout-specific: **monorepo** — `pnpm --filter api deploy --prod /out` produces a
 runnable bundle (`/out/dist/main.js` + `node_modules/@app/contracts`), which requires

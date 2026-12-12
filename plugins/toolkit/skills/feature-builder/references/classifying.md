@@ -68,7 +68,7 @@ macos는 모바일이 아니지만 이 규칙은 같이 따른다.
 
 ## 애매할 때
 
-**추측하지 않는다.** 애매한 태스크를 전부 모아서 **한 번에** 묻는다. 태스크마다 따로 묻는 건
+**추측하지 않는다.** 애매한 태스크를 전부 모아서 **한 번에** 묻는다. 자동 결정은 호출자가 허용한 범위만 따른다. 태스크마다 따로 묻는 건
 사용자에게 같은 맥락을 여러 번 다시 떠올리게 하는 일이라 피한다.
 
 확실한 것은 묻지 않는다. 열 개 중 하나가 애매하면 그 하나만 묻는다.
@@ -110,3 +110,21 @@ Kotlin 화면을 지으려 들고, 검증도 브라우저에서 찾는다. 반�
 
 mobile bootstrap이 만드는 스킬쌍은 `android-screen-creator` + `android-component-checker`,
 `ios-screen-creator` + `ios-component-checker`, `macos-screen-creator` + `macos-component-checker`다. 위임하는 것은 `*-screen-creator`뿐이다.
+
+## 설치 확인
+
+작업에 필요한 이름마다 레포 루트에서 실행한다. `creator`에는 위임 표의 실제 스킬 이름을 넣는다.
+
+```bash
+for root in .claude/skills .codex/skills; do
+  file="$root/$creator/SKILL.md"
+  [ -s "$file" ] && grep -Eq "^name:[[:space:]]*$creator[[:space:]]*$" "$file" || continue
+  grep -Eq '\{\{[A-Z][A-Z0-9_]*\}\}' "$file" && continue
+  printf '%s\n' "$root/$creator"
+done
+```
+
+유효한 경로가 하나 이상 있어야 한다. 템플릿 슬롯은 제외하지만 JSX의 `style={{color: "red"}}`는 허용한다.
+현재 런타임의 유효한 경로를 우선하고, 없으면 다른 쪽을 쓴다. 선택한 경로를 `CREATOR_DIR`로 넘긴다.
+Skill 도구가 없거나 방금 설치한 이름을 못 찾으면 `CREATOR_DIR/SKILL.md`를 읽는다.
+레시피, 스냅샷과 다른 참조도 같은 경로에서 찾는다. 풀스택은 두 이름을 각각 확인한다.

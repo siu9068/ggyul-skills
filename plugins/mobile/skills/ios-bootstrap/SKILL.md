@@ -64,8 +64,7 @@ varies by project or layout: `scripts/sync-env.sh` finds the repo root itself, a
   - *Tool installs and downloads:* `brew install xcodegen`, `xcodebuild -runFirstLaunch` (it
     installs system packages), `xcodebuild -downloadPlatform iOS` (about 8 GB), creating a
     simulator. Each needs an explicit yes to that command, and "proceed without asking" does not
-    imply one. Interactively, ask once even if told not to ask, naming the command; a user who
-    said not to ask is still the one who decides what gets installed on their machine. A
+    imply one. Reuse explicit approval for that command. Ask once for any remaining commands. A
     session counts as interactive whenever the user can answer this turn, whether or not they
     asked for no questions.
     Non-interactively nobody can
@@ -97,7 +96,7 @@ varies by project or layout: `scripts/sync-env.sh` finds the repo root itself, a
 | 0 | Preflight, layout, inputs | `references/dependencies.md`, `references/testing.md` (Phase 0 probes, step 4's pick) | macOS, Xcode 26+, xcodegen, a usable runtime or the reduced-ladder decision, the test simulator picked, `Plan:` line composed |
 | 1 | Swift package + seed slice | `references/app.md`, `references/project.md` (`.gitignore`) | `swift test` in `Packages/` green |
 | 2 | App target + project spec | `references/project.md` | `xcodegen generate` exits 0; `git check-ignore` confirms the `.xcodeproj` is ignored |
-| 3 | Env bridge + run script | `references/config-env.md`, `references/run-script.md` | `Config/Local.xcconfig` written; Debug `API_BASE_URL` resolves to `http://localhost:<API_PORT>`; no `.env*` under `IOS_ROOT`; executable `scripts/run.sh` in place |
+| 3 | Env bridge + run script | `references/config-env.md`, `references/run-script.md` | `Config/Local.xcconfig` written; Debug `API_BASE_URL` resolves to `http://localhost:<API_PORT>`; no app-local `.env*` in a monorepo; executable `scripts/run.sh` in place |
 | 4 | Verify | `references/testing.md` | lint clean, simulator build + test green, `scripts/run.sh` launches the app and it keeps running (or the reduced ladder, with the gap reported) |
 
 If a todo tool is available, create one todo per phase so progress is visible and resumable;
@@ -111,22 +110,17 @@ without one, say which phase you are in as you go.
    every gate from phase 1 on needs Xcode (phase 1's `swift test` needs its `Testing`
    module), so the report lists every check as not run and names the commands to run on a
    Mac (testing.md, "Non-macOS host"). On macOS:
-   - Xcode. Only when `xcode-select -p` ends in `CommandLineTools` (then `swift test` has no
-     `Testing` module and `xcodebuild` refuses to run): do not `sudo xcode-select -s`;
-     export `DEVELOPER_DIR=<Xcode>/Contents/Developer` for every command in this skill, and
-     export it first in the same command as each check below, because with xcode-select on
-     CommandLineTools `xcrun simctl` and `-checkFirstLaunchStatus` otherwise fail and read as
-     "no runtime" and "first launch needed" when neither is true. A working xcode-select (an
-     Xcode-beta, say) is the user's choice: leave it and export nothing. `<Xcode>` is
-     `/Applications/Xcode.app`; when `ls -d /Applications/Xcode*.app` lists several, ask
-     which, or, non-interactively, take `/Applications/Xcode.app` if it is there, else the one
-     with the highest `xcodebuild -version`, and name it in the `Plan:` line. No Xcode: stop.
-   - `xcodebuild -version` must be 26 or newer (App Store uploads require the iOS 26 SDK
-     since 2026-04-28, and `swift-tools-version: 6.2` needs it). 27.x is fine.
+   - Preserve explicit project toolchain pins. For new apps, check Apple's
+     [SDK matrix](https://developer.apple.com/support/xcode/) for the latest stable Xcode
+     compatible with the host and deployment target. Exclude previews and release candidates.
+     Match `xcodebuild -version` (minimum 26) and `xcrun --sdk iphoneos --show-sdk-version`.
+     Set `DEVELOPER_DIR=<chosen Xcode>/Contents/Developer` per command. Leave global settings
+     alone. If the release cannot be confirmed or is unavailable, use an older confirmed stable
+     installation only with explicit approval and report the version. No Xcode: stop.
    - `xcodebuild -checkFirstLaunchStatus`. Non-zero means `xcodebuild -runFirstLaunch` is
      needed, which installs system packages: a side effect that needs its own yes.
    - `xcodegen --version`. Missing: offer `brew install xcodegen` (or
-     `mise use xcodegen@2.46.0`) and wait for a yes.
+     `mise use xcodegen@2.46.0`) and wait for a yes if the user has not approved it yet.
    - A usable runtime, one at or above the deployment target (18.0): the "usable runtime"
      command in testing.md, "Phase 0 probes". An iOS 17 runtime does not count, since the app
      cannot install on it. None: ask whether
@@ -144,6 +138,7 @@ without one, say which phase you are in as you go.
    - `pnpm-workspace.yaml`, `apps/`, or `apps/mobile/android` exists: **monorepo**,
      `IOS_ROOT=apps/mobile/ios`. State it back instead of asking.
    - `project.yml` or a `*.xcodeproj` already at the target: this is a **resume**.
+     Check the app target platform first and stop on a Mac-only project.
      Each later phase's idempotency check decides what is missing. Every phase's gate still
      runs (they take seconds), and so does the full phase 4 ladder; the report keeps all its
      rows and adds a `files` row right after the plan row. Its Result is `skipped` when every
@@ -186,10 +181,9 @@ without one, say which phase you are in as you go.
    yes; with permission to proceed, continue without waiting. The report's plan row quotes it.
 
 When `toolkit:project-setup` calls this skill it passes `ROOT`, `LAYOUT`, `IOS_ROOT`,
-the app name and the bundle id, and says not to re-ask. Use them as given, skip steps 2
-and 3 (step 4 still composes the line), and treat the caller's approval as the confirmation for writing files. Still run
-step 1: installing xcodegen or downloading the simulator platform is a separate yes the
-orchestrator could not have given.
+the app name and the bundle id, and says not to re-ask. Use those inputs. Check for a resume and verify the toolchain.
+Compose the plan using the caller's approval for writing and for any specific commands the user
+already approved. Ask only for additional side effects.
 
 Gate: toolchain present, the runtime question answered, the simulator picked, and the
 `Plan:` line composed.
@@ -254,7 +248,7 @@ iOS bootstrap: <IOS_ROOT> (<standalone|monorepo>)
 |---|---|---|
 | plan | as run | Plan: IOS_ROOT=apps/mobile/ios (monorepo), PRODUCT=MyApp, ... |
 | xcodegen generate | pass | MyApp.xcodeproj generated, ignored by git |
-| env bridge + run script | pass | Config/Local.xcconfig: API_BASE_URL = http://localhost:9999 (from .env.example); Release = placeholder; Local.xcconfig ignored; no .env* under IOS_ROOT; scripts/run.sh executable, bash -n clean |
+| env bridge + run script | pass | Config/Local.xcconfig: API_BASE_URL = http://localhost:9999 (from .env.example); Release = placeholder; Local.xcconfig ignored; no app-local .env* in a monorepo; scripts/run.sh executable, bash -n clean |
 | swift test (Packages) | pass | 4 tests, 1 suite |
 | swift-format lint --strict | pass | no findings |
 | xcodebuild build (iOS Simulator) | pass | Info.plist API_BASE_URL = http://localhost:9999 |
@@ -267,7 +261,7 @@ Next:
 - see the app: scripts/run.sh ["device name"] (syncs the env, generates the project if needed, boots, builds, launches)
 - after every clone: scripts/sync-env.sh, then xcodegen generate
 - when API_PORT changes: scripts/sync-env.sh only (Local.xcconfig is read at build time)
-- export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer (only when xcode-select points at CommandLineTools)
+- export DEVELOPER_DIR=<selected Xcode>/Contents/Developer (when it differs from xcode-select)
 - <root script suggestions, such as "ios": "bash apps/mobile/ios/scripts/run.sh">
 - <the Out of scope items that apply: OpenAPI client, CI, signing>
 - theme from references: mobile:native-design-system-import; screens: mobile:ios-screen-creator-bootstrap once, then ios-screen-creator
@@ -281,7 +275,7 @@ row's Evidence is the phase 0 line verbatim, starting with `Plan: `: it is the r
 this run decided. A resume adds the `files` row after the plan row (phase 0 step 2).
 
 Keep a Next line only when its condition holds: the `DEVELOPER_DIR` line only when
-xcode-select points at CommandLineTools, a root script suggestion only in the monorepo. An Out
+the selected toolchain differs from xcode-select, a root script suggestion only in the monorepo. An Out
 of scope item applies when its trigger is in the repo: the OpenAPI client once
 `packages/contracts/openapi.json` is committed, CI when a CI config exists without an iOS job,
 signing and distribution always (there is no release pipeline yet).

@@ -79,5 +79,5 @@ After `assembleDebug`:
 find app/build/generated -name BuildConfig.java -path '*debug*' -exec grep -h API_BASE_URL {} +
 ```
 
-prints `http://10.0.2.2:<API_PORT>/` with the port from the root `.env` (or 9999), and
+prints `http://10.0.2.2:<API_PORT>/` with the port from the root `.env` (or 9999). In a monorepo only,
 `find . -name '.env*' -not -path '*/build/*'` run inside `ANDROID_ROOT` prints nothing.

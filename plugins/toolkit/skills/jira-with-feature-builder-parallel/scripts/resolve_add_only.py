@@ -16,25 +16,30 @@ import sys
 def resolve(text):
     """Return the resolved text, or None if a hunk is not add-only."""
     out, lines, i = [], text.splitlines(keepends=True), 0
+    found = False
     while i < len(lines):
         if not lines[i].startswith("<<<<<<< "):
             out.append(lines[i]); i += 1; continue
-        ours, base, theirs, part, saw_base = [], [], [], "ours", False
+        found = True
         i += 1
-        while i < len(lines) and not lines[i].startswith(">>>>>>> "):
-            l = lines[i]
-            if l.startswith("||||||| "): part, saw_base = "base", True
-            elif l.startswith("=======") and l.strip() == "=======": part = "theirs"
-            else: {"ours": ours, "base": base, "theirs": theirs}[part].append(l)
+        while i < len(lines) and not lines[i].startswith("||||||| "):
+            if lines[i].startswith(("<<<<<<< ", "=======", ">>>>>>> ")):
+                return None
+            out.append(lines[i])
             i += 1
-        if i == len(lines) or part != "theirs" or not saw_base:
-            return None  # malformed, or not diff3 style (no base section)
-        if any(l.strip() for l in base):
-            return None  # a side changed or removed existing lines
-        if ours and not ours[-1].endswith("\n"): ours[-1] += "\n"
-        out += ours + theirs
+        # The separator must immediately follow the base marker, even a blank line is data.
+        if i + 1 >= len(lines) or lines[i + 1].rstrip("\r\n") != "=======":
+            return None
+        i += 2
+        while i < len(lines) and not lines[i].startswith(">>>>>>> "):
+            if lines[i].startswith(("<<<<<<< ", "||||||| ", "=======")):
+                return None
+            out.append(lines[i])
+            i += 1
+        if i == len(lines):
+            return None
         i += 1
-    return "".join(out)
+    return "".join(out) if found else None
 
 
 def self_test():
@@ -44,7 +49,10 @@ def self_test():
     assert resolve(changed) is None
     no_base = ("<<<<<<< HEAD\nx\n=======\ny\n>>>>>>> feature/B\n")
     assert resolve(no_base) is None
-    assert resolve("plain\n") == "plain\n"
+    assert resolve("plain\n") is None  # modify/delete conflicts have no diff3 hunk
+    assert resolve(add_only.replace("base\n", "base\n  \n")) is None
+    assert resolve(add_only.replace("=======\n", "=======\n=======\n")) is None
+    assert resolve(add_only + changed) is None
     print("self-test ok")
 
 
@@ -55,13 +63,15 @@ def main(argv):
         print(__doc__); return 2
     resolved = {}
     for path in argv:
-        r = resolve(open(path, encoding="utf-8").read())
+        with open(path, encoding="utf-8", newline="") as source:
+            r = resolve(source.read())
         if r is None:
             print(f"NOT ADD-ONLY: {path}")
             return 1
         resolved[path] = r
     for path, r in resolved.items():
-        open(path, "w", encoding="utf-8").write(r)
+        with open(path, "w", encoding="utf-8", newline="") as target:
+            target.write(r)
         print(f"resolved: {path}")
     return 0
 

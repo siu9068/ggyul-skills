@@ -35,7 +35,7 @@ line can say whether it will be booted or created.
 ## Full ladder (a simulator runtime is installed)
 
 ```bash
-case $(xcode-select -p) in */CommandLineTools) export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer ;; esac
+export DEVELOPER_DIR="<selected Xcode>/Contents/Developer"  # phase 0
 
 # 1. Lint (about 0.1 s). Lists paths explicitly so .build/ checkouts are never linted.
 xcrun swift-format lint --strict -r App AppTests Packages/Package.swift Packages/Sources Packages/Tests

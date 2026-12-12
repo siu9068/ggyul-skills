@@ -24,11 +24,11 @@
 | **Request** | (key request fields + types) | ✅/❓ |
 | **Response** | (key response fields + types) | ✅/❓ |
 | **Errors** | (expected errors + HTTP status) | ✅/❓ |
-| **Schema change** | none / new table `xxx` / new column `yyy` | ✅/❓ |
+| **Schema change** | none or describe affected tables, columns, indexes or constraints | ✅/❓ |
 
 Legend: ✅ settled / ❓ needs confirmation
 
-## 3. Codebase checks performed
+## 3. Codebase checks performed (only where applicable)
 
 - [ ] existing module folders under the target app checked
 - [ ] target domain's handler/service/data/type/error existence checked
@@ -37,7 +37,7 @@ Legend: ✅ settled / ❓ needs confirmation
 - [ ] auth pattern + doc annotation checked
 - [ ] public-endpoint (no auth) convention checked
 - [ ] exception classes used by similar endpoints checked
-- [ ] every table/column the endpoint touches exists in the context file's model inventory — if that list is empty, grep the model files (still absent → schema change = Y)
+- [ ] affected models and migrations verified against current source
 
 ## 4. Open questions
 

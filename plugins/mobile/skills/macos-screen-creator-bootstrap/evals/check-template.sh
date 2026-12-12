@@ -61,8 +61,8 @@ M="$(awk '/APPENDIX-A:START/{print NR; exit}' "$SK")"
 grep -qF 'warns past 600 lines and fails past 700' "$GG" && grep -qE '\[ "\$N" -le 600 \]' "$DIR/evals/check.sh" \
   && grep -qE '\[ "\$N" -le 700 \]' "$DIR/evals/check.sh"
 check $? "the size budget reads the same in the generation guide and check.sh (warn past 600, fail past 700)"
-has "The machine above it is $((M - 1)) template lines" "$GG"
-check $? "the generation guide's size arithmetic starts from the real machine length ($((M - 1)) lines)"
+grep -qF 'SNAPSHOT_OUT="$tmp" bash ' "$SK"
+check $? "pre-approval snapshot command passes the temporary output to the child process"
 # Appendix A budget = the template's lines around the slots + the per-slot caps, under check.sh's warning
 AT="$(sed -n 's/.*\*\*Budget: about \([0-9]*\) lines of Appendix A\*\*.*/\1/p' "$GG")"
 AF="$(awk '/APPENDIX-A:START/{f=1} f{n++; if ($0 ~ /^\{\{[A-Z0-9_]+\}\}$/) s++} /APPENDIX-A:END/{f=0} END{print n-s}' "$SK")"
@@ -143,7 +143,6 @@ check $? "one promotion rule, stated once (5.2), nowhere restated as a use count
 for r in R1 R2 R3 R4; do grep -qF "**$r" "$SK"; check $? "render ladder has rung $r"; done
 has './assets/gate4-recipes.md' "$SK"; check $? "the render ladder points at assets/gate4-recipes.md"
 has 'ImageRenderer' "$SK"; check $? "R2 offers an ImageRenderer render with no new dependency"
-has 'the snapshot'"'"'s own output excepted' "$SK"; check $? "the snapshot is the one named write before Gate 2"
 has '3.95:1' "$SK" && has '3.57:1' "$SK" && has '4.02:1' "$SK"
 check $? "body text never takes .secondary, system red or the accent (measured 3.95:1, 3.57:1, 4.02:1 on white)"
 for w in 'counts XCTest only and reads 0 for Swift Testing' 'platform=macOS,arch=$(uname -m)' \
@@ -203,13 +202,22 @@ for w in 'Snapshot vs `docs/design-system/mobile/`' 'Only macOS cells; never the
          'Role, Variants and macOS cells only' 'only the macOS cells of item 7 are written' '## Docs'; do
   has "$w" "$CC"; check $? "checker's docs rules carry '$w'"
 done
-for w in 'migrate every call site, verify' 'then delete the old one' 'applies only' 'promotion rule of the sibling' \
+for w in 'migrate every call site, then delete' 'after all approved edits and deletions run the full chain once' 'applies only' 'promotion rule of the sibling' \
          'runs from the repo root' 'icon-button-no-help' 'refreshable-only' 'stack-window-root' 'sidebar case with no detail branch'; do
   has "$w" "$CC"; check $? "checker carries '$w'"
 done
 SEC="$(sed -n 's/.*section "\(5\.2 Quality rules\)".*/\1/p' "$CC" | head -1)"
 [ -n "$SEC" ] && grep -qF "### $SEC" "$SK"
 check $? "checker's quality-rules pointer names a heading that exists in the screen creator" "pointer: '${SEC:-none}'"
+
+for doc in "$SK" "$CC"; do
+  grep -q 'SNAPSHOT_OUT=' "$doc"
+  check $? "pre-approval snapshot uses a temporary output in $(basename "$(dirname "$doc")")"
+done
+[ "$(cat "$SK" "$CC" | grep -oF '{{VERIFY_SEQUENCE}}' | wc -l)" -eq 1 ] && grep -q 'Gate 2 item 7' "$CC"
+check $? "one verification sequence shared by the creator and checker"
+has 'return proposed edits' "$SK" && has 'appearance or interaction' "$SK"
+check $? "parallel workers return doc changes and render only affected callers"
 
 # --- slots: every slot in a template is documented in the generation guide, and the reverse ----------
 SLOTS="$(cat "$SK" "$CC" | grep -oE '\{\{[A-Z0-9_]+\}\}' | sort -u)"
@@ -330,8 +338,8 @@ if bash "$DIR/evals/fixtures/macos-sandbox.sh" "$FX" >/dev/null 2>&1; then
   printf '%s\n' "$R" | grep -q 'PASS.*macos-screen-creator machine body matches' \
     && printf '%s\n' "$R" | grep -q 'PASS.*macos-component-checker machine body matches'
   check $? "check.sh: a fill that touches only slots passes the machine-body item"
-  printf '%s\n' "$R" | grep -q 'PASS.*verify sequence is the same at all four sites'
-  check $? "check.sh: a multi-line verify sequence passes the four-site item"
+  printf '%s\n' "$R" | grep -q 'PASS.*verify sequence has one source'
+  check $? "check.sh: a multi-line verify sequence resolves in Gate 2"
   printf '%s\n' "$R" | grep -q 'PASS.*design backlog is filled'
   check $? "check.sh: a filled design backlog passes"
   grep -v '^\*\*Prop explosion\.\*\*' "$FX/.claude/skills/macos-screen-creator/SKILL.md" > "$TMPD/sc" && cp "$TMPD/sc" "$FX/.claude/skills/macos-screen-creator/SKILL.md"

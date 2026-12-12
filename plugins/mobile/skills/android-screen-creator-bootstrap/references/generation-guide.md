@@ -6,6 +6,11 @@ Run this after B2 approval. It turns the confirmed profile into `android-screen-
 `<skills>` below is `<REPO_ROOT>/.claude/skills`. `<this skill>` is the directory holding this file's
 parent `SKILL.md`.
 
+Use the B1.0 paths in all commands. On partial installs, skip every write to healthy members.
+If only the checker needs repair, reuse the creator's snapshot or set `SNAPSHOT_OUT` to a temporary
+file. Report drift on the retained member without refreshing it. Copy whole directories only on a
+fresh install or an approved regeneration. Repair unfinished files in place.
+
 ## 0. Re-run first: the Refresh recipe
 
 If B1.0 found an existing pair and the user chose **Refresh only**, skip section 1's copy entirely: a
@@ -55,14 +60,16 @@ chmod +x <skills>/android-screen-creator/scripts/*.sh
 Copy with the shell, never Read-then-Write: the machine text must survive byte for byte, and a
 paraphrase silently drops the words that make a gate hold. Then edit only `{{...}}` slots and Appendix A.
 
-**Codex:** a `.codex/skills` that already links `../.claude/skills` (project-setup makes it before the
-generators) is kept, not recreated. Otherwise, if `.codex/` exists or `codex` is on PATH, `mkdir -p .codex &&
-ln -sfn ../.claude/skills .codex/skills` from the repo root, so one copy serves both runtimes. Where symlinks are unavailable,
-copy, and say in the Brief that a copy needs refreshing on every re-run.
+**Codex:** When `.codex/` exists or `codex` is on PATH, preserve any existing links and files.
+If `.codex/skills` is absent, create `.codex/` and link `.codex/skills` to `../.claude/skills`.
+For a real directory, link only missing members present in `.claude/skills`, from `.codex/skills/<name>`
+to `../../.claude/skills/<name>`. Check both `-e` and `-L` before creating a link. On a conflicting
+entry, report it and leave it untouched. If links are unavailable, copy only missing members.
+Verify that both generated skills resolve and report stale copies.
 
 ## 2. Install location and learning scope are two variables
 
-The skills always go to `<REPO_ROOT>/.claude/skills/`: nested `apps/*/.claude/skills` is never loaded.
+The default path is `<REPO_ROOT>/.claude/skills/`: nested `apps/*/.claude/skills` is never loaded.
 The conventions are learned from `ANDROID_ROOT` (`apps/mobile/android` in a monorepo, `.` standalone).
 Every command the generated skill names runs from one of the two, and the text says which: the
 snapshot and drift scan from the repo root, Gradle from `{{ANDROID_ROOT}}`.
@@ -123,7 +130,7 @@ snapshot and drift scan from the repo root, Gradle from `{{ANDROID_ROOT}}`.
 | `{{COMPONENT_TREE_EXAMPLE}}` | the bare tree (it sits inside a fence), first line `(example shape: OrderHistory is illustrative and does not exist)`, an obviously fictional feature, nodes tagged `[reuse]`/`[promote]`/`[new]`, entry, body, leaves, ViewModel, repository |
 | `{{BUILD_ORDER}}` | a numbered block, innermost first. Default for a by-feature Hilt + Retrofit app: 1 DTOs and API interface (to the caller's contract when given); 2 repository interface + implementation + DI binding, and the test fake (when the project keeps fakes in the ViewModel test file, the fake is written in step 4 instead); 3 leaf composables, stateless, each with previews, and the strings they read in every locale (a leaf calls `stringResource`, so its strings exist before it compiles); 4 ViewModel + its test (fake repository, Main dispatcher, Turbine); 5 body composable over the UiState, previews per state; 6 entry composable; 7 navigation key + registration. Drop a level the project does not have (no repository layer, no DI) |
 | `{{TEST_SCENARIO_CHECKLIST}}` | a markdown list in the project's test vocabulary: ViewModel emits Loading then Success with the fake's data; empty; IOException to the offline variant; each contract error code to the variant §5.4 maps it to, its code asserted; retry from Error. Add body UI-test rows only if the project has Compose UI tests, screenshot rows only if it has a screenshot tool. A project with no tests gets a manual-QA list and says so |
-| `{{VERIFY_SEQUENCE}}` | the observed chain as one bare command, no backticks (it is wrapped at every site): `./gradlew assembleDebug testDebugUnitTest lintDebug spotlessCheck --continue`. A step observed failing stays in it, and Appendix A names the blocker |
+| `{{VERIFY_SEQUENCE}}` | the observed chain as one bare command, no backticks (wrapped once at Gate 2 item 7): `./gradlew assembleDebug testDebugUnitTest lintDebug spotlessCheck --continue`. A step observed failing stays in it, and Appendix A names the blocker |
 | `{{LEVEL_MOCK_TABLE}}` | `level / fakes / does not fake` rows: leaf composable (nothing, plain values); ViewModel (repository via hand-written fake; never the ViewModel); repository (the API interface via a fake, if repositories are tested at all); body (nothing, a UiState value) |
 | `{{RECIPE_PROVENANCE}}` | one true sentence, the first variant that holds: more than half the profile's fields `assumed`, "Most of it was **assumed** at generation time rather than read from existing screens, so treat it as provisional and revisit it once the first real screen lands."; `{{FORBIDDEN_PATTERNS}}` quotes the project's own docs, "It was generated from the project's actual code and convention docs on <date>."; otherwise "It was generated from the project's actual code on <date>; the project has no convention document, so every rule here is read from its screens." |
 | `{{FOLDER_LAYOUT}}` | the tree where a new feature's files go, real paths, inside the existing fence: only the files a new feature adds and its test. App-wide files (the nav host, the network module, the theme, `strings.xml`) are cited in their own subsection, not drawn here |
@@ -194,8 +201,7 @@ checker's backlog line already covers the missing file ("if that file exists").
 ## 6. `android-component-checker`
 
 1. Fill its slots from the same profile: `{{PROJECT_NAME}}`, `{{ANDROID_ROOT}}`, `{{BODY_SUFFIX}}`,
-   `{{SHARED_COMPONENT_PATH}}`, `{{FEATURE_LOCAL_PATH}}`, `{{VERIFY_SEQUENCE}}` (identical to the
-   sibling's). Its Appendix A copies no project fact: it points at the sibling's Appendix A, so the verify
+   `{{SHARED_COMPONENT_PATH}}`, `{{FEATURE_LOCAL_PATH}}`. Read the full verification chain from the creator's Gate 2 item 7. Its Appendix A copies no project fact: it points at the sibling's Appendix A, so the verify
    table and the token rules live in one file. Plus:
    - `{{CHECKER_TRIGGER_PHRASES}}`: audit phrases ("컴포저블 중복 찾아줘", "컴포넌트 공통화해줘",
      "find hardcoded colors in the app").
@@ -224,7 +230,7 @@ checker's backlog line already covers the missing file ("if that file exists").
 ## 7. Self-verify
 
 `bash <this skill>/evals/check.sh <REPO_ROOT> --design-system yes|no` runs the mechanical half:
-frontmatter, no `{{`, no `.tpl`, the bodies identical to the templates outside the slots (template drift),
+frontmatter, no unfilled slots, no `.tpl`, the bodies identical to the templates outside the slots (template drift),
 the verbatim assets, scripts executable, the shared folders Appendix A names visible to the scripts, the
 snapshot runs with non-zero counts and no absolute path, the drift scan's output format, negative triggers,
 no bootstrap vocabulary, the provenance line, cross-references, `file:line` citations, the size budget,

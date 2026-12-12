@@ -56,20 +56,20 @@ write the files.
   Logs live under `ANDROID_ROOT/build/`, never `/tmp`.
 - **Fallback = stop + report, never fake.** On a failing gate report the phase, the exact
   error, and the smallest next action. Never claim a gate you did not run.
-- **Pins are decisions, not suggestions.** Use `references/dependencies.md` as written. Several
-  versions are coupled and "latest" breaks the build (compileSdk 37, KGP alignment).
+- **Pin compatible versions.** Resolve the JDK and SDK once at phase 0. Keep the coupled
+  plugin and library set in `references/dependencies.md`.
 
 ## Checklist (drive this as your todo list)
 
 | # | Phase | Reference | Gate |
 |---|-------|-----------|------|
-| 0 | Preflight, layout, inputs, `Plan:` line | none | JDK 25, SDK path + license file found, `Plan:` line composed; confirmed, or proceed given |
+| 0 | Preflight, layout, inputs, `Plan:` line | none | selected JDK, SDK path + license file found, `Plan:` line composed; confirmed, or proceed given |
 | 1 | `.gitignore` + Gradle wrapper | `references/scaffold.md` | `.gitignore` in place, `./gradlew --version` prints 9.8.2, `distributionSha256Sum` set |
 | 2 | Build scaffold | `references/scaffold.md`, `references/dependencies.md` | `./gradlew help` exits 0 |
 | 3 | App module + env + run script | `references/app.md`, `references/config-env.md`, `references/run-script.md` | `app/build.gradle.kts`, manifests, strings, `proguard-rules.pro`, debug network config, executable `scripts/run.sh` in place |
 | 4 | Seed slice (server status) | `references/app.md` | `./gradlew assembleDebug testDebugUnitTest` green, 3 tests, Room schema JSON in `app/schemas/` |
-| 5 | Format | `references/quality.md` | `spotlessApply` then `spotlessCheck` exits 0 |
-| 6 | Verify + report | `references/quality.md`, `references/run-script.md` | `assembleDebug`, `testDebugUnitTest`, `lintDebug` and `spotlessCheck` green with evidence, `API_BASE_URL` correct, no `.env*` under `ANDROID_ROOT`, `scripts/run.sh` passes `bash -n` |
+| 5 | Format | `references/quality.md` | `spotlessCheck` exits 0 |
+| 6 | Verify + report | `references/quality.md`, `references/run-script.md` | `assembleDebug`, `testDebugUnitTest`, `lintDebug` and `spotlessCheck` green with evidence, `API_BASE_URL` correct, no app-local `.env*` in a monorepo, `scripts/run.sh` passes `bash -n` |
 
 If a todo tool is available, create one todo per phase so progress is visible and resumable.
 
@@ -77,35 +77,18 @@ If a todo tool is available, create one todo per phase so progress is visible an
 
 **0. Preflight, layout, inputs.** Look before asking.
 
-1. Toolchain. Gradle runs on JDK 25; a JDK 21 or 17 is not accepted. Take the first JDK 25
-   from `$JAVA_HOME` if it is 25, `/usr/libexec/java_home -v 25`, Homebrew
-   `$(brew --prefix openjdk@25)/libexec/openjdk.jdk/Contents/Home` (macOS), then `java` on
-   PATH. `java_home` does not see Homebrew JDKs, so the third step is needed. This is the
-   `jdk25` function in `assets/run.sh`; run it as written:
-
-   ```bash
-   jdk25() {
-     for h in "${JAVA_HOME:-}" "$(/usr/libexec/java_home -v 25 2>/dev/null)" \
-       "$(brew --prefix openjdk@25 2>/dev/null)/libexec/openjdk.jdk/Contents/Home" \
-       "$(java -XshowSettings:properties -version 2>&1 | sed -n 's/^ *java\.home = //p')"; do
-       case "$("$h/bin/java" -version 2>&1)" in *'version "25"'* | *'version "25.'*) echo "$h"; return 0 ;; esac
-     done
-     return 1
-   }
-   jdk25 || echo "no JDK 25"
-   ```
-
-   None found: interactively, put `brew install openjdk@25` (macOS; Temurin 25 elsewhere) in
-   the side effects and install only after the user's yes, then run the check again;
-   non-interactively, stop and report. Shell state does not survive between tool calls, so
-   prefix every `gradlew` and wrapper-script command with `JAVA_HOME=<chosen path>`; the
-   wrapper task and the build daemons then run on the same JDK. Android SDK: `$ANDROID_HOME`,
-   then `~/Library/Android/sdk`, then `~/Android/Sdk`. The SDK must contain
-   `licenses/android-sdk-license`; with it, AGP installs platform `android-37.2` and
-   build-tools `36.0.0` (AGP 9.4.1's default, read from its `builder` jar on 2026-10-21) on
-   first build. Without it, stop: accepting the SDK license is the
-   user's act (`sdkmanager --licenses`, or opening Android Studio once). No `gradle` on PATH
-   is fine, phase 1 does not need one.
+1. Toolchain. Identify the Android root from step 2 before probing. Use the caller's resolved
+   values when available. Otherwise run `bash <this skill>/assets/run.sh --resolve-jdk <ANDROID_ROOT>`
+   for the pinned major or, for a new app, the latest Adoptium LTS. On failure check the project's
+   toolchain manually. With no pin, stop unless the user explicitly accepts an installed, confirmed LTS.
+   Run `bash <this skill>/assets/run.sh --jdk-home <JDK_MAJOR>` to locate that JDK without writing.
+   If missing, install only after explicit approval of `brew install openjdk@<JDK_MAJOR>` (or
+   Temurin on other hosts). Prefix each Gradle and wrapper call with `JAVA_HOME=<chosen path>`.
+   For a new app, resolve the latest stable Android SDK as in `references/dependencies.md`
+   and check compatibility before confirming the plan. Preserve existing pins on resume.
+   SDK search order: `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `~/Library/Android/sdk`, `~/Android/Sdk`.
+   Require `licenses/android-sdk-license`. AGP can install the selected platform and build tools
+   after approval. With no license stop and let the user accept it. No system Gradle is needed.
 2. Layout. Evidence decides before any question:
    - `pnpm-workspace.yaml`, `apps/`, or `apps/mobile/ios` present: **monorepo**,
      `ANDROID_ROOT=apps/mobile/android`. State it back, don't ask.
@@ -124,9 +107,9 @@ If a todo tool is available, create one todo per phase so progress is visible an
    the report, because Google Play rejects the `com.example` namespace. The applicationId is
    also the Kotlin package and the `namespace`.
 4. Side effects to list: Gradle 9.8.2 distribution download (about 150 MB), about 900 MB of
-   dependencies into `${GRADLE_USER_HOME:-~/.gradle}` on a cold machine, SDK platform 37.2
-   (`platforms;android-37.2`) and build-tools 36.0.0 written into the user's SDK by AGP, the
-   JDK 25 install (only when step 1 found none; a JDK that is already there is not a side
+   dependencies into `${GRADLE_USER_HOME:-~/.gradle}` on a cold machine, selected SDK platform
+   (`platforms;android-<SDK_VERSION>`) and the compatible AGP build-tools version written into the user's SDK by AGP, the
+   selected JDK install (only when step 1 found none; a JDK that is already there is not a side
    effect, so it is not listed as `(cached)` either), the wrapper script's checksum fetch
    (network, even on a resume), and writing into the target. One already satisfied stays in
    the list marked `(cached)`; it is not dropped. With `GUH=${GRADLE_USER_HOME:-~/.gradle}`,
@@ -135,13 +118,13 @@ If a todo tool is available, create one todo per phase so progress is visible an
    `$GUH/caches/modules-2/files-2.1/com.android.tools.build/gradle/9.4.1` (AGP itself; its
    presence means an earlier build of this bundle ran, though a partly pruned cache can still
    fetch some libraries, so this mark is a best estimate), the platform at
-   `<SDK>/platforms/android-37.2`, the build-tools at `<SDK>/build-tools/36.0.0`. The
+   `<SDK>/platforms/android-<SDK_VERSION>`, the build-tools at `<SDK>/build-tools/<BUILD_TOOLS_VERSION>`. The
    checksum fetch and the write are never `(cached)`: the fetch runs every time, and a resume
    still writes, only fewer files (`writing into the target (missing files only)`).
 5. Compose the `Plan:` line:
 
    ```
-   Plan: ANDROID_ROOT=<path> (<standalone|monorepo>), app=<name>, applicationId=<id>, JDK=25, SDK=<path>, side effects: <list>
+   Plan: ANDROID_ROOT=<path> (<standalone|monorepo>), app=<name>, applicationId=<id>, JDK=<JDK_MAJOR>, SDK=<path>, side effects: <list>
    ```
 
    Show it and wait for a yes; with permission to proceed (the user's or the caller's),
@@ -149,8 +132,8 @@ If a todo tool is available, create one todo per phase so progress is visible an
 
 **Called from `toolkit:project-setup`:** the caller passes `ROOT`, `LAYOUT`, `ANDROID_ROOT`,
 app name and applicationId, and says not to re-ask. Use them as given, skip step 3 and step 2's
-layout question, and treat the caller's approval as the phase 0 confirmation. Still run step 1:
-a missing SDK license is not something the orchestrator could have approved away. Still run
+layout question, and treat the caller's approval as the phase 0 confirmation. Reuse the verified toolchain and any explicitly approved installation commands.
+Stop if the SDK license is missing. Still run
 step 2's resume check: a `namespace` or applicationId that differs from the one passed in stops
 the run here too. Then compose the `Plan:` line.
 
@@ -201,9 +184,9 @@ this phase, say which wiring is consequently unproven, and write the report's te
 `n/a (skeleton, phase 4 skipped)`. The manifest phase 3 wrote then still resolves `.App` and
 `.MainActivity`, and `assembleDebug` alone is this phase's gate.
 
-**5. Format.** Read `references/quality.md`. `spotlessApply`, then `spotlessCheck`.
+**5. Format.** Follow `references/quality.md`. On a resume check only and fix new lines manually.
 
-**6. Verify + report.** Read `references/quality.md` (phase 6) and run the full gate with
+**6. Verify + report.** Read `references/quality.md` (phase 6) and run the applicable checks with
 `--continue --rerun-tasks --no-daemon`, then the evidence checks and the run script check in
 `references/run-script.md`. Never `./gradlew --stop`. Report:
 
@@ -212,14 +195,14 @@ Android 앱 세팅: <ANDROID_ROOT> (<layout>), <applicationId>
 
 | Gate | Result | Evidence |
 |---|---|---|
-| plan | as run | Plan: ANDROID_ROOT=apps/mobile/android (monorepo), app=..., applicationId=..., JDK=25, SDK=..., side effects: ... |
+| plan | as run | Plan: ANDROID_ROOT=apps/mobile/android (monorepo), app=..., applicationId=..., JDK=<JDK_MAJOR>, SDK=..., side effects: ... |
 | wrapper | pass | Gradle 9.8.2, <the script's last line: what it verified> |
 | assembleDebug | pass | app-debug.apk |
 | testDebugUnitTest | pass | 3 tests, 0 failures |
 | lintDebug | pass | 0 errors; warnings listed (MissingApplicationIcon expected) |
 | spotlessCheck | pass | |
 | API_BASE_URL (debug) | pass | http://10.0.2.2:<API_PORT>/ (from <.env, .env.example or the default 9999: name which>) |
-| no .env under ANDROID_ROOT | pass | |
+| no app-local .env | pass or n/a (standalone) | |
 | scripts/run.sh | pass | executable, bash -n clean, not launched (it boots an emulator) |
 
 Unverified: running on an emulator or device (scripts/run.sh does it); the app reaching a live backend /ping<; the backend's /ping prefix exclusion, when app.md's check could not confirm it>; the Room database and DataStore are not exercised on a device by any test (Room's KSP processor checks the SQL at compile time); a physical device needs adb reverse plus -PapiBaseUrl (config-env.md); release URL is a placeholder (-PapiBaseUrl).

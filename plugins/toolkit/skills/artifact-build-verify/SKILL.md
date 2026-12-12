@@ -32,33 +32,27 @@ allowed-tools:
 
 스펙의 `## 요구사항`에서 `[폐기]`가 아닌 R을 모두 모으고, 작업 표의 `분류`로 R마다 확인할 플랫폼을 정한다.
 `풀스택`은 backend와 frontend 둘이다. 플랫폼마다 앱 루트가 실제로 있는지 본다 (모노레포면 `apps/api`, `apps/web`,
-`apps/mobile/android`, `apps/mobile/ios`, standalone이면 `ROOT`). 앱이 없는 플랫폼의 R은 증거 수집 없이 FAIL이다.
+`apps/mobile/android`, `apps/mobile/ios`, `apps/desktop/macos`, standalone이면 `ROOT`). 앱이 없는 플랫폼의 R은 증거 수집 없이 FAIL이다.
 근거는 "앱 루트 없음"이다.
 
 ## 2. 증거 수집 (플랫폼마다 병렬)
 
-먼저 공용 인프라를 이 스킬이 직접 띄운다. backend가 대상이면 레포 루트에서 DB를 올리고(`docker compose up -d db`)
-대기 중인 마이그레이션을 적용한 뒤 API 서버를 백그라운드로 띄우고 리스닝 PID를 적어 둔다. 명령은 `api-creator`가
-적어 둔 것을 쓰고, 포트는 루트 `.env`의 `API_PORT`가 `.env.example`보다 앞선다. web, android, ios 화면이 이 API를
-부르므로 플랫폼 에이전트보다 먼저 떠 있어야 하고, 에이전트는 이 서버를 멈추지 않는다. backend 에이전트도 서버를 새로
-띄우지 않고 이 서버에 curl을 건다. 띄우기가 실패하면 그 출력이 backend의 빌드 증거이고, backend R은 FAIL이다.
+실제 API를 쓰는 검증은 [인프라와 마이그레이션](../spec-implementer/references/dispatching.md)에 따라
+호출자가 로컬 DB와 서버를 준비한다. 보류된 변경을 일괄 적용하지 않는다. 검증 서버를 시작할 수 없으면
+관련 항목에 실패 원인과 출력을 남긴다. 기존 서비스를 재사용하면 종료하지 않는다.
 
-
-플랫폼마다 **Agent 툴로 서브에이전트 하나**를 한 메시지에 전부 띄운다 (`model: "sonnet"`,
-`subagent_type: "general-purpose"`). 프롬프트는 [references/templates.md](references/templates.md)의 증거 템플릿이다.
-Agent 툴이 없는 런타임이면 같은 템플릿을 이 스레드에서 차례로 돌리고 그 사실을 리포트에 적는다.
-에이전트는 그 플랫폼의 빌드와 테스트를 돌리고, 앱을 띄워 R이 가리키는 화면마다 스크린샷과 UI 덤프를 남긴다.
+[증거 템플릿](references/templates.md)에 따라 플랫폼별로 증거를 모은다.
+독립 플랫폼만 병렬로 실행한다. 플랫폼마다 빌드와 테스트를 돌리고 화면별 스크린샷과 UI 덤프를 남긴다.
 
 플랫폼당 하나인 이유: 에뮬레이터, 시뮬레이터, dev 서버, 포트는 공유 자원이다. 같은 기기를 두 에이전트가 동시에
 몰면 서로의 화면을 찍는다. 판정은 기기가 필요 없으니 3에서 넓게 편다.
 
-검증 명령은 지어내지 않는다. 레포 루트 `.claude/skills/` (없으면 `.codex/skills/`)의 해당 creator 스킬
-(`api-creator`, `screen-creator`, `android-screen-creator`, `ios-screen-creator`)이 적어 둔 검증 명령을 읽어 쓴다.
+[설치 확인](../spec-implementer/references/classifying.md)에서 선택한 `CREATOR_DIR`의 명령을 쓴다.
+macOS는 `macos-screen-creator`의 실제 Mac 창 검증을 따른다.
 
 ## 3. 판정 (R 묶음마다 병렬)
 
-R을 플랫폼과 화면(출처 페이지)으로 묶는다. 묶음 하나는 R 10개 안쪽이다. 묶음마다 서브에이전트 하나를 한 메시지에
-전부 띄운다 (`model: "sonnet"`). 프롬프트는 [references/templates.md](references/templates.md)의 판정 템플릿이다.
+R을 플랫폼과 화면(출처 페이지)으로 묶는다. 묶음 하나는 R 10개 안쪽이다. 묶음별로 독립 판정한다. 프롬프트는 [references/templates.md](references/templates.md)의 판정 템플릿이다.
 
 판정 에이전트에게는 R 원문, 출처 페이지 파일, 코드 루트, 2의 증거만 준다. 구현 에이전트의 보고나 "완료했다"는 말은
 주지 않는다. 판정자가 구현자의 주장을 보면 그 주장을 확인하는 쪽으로 읽는다.
@@ -83,12 +77,12 @@ R을 플랫폼과 화면(출처 페이지)으로 묶는다. 묶음 하나는 R 1
 python3 <이 스킬 디렉터리>/../artifact-build-ingest/scripts/coverage.py verify docs/specs/<slug>.md docs/artifact/<slug>/verify/r<N>/report.md
 ```
 
-활성 R마다 판정 행이 있는지, FAIL마다 갭 태스크가 있는지 본다. 빠진 R은 그 R만 판정 에이전트를 다시 띄워 채운다.
+활성 R과 플랫폼 조합마다 판정 행이 하나인지, FAIL마다 같은 플랫폼의 갭 태스크가 있는지 본다. `기타`는 앱 없이 해당 작업의 완료 판정으로 확인한다. 누락이나 오류가 난 행만 근거를 다시 확인해 수정한다.
 재시도는 한 번이다. 그래도 빠지면 `VERIFY FAIL`로 끝낸다.
 
 ## 6. 정리
 
-이 스킬이 띄운 프로세스(dev 서버, API 서버, 에뮬레이터, 시뮬레이터)를 전부 멈춘다. DB는 `docker compose stop`으로 볼륨을 남긴다. 실행 전부터 떠 있던 것은 건드리지 않는다.
+이 스킬이 띄운 프로세스(dev 서버, API 서버, 에뮬레이터, 시뮬레이터)를 전부 멈춘다. 직접 시작한 DB만 서비스 이름을 지정해 중지하고 볼륨을 남긴다. 실행 전부터 떠 있던 것은 건드리지 않는다.
 
 ## 출력
 
@@ -97,9 +91,9 @@ python3 <이 스킬 디렉터리>/../artifact-build-ingest/scripts/coverage.py v
 ```
 VERIFY r<N> PASS=<a> FAIL=<b> UNVERIFIABLE=<c>
 - report: docs/artifact/<slug>/verify/r<N>/report.md
-- build: backend=<ok|fail|-> web=<..> android=<..> ios=<..>
+- build: backend=<ok|fail|-> web=<..> android=<..> ios=<..> macos=<..>
 - gap tasks: <개수>
 ```
 
-FAIL이 0이면 첫 줄 끝에 `ALL PASS`를 붙인다. 매니페스트나 스펙이 없으면 `VERIFY BLOCKED: <없는 파일>`로, 5의 게이트를
+FAIL과 UNVERIFIABLE이 모두 0이면 첫 줄 끝에 `ALL PASS`를 붙인다. 매니페스트나 스펙이 없으면 `VERIFY BLOCKED: <없는 파일>`로, 5의 게이트를
 재시도 뒤에도 못 넘기면 `VERIFY FAIL: <coverage.py 출력>`으로 끝낸다.

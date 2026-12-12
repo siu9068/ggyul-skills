@@ -69,9 +69,7 @@ PNG 중 소스가 주는 것)와 매니페스트의 `pages` 배열.
 ## 3. 추출 (병렬)
 
 `superseded`, `other`를 뺀 페이지를 묶음으로 나눈다. 같은 kind끼리, 파일 크기 합이 약 120KB를 넘지 않게. 한 파일이
-그보다 크면 혼자 한 묶음이다. 보드마다 같은 공통 CSS가 반복돼 실제 부하가 크기보다 크고, 250KB 묶음은 sonnet 한도에
-닿았다. 묶음마다 **Agent 툴로 서브에이전트를 하나씩, 한 메시지에 전부 띄운다** (`model: "sonnet"`,
-`subagent_type: "general-purpose"`). 묶음이 수십 개여도 나누지 않고 한 번에 띄운다. 프롬프트는
+그보다 크면 혼자 한 묶음이다. 독립 묶음은 사용 가능한 자원에 맞춰 나눠 맡긴다. 프롬프트는
 [references/extract.md](references/extract.md)의 추출 템플릿이다. 서브에이전트는 결과를
 `docs/artifact/<slug>/extract/<묶음 id>.md`에 쓰고 경로만 돌려준다. 결과 본문을 이 대화로 가져오지 않는 이유는
 페이지가 수백 장이면 메인 컨텍스트가 그것만으로 찬다는 데 있다.
@@ -84,7 +82,7 @@ Agent 툴이 없는 런타임이면 같은 템플릿을 묶음마다 이 스레�
 템플릿은 둘 다 [references/extract.md](references/extract.md)에 있다.
 
 1. **절 작성 (병렬).** 추출 결과를 기능 영역(화면 묶음, 플로우, 디자인시스템, 정책)으로 나눠 영역마다 서브에이전트
-   하나를 한 메시지에 띄운다 (`model: "sonnet"`). 각자 자기 영역의 요구사항 초안을 임시 번호(`R-<영역>-1`)로
+   하나에 맡긴다. 각자 자기 영역의 요구사항 초안을 임시 번호(`R-<영역>-1`)로
    `docs/artifact/<slug>/sections/<영역>.md`에 쓴다. `decision` 추출 결과는 모든 영역 에이전트에 같이 준다.
 2. **조립 (하나).** 모델 지정 없는 서브에이전트 하나가 절 초안과 `task-list`, `decision`, `product` 추출 결과만 읽고
    최종 스펙을 쓴다. R 번호를 확정하고, 작업 표와 웨이브를 만들고, `## 출처`를 쓴다.
@@ -119,7 +117,7 @@ INGEST OK
 - spec: docs/specs/<slug>.md
 - pages: <전체> (추출 <n>, 제외 <m>: superseded <a>, other <b>, 그 밖에 요구사항으로 안 쓴 것 <c>)
 - requirements: R1..R<k>, tasks: T1..T<j>, waves: <w>
-- platforms: backend=<true|false|null> web=<..> android=<..> ios=<..> (매니페스트 platforms.*.value 그대로)
+- platforms: backend=<true|false|null> web=<..> android=<..> ios=<..> macos=<..> (매니페스트 platforms.*.value 그대로, iOS와 macOS 구분)
 - open questions: <개수> (구현을 막는 것 <개수>)
 ```
 

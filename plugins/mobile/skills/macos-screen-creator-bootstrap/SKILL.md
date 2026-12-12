@@ -54,7 +54,7 @@ nothing is written until the recipe is confirmed.
 
 | | what | value |
 |---|---|---|
-| `REPO_ROOT` | where the skills are **installed** | always `<repo root>/.claude/skills/<name>/`. Nested `apps/*/.claude/skills` is never loaded |
+| `REPO_ROOT` | where the skills are **installed** | use B1.0 for each member. Nested `apps/*/.claude/skills` is never loaded |
 | `MACOS_ROOT` | what the skills **learn from** | `apps/desktop/macos` (what `macos-bootstrap` makes in a monorepo) or `.` standalone; detected, never assumed |
 
 Detect `MACOS_ROOT` by looking for `apps/desktop/macos` first, then a root `project.yml` whose app target
@@ -66,13 +66,13 @@ question**, never a silent pick. A repo with only an iOS app is not this skill's
 ## Workflow: three gates
 
 ```
-GATE B1  Discover   read the target, fill the profile, run the verify commands once
+GATE B1  Discover   read the target, fill the profile, verify commands without repeating current checks
 GATE B2  Confirm    show the profile, interview the gaps, get approval (stop and wait)
 GATE B3  Generate   copy the machine, fill the recipe, record the harvest, write the docs' macOS parts, self-verify
 ```
 
 **Hard block: write nothing into the target before B2 is approved**: not `.claude/skills/`, not
-`.codex/`, not `docs/`. Before B2 only reading, searching, and the probes discovery runs (each verify command once).
+`.codex/`, not `docs/`. Before B2 only reading, searching, and the probes discovery runs (missing checks only).
 Whatever those probes leave (`.build/`, a generated `.xcodeproj`) is listed in the B2 recap. A re-run is no
 exception: B1 snapshots into a temp file and `evals/check.sh` writes nothing; the Refresh rewrites the
 installed snapshot only after B2 approval. **In `docs/` only the macOS coverage parts of
@@ -84,24 +84,20 @@ web `docs/design-system/`.
 
 ## GATE B1: Discover
 
-### B1.0 Is this a re-run? (first, before reading anything else)
+### B1.0 Check each installed skill
 
-```bash
-ls -d .claude/skills/macos-screen-creator .claude/skills/macos-component-checker 2>/dev/null
-```
+Check `macos-screen-creator` and `macos-component-checker` separately in both
+`.claude/skills/` and `.codex/skills/` at the repo root. A missing or empty `SKILL.md`, a mismatched
+frontmatter `name` or an unfilled slot matching `\{\{[A-Z][A-Z0-9_]*\}\}` needs repair. Literal
+lowercase braces are fine. If two copies differ, preserve both and report the conflict.
 
-None exists: first run, continue. If either skill exists, stop and report before anything else: does it
-still hold a `SKILL.md.tpl` or a `{{` (never finished), what does its Appendix A provenance line say, and
-does `git status --porcelain .claude/skills/macos-screen-creator .claude/skills/macos-component-checker`
-show local edits (the strongest sign someone works in there by hand; a target that is not a git repo skips
-this signal).
-
-- **One of the pair exists, the other does not or never finished** (its `SKILL.md.tpl` is still there):
-  say so, run the normal first-run copy for that one and Refresh the other, in every run mode.
-
-Otherwise ask, and **wait** (a blocking question, not a B2 batch item, because the wrong answer deletes
-work). **Non-interactive or pre-approved** (the B2 "Which run am I in?" table decides it here too): do not
-ask; take **Refresh only, never Regenerate**, and say so in the Brief.
+- On setup or feature dispatch, return the paths immediately when both members are healthy.
+- For a partial install, repair only missing or unfinished members. Keep the other member intact,
+  including its snapshot. Use the existing location for each member throughout B1 to B3. Add a
+  missing sibling beside the installed member. With neither present, use `.claude/skills/`.
+  Inspect local edits first and never overwrite user changes without explicit approval.
+- Only a standalone re-run on a complete pair uses the choices below. Honor a choice already made.
+  In non-interactive mode, choose Refresh only. Regenerate requires explicit approval.
 
 | choice | what happens |
 |---|---|
@@ -137,8 +133,9 @@ ask; take **Refresh only, never Regenerate**, and say so in the Brief.
    takes (sidebar case and detail branch; package target, product, root-target and app dependency, scheme
    test list; API and entitlement; locales; colorsets with a dark appearance). Registration rows go to
    Appendix A; half-filled instances go to Findings. Never mix them.
-7. **Run each verify command once** (checklist section 15) with `DEVELOPER_DIR` set when `xcode-select`
-   points at CommandLineTools and Xcode is installed, logs under `MACOS_ROOT/.build/`, never piped. The
+7. **Verify once.** Reuse an earlier check from this chain only with its passing log,
+   unchanged inputs, command and toolchain.
+   Run remaining commands (checklist section 15) with the selected `DEVELOPER_DIR` and Xcode is installed, logs under `MACOS_ROOT/.build/`, never piped. The
    build is signed the way the project's Debug configuration says, never `CODE_SIGNING_ALLOWED=NO`: the
    sandbox entitlements only exist in a signature. Read them back with `codesign -d --entitlements -`.
    Count tests from the xcresult. Take `git status --porcelain` before and after: a probe can rewrite a
@@ -193,8 +190,8 @@ AppKit-only app: say the generated skill would fight it, and offer to stop.
 
 | test | you are | what to do |
 |---|---|---|
-| a human is there to answer **and** the prompt did not pre-approve | **interactive** | ask the batched questions, then **stop and wait**. Write nothing |
-| nobody is there to answer (headless, cron, subagent), or a question comes back with nothing usable | **non-interactive** | do not ask, do not stop: take every recommended default, tag it `assumed`, generate, list every auto-decision in the Brief |
+| a human is there to answer **and** the prompt did not pre-approve | **interactive** | combine open questions with the recap and request approval once |
+| nobody is there to answer (headless, cron, subagent), with no approval channel | **non-interactive** | do not ask, do not stop: take every recommended default, tag it `assumed`, generate, list every auto-decision in the Brief |
 | the prompt already granted approval ("기본값으로 진행해", "all defaults, go", "질문 없이") | **pre-approved** | same as non-interactive |
 
 Ending a non-interactive run on a question is a failure, not caution: nobody answers, and the run
@@ -221,19 +218,20 @@ The recap always surfaces:
   generated `.xcodeproj`, a rewritten `Package.resolved`).
 - **Several apps**: which `MACOS_ROOT` the pair is for, if discovery found more than one.
 
-Then show the final recap and ask for the go-ahead. Interactive only: wait for an explicit approval
-("진행해", "go"); "shall I generate?" is a question, not an answer.
+Apply approvals already given for this scope, including those forwarded by the caller.
+Wait only for decisions and writes still awaiting approval. A new overwrite needs explicit approval.
 
 ---
 
 ## GATE B3: Generate
 
+Apply these steps only to B1.0 targets. Paths below show a first install.
 Follow [references/generation-guide.md](references/generation-guide.md); in short:
 
 1. **Copy** `assets/template/` to `<repo root>/.claude/skills/macos-screen-creator/` and
    `assets/template-component-checker/SKILL.md.tpl` to
    `<repo root>/.claude/skills/macos-component-checker/`, keeping the `.tpl` names. Use `cp`, never
-   Read-then-Write. On Refresh only, copy only a member B1.0 found missing or unfinished.
+   Read-then-Write. Skip this copy on Refresh.
 2. **Tailor the scripts' tailoring blocks only** (`MACOS_ROOT_FIXED`, `DS_DIRS`, `FOUNDATION_TARGETS`,
    `ROOT_TARGETS`, `EXEMPT`), then **run the installed snapshot**: the slots quote its sections.
 3. **Fill the slots** and the Appendix A body of both `.tpl` files from the same recipe, in this
@@ -244,9 +242,11 @@ Follow [references/generation-guide.md](references/generation-guide.md); in shor
 4. **Write the docs' macOS parts** (generation guide section 4): seed `docs/design-system/mobile/` from
    the template when it is absent, then fill each macOS part still holding `TODO(macos)` from evidence
    and delete its line; a filled part gets a proposed diff in the Brief, never an overwrite.
-5. **Codex**: if `.codex/` exists or `codex` is on PATH, `mkdir -p .codex && ln -sfn ../.claude/skills .codex/skills`.
+5. **Codex**: use the generation guide section 5 for this pair.
 6. **Re-run the snapshot**, then **self-verify**: `bash <this skill>/evals/check.sh <repo root>` for the
    mechanical half, then the judgement checklist in the generation guide section 6.
+
+Return the installed snapshot path and verification output to the caller for reuse.
 
 Report the **Brief** (generation guide section 7): both skill paths, conventions tuned to, every `assumed`
 field and deferred decision, the harvest numbers and backlog size (input to `macos-component-checker`),

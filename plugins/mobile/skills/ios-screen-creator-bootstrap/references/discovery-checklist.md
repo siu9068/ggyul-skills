@@ -47,7 +47,7 @@ Most fields below are filled from this one walk.
 
 | Field | Where to look |
 |---|---|
-| iOS root | `apps/mobile/ios` (what `ios-bootstrap` makes in a monorepo) or `.`; otherwise any dir holding `project.yml`, `Project.swift` or `*.xcodeproj`. **Several apps (two `.xcodeproj` / `project.yml` roots) is a B2 question**, never a silent pick |
+| iOS root | `apps/mobile/ios` (what `ios-bootstrap` makes in a monorepo) or `.`; otherwise a project with an iOS app target in `project.yml`, `Project.swift` or `*.xcodeproj`. Exclude Mac-only apps. **Several apps (two `.xcodeproj` / `project.yml` roots) is a B2 question**, never a silent pick |
 | Generator | `project.yml` (XcodeGen), `Project.swift` + `Tuist/` (Tuist), or a plain `*.xcodeproj`. In a plain project, `PBXFileSystemSynchronizedRootGroup` in `project.pbxproj` means buildable folders (adding a file needs no project edit) |
 | Project file in git? | `git check-ignore -q <name>.xcodeproj/project.pbxproj`: ignored means generated; anyone who edits sources must regenerate (`xcodegen generate`, `tuist generate`) |
 | App target, test targets, schemes | `project.yml` `targets:` / `schemes:`, or `xcodebuild -list` |
@@ -174,11 +174,10 @@ Shared state views in DesignSystem? Where loading is gated (the screen, never re
 `Makefile`/`mise` task. Record the exact command with the explicit paths it lints, so `.build/` is never
 linted.
 
-## 14. Verify commands: pull them, then run them once
+## 14. Verify commands: reuse matching evidence and run missing checks
 
 Pull the commands from the project (`Makefile`, CI, README), else from the house ladder
-([ios-baseline.md](ios-baseline.md) "Full ladder"), then run each one once with `DEVELOPER_DIR` set when
-`xcode-select -p` points at CommandLineTools. Run build and test commands as
+([ios-baseline.md](ios-baseline.md) "Full ladder"), then run missing checks with the selected `DEVELOPER_DIR`. Run build and test commands as
 `<command> > <ios root>/.build/<step>.log 2>&1; echo "rc=$?"`, never piped. Record per command:
 
 | command | declared | observed (date) |

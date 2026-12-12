@@ -26,7 +26,8 @@ find . -newer app/build/.pre-spotless \( -name '*.kt' -o -name '*.kts' \) -not -
 ./gradlew spotlessCheck > build/spotless-check.log 2>&1; echo "rc=$?"
 ```
 
-Run `spotlessApply` before any check. Code written by an agent nearly always has some ktlint
+Run `spotlessApply` only on a newly created tree. On resumes, skip the first three lines and
+correct only formatting from this run by hand. Code written by an agent nearly always has some ktlint
 violation (trailing commas, wrapping, import order), and it is cheaper to let the formatter
 fix them than to read the report and hand-edit. If `spotlessApply` changed files the references
 claim are already clean (the `find` line lists them), report which ones: that is drift in this
@@ -35,6 +36,9 @@ skill, not in the project.
 Gate: `spotlessCheck` exits 0.
 
 ## Phase 6: verify
+
+In skeleton mode omit `testDebugUnitTest`, the XML check and Room schema check.
+Run the env check only in monorepos.
 
 ```bash
 ./gradlew assembleDebug testDebugUnitTest lintDebug spotlessCheck --continue --rerun-tasks --no-daemon \
@@ -48,14 +52,14 @@ row in Fallbacks still applies to these forced builds. `--no-daemon` keeps this 
 leaving a daemon of its own; the daemons phases 2 to 5 started stay until they idle out
 (Gradle's default is 3 hours), and that is fine.
 Never `./gradlew --stop`: it stops every daemon in the shared `GRADLE_USER_HOME`, a sibling
-build's included. Then check by evidence, not by exit code alone:
+build's included. Collect the remaining evidence:
 
 ```bash
 ls app/build/outputs/apk/debug/app-debug.apk
 grep -ho 'tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' \
   app/build/test-results/testDebugUnitTest/*.xml
 find app/build/generated -name BuildConfig.java -path '*debug*' -exec grep -h API_BASE_URL {} +
-find . -name '.env*' -not -path '*/build/*'            # must print nothing
+find . -name '.env*' -not -path '*/build/*'            # monorepo only
 ls app/build/reports/lint-results-debug.html
 ls app/schemas/*/1.json                                # Room schema, for the user to commit
 grep '^w: ' build/verify.log                             # must print nothing: the seed compiles without Kotlin warnings
@@ -84,7 +88,7 @@ strict full mode and is the first place a missing keep rule shows up.
 
 | Symptom | Cause | Action |
 |---|---|---|
-| `checkAarMetadata` ... `compile against version 37 or later` | compileSdk below what the AARs need | compileSdk 37.2 (app.md); never downgrade a library to dodge it |
+| `checkAarMetadata` ... `compile against version 37 or later` | compileSdk below what the AARs need | check the phase 0 SDK against the AAR minimum (app.md) |
 | `Failed to install the following SDK components` or license text | SDK license not accepted | stop; the user runs `sdkmanager --licenses` (accepting a license is theirs to do) |
 | `Plugin [id: 'org.jetbrains.kotlin.android'] ...` or `kotlinOptions` unresolved | Kotlin plugin applied on AGP 9 | remove it (dependencies.md) |
 | ktlint `function-naming` on a `@Composable` | `.editorconfig` key missing | add it (scaffold.md) |

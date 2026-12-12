@@ -17,7 +17,7 @@ os.environ.setdefault("STAGE", "local")
 os.environ.setdefault("DB_HOST", "localhost")
 os.environ.setdefault("DB_USER", "postgres")
 os.environ.setdefault("DB_PASSWORD", "postgres")
-os.environ.setdefault("DB_NAME", "app_test")  # a separate database, never the dev one
+os.environ["DB_NAME"] = "app_test"  # never inherit a development DB_NAME
 
 from collections.abc import AsyncIterator
 
@@ -39,6 +39,8 @@ from app.main import create_app
 
 @pytest.fixture(scope="session")
 async def engine() -> AsyncIterator[AsyncEngine]:
+    if settings.db_name != "app_test" or settings.db_host not in {"localhost", "127.0.0.1", "::1"}:
+        raise RuntimeError("Refusing to reset a database outside the local test instance")
     eng = create_async_engine(settings.database_url)
     async with eng.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
@@ -95,7 +97,7 @@ working exactly as designed.
 **`ASGITransport` does not run the lifespan.** Startup and shutdown never fire, so
 anything created there is `None` during tests. In this convention the engine is
 module-level, so nothing breaks — but the moment something real moves into `lifespan`,
-wrap the app in `asgi_lifespan.LifespanManager` (already a dev dependency) instead of
+wrap the app in `asgi_lifespan.LifespanManager` after adding `asgi-lifespan` to the dev group instead of
 discovering it as an `AttributeError` inside a request.
 
 **Both loop scopes must be `session`.** Phase 3 set
@@ -116,8 +118,9 @@ and it catches the class of bug where the models are right and the migration is 
 
 ## Test database
 
-`DB_NAME=app_test` keeps the suite off the development database, because the engine
-fixture drops and recreates every table. Create it once:
+Reserve `app_test` exclusively for tests. Before running pytest, verify that this is a
+dedicated local instance distinct from the application DB, including any forwarded port.
+If the app uses `app_test`, choose a separate test DB in both guards first. Create it once:
 
 ```bash
 docker compose exec db createdb -U postgres app_test   # run from the repo root

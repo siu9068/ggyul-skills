@@ -4,13 +4,17 @@ Run after B2 approval, on a first run and on a Refresh alike. It turns the confi
 `ios-screen-creator` + `ios-component-checker` at `<repo root>/.claude/skills/`, and fills the iOS parts
 of `docs/design-system/mobile/`.
 
+Use the B1.0 paths in all commands. On partial installs, skip every write to healthy members.
+If only the checker needs repair, reuse the creator's snapshot or set `SNAPSHOT_OUT` to a temporary
+file. Report drift on the retained member without refreshing it. Copy whole directories only on a
+fresh install or an approved regeneration. Repair unfinished files in place.
+
 Order of work: copy, keeping the `.tpl` names (section 1); tailor the scripts and run the installed
 snapshot (section 3); fill the slots from it (section 2); rename each `SKILL.md.tpl` to `SKILL.md`
 (section 1); write the docs (section 4); Codex (section 5); re-run the snapshot and self-verify (section 6).
 
 > **Re-run first: the Refresh only recipe.** If B1.0 found an existing pair and Refresh only was chosen
-> (by the user, or as the non-interactive default), skip section 1's copy except for a member B1.0 found
-> missing or unfinished, which is copied and filled as on a first run: `cp -R` over a directory the team
+> (by the user, or as the non-interactive default), skip section 1's copy: `cp -R` over a directory the team
 > edited is the one irreversible thing this skill can do. A refresh goes through B2 like a first run and
 > runs in **two directions, both required**:
 >
@@ -20,7 +24,7 @@ snapshot (section 3); fill the slots from it (section 2); rename each `SKILL.md.
 >   `assets/codebase-context.md`), then edit **in place**: Appendix A's inventory region, the render line
 >   (take it first: its condition, an Xcode or a simulator runtime, changes without a commit announcing
 >   it), a verify row only when its command, result or test counts differ (then the table's header date
->   becomes today's, and a changed command is rewritten at all four `{{VERIFY_SEQUENCE}}` sites; with no
+>   becomes today's, and a changed command is rewritten in Gate 2 item 7; with no
 >   row changed the table stays byte for byte), and any measured line whose expiry condition no longer
 >   holds. Leave every other line, hand edits included, untouched; list the regions you rewrote in the
 >   Brief.
@@ -57,7 +61,7 @@ chmod +x "$T/ios-screen-creator/scripts/"*.sh
 
 The templates ship as `.tpl` and stay `.tpl` while you fill them, so a half-filled machine is never
 discovered as a live skill. Rename only after every slot of that file is filled
-(`grep -c '{{' <file>` prints 0):
+(`grep -Ec '\{\{[A-Z][A-Z0-9_]*\}\}' <file>` prints 0):
 
 ```bash
 mv "$T/ios-screen-creator/SKILL.md.tpl" "$T/ios-screen-creator/SKILL.md"
@@ -97,9 +101,8 @@ meant: an assumed field is tagged `assumed` with its one-line reason inline; a f
 plus the Lines column of the Appendix A slot table below, each cap counting every line its fill adds
 (blank lines and table rows included). The caps are a measured fill of a seed-screen project with its
 restated machine rules taken out; a section runs over its cap only by lines another section leaves
-unused. Over budget, cut a restated machine rule, then a repeat, then wording; never a decision. The
-machine above it is 408 template lines and fills to about 430 (the slots grow by about 20), so a filled
-`ios-screen-creator/SKILL.md` lands near 570; `check.sh` warns past 600 lines and fails past 700, and
+unused. Over budget, cut a restated machine rule, then a repeat, then wording; never a decision. Measure the filled file.
+`check.sh` warns past 600 lines and fails past 700, and
 warns when Appendix A passes 150. One bullet per fact, cited; never restate a machine rule (the
 cancellation rule, the 44pt floor, the destination owning its model are already in sections 1 to 6); a
 path or rule that holds for several sections is written once, where it belongs, and the others say nothing.
@@ -130,7 +133,7 @@ superlative names its ties (the snapshot's "largest Swift source file" row lists
 | `{{IOS_ROOT}}` | `apps/mobile/ios` or `.`, bare path at every site (each is already in backticks or a command: the intro and the scope-ledger grep) |
 | `{{TREE_EXAMPLE}}` | a view tree in this project's vocabulary, first line `(example shape: OrderDetail is illustrative and does not exist)`, using real DesignSystem names where they exist and an obviously fictional screen. It sits inside an existing fence: no fence of its own |
 | `{{BUILD_ORDER}}` | a numbered list indented three spaces (it nests under Gate 2 item 5). Default for the house layout in [ios-baseline.md](ios-baseline.md) "Default build order"; rename levels to this project's targets, drop levels it does not have (no `Core` target: DTOs go where the project keeps them). A level that names a package the project does not declare is a silent install |
-| `{{VERIFY_SEQUENCE}}` | the real chain in order, each command a code span runnable from the repo root (a directory change is its own subshell), e.g. `` `(cd apps/mobile/ios && xcrun swift-format lint --strict -r App AppTests Packages/Package.swift Packages/Sources Packages/Tests)` then `(cd apps/mobile/ios/Packages && swift test)` then `(cd apps/mobile/ios && xcodegen generate)` then `(cd apps/mobile/ios && xcodebuild ... build)` then `(cd apps/mobile/ios && rm -rf .build/test.xcresult && xcodebuild ... -destination "id=$UDID" -resultBundlePath .build/test.xcresult ... test)` on an iPhone this run creates (`.claude/skills/ios-screen-creator/assets/gate4-recipes.md` "Running a command") ``: the test command removes its result bundle first (`xcodebuild` exits 64 on an existing one) and names where `$UDID` comes from. It may wrap over several lines (a list is fine); keep each code span on one line. Two sites in this file and two in the checker (Step 4 and its Appendix A): the same commands in the same order at all four, which `check.sh` compares, so a path in it is written from the repo root, never `./assets/...` (it resolves to nothing in the checker). A command observed failing stays in the chain and is named as a blocker in Appendix A "Test convention"; one the project does not have is dropped everywhere |
+| `{{VERIFY_SEQUENCE}}` | the real chain in order, each command a code span runnable from the repo root (a directory change is its own subshell), e.g. `` `(cd apps/mobile/ios && xcrun swift-format lint --strict -r App AppTests Packages/Package.swift Packages/Sources Packages/Tests)` then `(cd apps/mobile/ios/Packages && swift test)` then `(cd apps/mobile/ios && xcodegen generate)` then `(cd apps/mobile/ios && xcodebuild ... build)` then `(cd apps/mobile/ios && rm -rf .build/test.xcresult && xcodebuild ... -destination "id=$UDID" -resultBundlePath .build/test.xcresult ... test)` on an iPhone this run creates (`.claude/skills/ios-screen-creator/assets/gate4-recipes.md` "Running a command") ``: the test command removes its result bundle first (`xcodebuild` exits 64 on an existing one) and names where `$UDID` comes from. It may wrap over several lines (a list is fine); keep each code span on one line. Fill only Gate 2 item 7. Gate 4 and the checker read that list. A command observed failing stays in the chain and is named as a blocker in Appendix A "Test convention"; one the project does not have is dropped everywhere |
 | `{{RECIPE_PROVENANCE}}` | one true sentence, one of three (discovery checklist "Seed only, or no screen at all"). Read from real screens: "It was generated from the project's actual code and convention docs." Seed only: "It was generated from the project's config and its one seed screen (`<SeedView>`); everything that screen does not demonstrate (navigation, failed and empty states, DTO decoding, design tokens, localization) is **assumed** and provisional until the first real screen lands." That list is what discovery found in no code: a part other code shows, such as the `DesignSystem` target a design-system import wrote, is named beside `<SeedView>` as a source, and only its use on a screen stays listed ("applied design tokens"). No screen at all: "Most of it was **assumed** at generation rather than read from existing screens; treat it as provisional and revisit it once the first real screen lands." |
 
 Appendix A sections, one per slot. Walk the headings in the file rather than this list; the file wins.
@@ -163,7 +166,7 @@ Every subsection stays (`check.sh` requires each one filled): an absent field sa
 | `{{TOKEN_EXEMPTIONS}}` | places a raw literal is correct (a launch screen color, a generated file, a third-party brand color). Mirror them as `EXEMPT` lines in `scan-drift.sh`. "None found." if none |
 | `{{TOKEN_EXAMPLE}}` | bare (the slot is already in backticks), first that applies: the text token this project defines for that dark text color (never a brand one); else the text-color name approved at B2 (step 4 writes it into `migration.md` `## iOS` only after the slots are filled); else the fixed example name `Color.dsOnSurface`, which the block's "illustrative" line already covers. Never invent a name, and never edit the text around the slot: `check.sh` flags it |
 | `{{VERIFY_TYPECHECK}}` | the fastest compile check after each fix, bare, runnable from the repo root: `(cd apps/mobile/ios/Packages && swift build)` or the reduced-ladder typecheck |
-| `{{VERIFY_SEQUENCE}}`, `{{COMPONENT_LOCATION_RULES}}`, `{{DESIGN_TOKEN_RULES}}`, `{{FORBIDDEN_PATTERNS}}` | the same text as in `ios-screen-creator`, so write any path in them from the repo root (`.claude/skills/ios-screen-creator/assets/ui-defaults.md`), never `./assets/...`: the checker ships no assets and a relative path there resolves to nothing |
+| `{{COMPONENT_LOCATION_RULES}}`, `{{DESIGN_TOKEN_RULES}}`, `{{FORBIDDEN_PATTERNS}}` | the same text as in `ios-screen-creator`, so write any path in them from the repo root (`.claude/skills/ios-screen-creator/assets/ui-defaults.md`), never `./assets/...`: the checker ships no assets and a relative path there resolves to nothing |
 | `{{PROMOTION_RULES}}` | **never the rule sentence itself**: a pointer ("the one promotion rule in ios-screen-creator section 5.2; this project follows it unchanged") plus the measurement with its expiry, or a recorded override when the codebase demonstrably keeps a different rule |
 
 ## 3. Tailoring and first run of the scripts
@@ -220,15 +223,19 @@ Never written: shared sections, Android parts, the web `docs/design-system/`, an
 
 ## 5. Codex
 
-If `.codex/` exists or `codex` is on PATH: `mkdir -p .codex && ln -sfn ../.claude/skills .codex/skills`.
-Where symlinks are unavailable, copy the pair and say so (a copy must be refreshed on every re-run).
+When `.codex/` exists or `codex` is on PATH, preserve any existing links and files.
+If `.codex/skills` is absent, create `.codex/` and link `.codex/skills` to `../.claude/skills`.
+For a real directory, link only missing members present in `.claude/skills`, from `.codex/skills/<name>`
+to `../../.claude/skills/<name>`. Check both `-e` and `-L` before creating a link. On a conflicting
+entry, report it and leave it untouched. If links are unavailable, copy only missing members.
+Verify that both generated skills resolve and report stale copies.
 
 ## 6. Self-verify (before the Brief)
 
-Mechanical half: `bash <this skill>/evals/check.sh <repo root>`. It grades frontmatter, leftover `{{`,
+Mechanical half: `bash <this skill>/evals/check.sh <repo root>`. It grades frontmatter, unfilled slots,
 `.tpl` files, executable scripts and verbatim assets, the snapshot running with non-zero counts and
 reproducing byte for byte, the drift scan's output format, the machine body against the current template,
-the four verify-sequence sites, negative triggers, leaked bootstrap vocabulary, provenance, `file:line`
+the single verification command list in Gate 2, negative triggers, leaked bootstrap vocabulary, provenance, `file:line`
 citations, the checker's cross-reference, and the docs' iOS markers and contrast ratios. Fix every FAIL;
 do not argue with it.
 
@@ -240,7 +247,7 @@ Judgement half, which no grep settles:
       one; no model level in an MV project).
 - [ ] The verify commands are the project's, and the observed table matches what you ran.
 - [ ] The render line carries its condition and voiding check, not a bare rung.
-- [ ] Both skills state the same component paths, token source, verify sequence and test bar.
+- [ ] Both skills use the same component paths, token source, Gate 2 verification commands and test bar.
 - [ ] Findings are under Findings, never under Forbidden patterns or Paired conventions.
 - [ ] The checker's promotion section points at the screen creator's rule or overrides it; it never
       repeats it.

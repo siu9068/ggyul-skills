@@ -44,7 +44,7 @@ injectWorkspacePackages: true
   "name": "monorepo-root",
   "private": true,
   "packageManager": "pnpm@11.21.0",    // corepack pins pnpm — write the host's `pnpm -v`; a 10.x here makes the Docker build run a pnpm that reads allowBuilds differently
-  "engines": { "node": ">=26" },       // NODE_LTS from phase 0, the latest LTS major; keep a pin the repo already has
+  "engines": { "node": "<NODE_LTS>.x" },       // NODE_LTS from phase 0, the latest LTS major; keep a pin the repo already has
   "scripts": {
     "build": "pnpm --filter api... build",   // contracts → api in dependency order (matches Dockerfile)
     "dev": "pnpm --filter api start:dev"
@@ -93,7 +93,7 @@ the scripts are the ones from build-config.md, unprefixed.
   "name": "api",
   "private": true,
   "packageManager": "pnpm@11.21.0",    // corepack pins pnpm — write the host's `pnpm -v`; a 10.x here makes the Docker build run a pnpm that reads allowBuilds differently
-  "engines": { "node": ">=26" },       // NODE_LTS from phase 0, the latest LTS major; keep a pin the repo already has
+  "engines": { "node": "<NODE_LTS>.x" },       // NODE_LTS from phase 0, the latest LTS major; keep a pin the repo already has
   "scripts": { /* build-config.md — start:dev, build, test, migration:* … */ }
 }
 ```

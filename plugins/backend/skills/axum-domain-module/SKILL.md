@@ -173,8 +173,8 @@ tests it writes go green once the migration is applied.
    cargo build
    ```
    The three checks must pass. Do not run `cargo test` as a gate here (see Outputs).
-9. If `exportContracts`, run `pnpm codegen:api` from the repo root. It builds the
-   `export-openapi` binary and needs no database.
+9. If `exportContracts`, run `pnpm codegen:api` from the repo root. Verify the new paths in
+   `packages/contracts/openapi.json` and `packages/contracts/src/api.d.ts`. It needs no database.
 10. **Report** (see Report).
 
 ## Templates
@@ -266,17 +266,13 @@ pub fn admin_routes() -> OpenApiRouter<AppState> {
 Append new merges at the end. Nothing else registers routes: no `main.rs`, `lib.rs` or
 `openapi.rs` edit.
 
-`exportContracts` (monorepo with `packages/contracts/` and root `codegen:api` only): after the gate,
-run `pnpm codegen:api` from the repo root so `packages/contracts/openapi.json` and `packages/contracts/src/api.d.ts`
-include the new paths.
-
 ## Report
 
 Return the output contract, then:
 
 - the endpoints written, with method, full path (`/api/v1/...`) and error codes;
 - the gate commands and their result;
-- `migrationNeeded: true` with the exact hand-off: run **axum-migration** with
+- Only when `migrationNeeded: true`, tell the caller to run **axum-migration** with
   `{ "name": "create_{{domain}}", "apiRoot": "<api root>" }`, then `cargo test`;
 - every guess made (Korean labels, which fields the client sees, validation rules), so the caller
   can correct them.

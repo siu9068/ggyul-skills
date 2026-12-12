@@ -85,41 +85,27 @@ prod-stage boot (rustc 1.100.1); the Docker image was not rebuilt for them.
 | 13 | Verify | | fmt, clippy, tests, migration, boot, endpoints, prod stage all checked with evidence | |
 | 14 | Agent rules | `references/agent-rules.md` | repo-root `AGENTS.md` holds the `axum-api` section once, earlier text kept; `CLAUDE.md` imports it | |
 
-Create one todo per phase so progress is visible and resumable.
+Use the checklist directly. Track unfinished phases separately only when needed.
 
 ## Phase notes (flow control + gates)
 
-**0. Preflight.** Run `cargo +stable -V` and `rustc +stable -V`: phase 1's
-`rust-toolchain.toml` selects the `stable` channel, so `stable` is what every later cargo
-call runs.
-
-The scaffold targets the **newest stable Rust**, resolved now and not from memory (Rust has
-no LTS line; `stable` moves every six weeks):
+**0. Preflight.** Preserve explicit toolchain pins and an existing `rust-toolchain.toml`
+and `rust-version` throughout this bootstrap. For an unpinned project, use the newest stable
+Rust release (no LTS line). Reuse this run's lookup or resolve it from the channel manifest:
 
 ```bash
-RUST_STABLE=$(curl -fs https://static.rust-lang.org/dist/channel-rust-stable.toml | grep -m1 -A1 '^\[pkg.rust\]' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
+RUST_STABLE=$(curl -fsS https://static.rust-lang.org/dist/channel-rust-stable.toml | sed -nE '/^\[pkg\.rust\]$/,/^\[/s/^version = "([0-9]+\.[0-9]+\.[0-9]+) .*/\1/p')
 ```
 
-Offline, take the host's `rustc +stable -V`. Two places take this value: `rust-version` in
-both manifests gets its minor (`1.100` for 1.100.1, layout.md), and the builder image is the
-newest published cargo-chef tag for that minor (infra.md). Every `1.100` in the references
-stands for it. The host's `stable` has to be on that minor or newer: with an older one,
-phase 2's `cargo build` stops with `rustc 1.93.1 is not supported by the following
-packages:` and lists `api@0.1.0 requires rustc 1.94` (measured on 1.93.1 against a 1.94
-`rust-version`). So when `rustc +stable -V` is behind, stop and say so. `rustup update
-stable` is the user's call, and so is installing `stable` when `rustup toolchain list` has
-none; a non-interactive or pre-approved run updates it and says so.
+If lookup fails or returns no valid release, report the blocker. Use `RUST_MAJOR_MINOR=${RUST_STABLE%.*}`
+in both manifests and use a matching builder image. Check `rustup toolchain list` first,
+then `cargo +stable -V` and `rustc +stable -V` on an installed stable channel.
+Keep the existing toolchain when pinned. If a toolchain install or update is needed,
+report the command and require approval specific to that change, including in headless runs.
 
-The tree's own minimum is lower: sea-orm 2.0.4 and sqlx 0.9.1 declare `rust-version =
-"1.94.0"`, utoipa and validator 1.88, tokio and sea-orm-migration 1.85, edition 2024 needs
-1.85. Verified on rustc 1.94.1 and 1.100.1, 2026-11-30: build, `cargo clippy --all-targets
--- -D warnings` and `cargo test` all green on both.
-
-Then `sea-orm-cli --version`. Phase 12 generates migrations with it, and its major must
-match sea-orm's (`cargo search sea-orm --limit 1` prints the newest; 2.x today, the golden run used 2.0.4). If it is missing, offer
-`cargo install sea-orm-cli --version '^2' --locked` (the major sea-orm is on; an unpinned install can land on a major ahead of the crate): it compiles for a few minutes and writes to `~/.cargo/bin`, so
-it is an install the user approves. A non-interactive or pre-approved run installs it and
-says so. A 1.x CLI is a stop: report the version and ask before replacing it.
+Check `sea-orm-cli --version` against the project's SeaORM major. If missing or incompatible,
+offer `cargo install sea-orm-cli --version '^<major>' --locked`. Only run it when that
+global change was authorized. Reuse explicit authorization supplied by the caller.
 
 Then `docker compose version` (≥ 2.24 for `env_file` with `required: false`). Docker
 runs the database for phases 10, 11, 12 and 13. Without it, phases 0 to 9 still complete;
@@ -234,7 +220,7 @@ Before the gate, create the repo-root `.env` if it is missing:
 `[ -f .env ] || cp .env.example .env` from the repo root, the one `.env` in both layouts.
 Do it even when the rest of the phase is `skipped`: phases 11 to 13 read it. Gate: no
 `latest` tag, every compose `${VAR}` has a `:-default` and `docker compose config` exits 0
-with `.env` moved aside, pre-existing services survive with no host port bound twice;
+on an isolated copy without `.env`, pre-existing services survive with no host port bound twice;
 when docker use is agreed, `docker compose up -d --build app` runs the one-shot `migrate`
 service to exit 0 first, then `app` reaches `healthy` and `/ping` answers `pong`.
 
@@ -255,7 +241,7 @@ compose up -d db` running?)`` is G13, the intended message: start the db.
    fields; a non-interactive or pre-approved run takes `user` with one `email` field,
    soft-deletable, and marks it `assumed`. Confirm the returned `registeredIn` is
    `["src/domains/mod.rs","src/router_groups.rs"]` and both files changed.
-2. If it returns `migrationNeeded: true`, `Skill(backend:axum-migration)` with
+2. The bootstrap owns applying migrations. If `migrationNeeded: true`, call `Skill(backend:axum-migration)` with
    `{ name: "create_<domain>", apiRoot }` (`apiRoot` is `apps/api` in monorepo mode, `.`
    standalone). This is the project's first migration, so it hits **G1**: check that
    `migration/src/lib.rs` has the `Box::new(m..._create_<domain>::Migration)` entry and
@@ -268,11 +254,14 @@ skill's directory, wherever the skills are installed) and follow it inline with 
 Gate: domain files exist under `src/domains/<domain>/`, the two registration files list
 it, and a reviewed migration file is registered in `migration/src/lib.rs`.
 
-**13. Verify.** The run gate: prove it runs, don't assert it. From the api root
+**13. Verify.** Before applying anything, verify the project’s local DB and migration status.
+Proceed only if the pending set consists solely of the reviewed seed. If already applied,
+skip the apply command. A missing review, unexpected migration or unapproved DB blocks this step.
+The run gate: prove it runs, don't assert it. From the api root
 (monorepo: `cd apps/api`, compose commands from the repo root):
 
 ```bash
-docker compose stop app                     # repo root; phase 10 left it on API_PORT, which cargo run needs
+docker compose stop app                     # only if this run started it in phase 10
 docker compose up -d db                     # repo root
 cargo run -p migration -- up                # "Applying all pending migrations" (or "No pending migrations")
 cargo run -p migration -- status            # the create_<domain> migration listed as applied
@@ -317,7 +306,7 @@ When docker use is agreed, also `docker compose up -d --build app` and
 migrations`, container `healthy`, `/ping` pong).
 
 **Stop everything you started**: kill each `cargo run -p api` (check the port is free again) and
-`docker compose stop` the containers (`stop`, not `down -v`: the dev data stays). Report
+`docker compose stop <started-services>` for those services (`stop`, not `down -v`: the dev data stays). Report
 each check with its evidence. *Fallback:* if boot fails, report the error and the phase
 most likely responsible; do not claim completion. (Common first-boot failures: a missing
 `.env` gives `invalid environment (5 problems):` and exit 1; a `CORS_ORIGINS` entry with a

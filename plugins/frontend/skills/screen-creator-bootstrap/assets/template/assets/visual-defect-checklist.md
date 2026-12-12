@@ -25,6 +25,8 @@ file names, or the project's own where it has one.
 
 ## How to run the check
 
+Use the approved project browser. Harness commands are optional equivalents. Apply interaction tests to new or changed control kinds, and alignment measurements to new screens, changed layouts or visible alignment risks.
+
 1. **Grep first** (below) — it catches the mechanical half in one command, before any screenshot.
 2. **Then look**, at more than one render — `node ./assets/render-check.mjs <url> --width 1280,375
    --full --wait-for '<loaded-state selector>' --out /tmp/render.png` produces them (SKILL.md §6.0 "How
@@ -35,7 +37,7 @@ file names, or the project's own where it has one.
    - **narrow width** (~375px) and the real working width — wrap, overflow, and stretch defects live here
    - **empty and long content** — a name of 40 characters, a list of 0 items, a number of 8 digits
    - **keyboard focus** — tab through once; an invisible focus ring is a defect, not a preference
-   - **every interaction state, on at least one control per kind** (button, input, row, link) — hover
+   - **relevant interaction states, on one control per affected kind** (button, input, row, link) — hover
      it, **press and hold** it (`mousedown` without release: this is the state where a square pressed
      background pokes out of a rounded corner), tab to it, and look at a disabled one. Screenshot each.
      A render of the resting state proves nothing about the other four; that is where family J lives.
@@ -44,7 +46,7 @@ file names, or the project's own where it has one.
      `:focus-visible`), `--disable <sel>`. At R3 the same flags work on
      the harness file; where a state needs app logic the harness lacks, force it with a
      `data-state`/class toggle on the markup instead, and re-screenshot.
-3. **Measure alignment — do not judge it by eye.** A screenshot, even at 3×, says only "something is
+3. **Measure alignment for layout changes, new screens and alignment risks.** A screenshot, even at 3×, says only "something is
    off"; the eye knows *where* a row looks wrong and cannot tell *which* element is wrong or by how
    much. (The case: a header date "sat higher than the logo". Measured, date and logo were level and
    the whole left group was 6.5px above the right icons — a different element, a different fix.) Run

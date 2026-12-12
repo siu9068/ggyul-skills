@@ -44,7 +44,7 @@ the files. Only two phases delegate to other skills; the rest you execute inline
 
 | # | Phase | Reference | Gate | Delegates |
 |---|-------|-----------|------|-----------|
-| 0 | Preflight | — | pnpm ≥ 11 present, host node on the latest LTS major (`NODE_LTS`) or newer, target dir + layout decided | — |
+| 0 | Preflight | — | pnpm ≥ 11 present, Node on the selected LTS major or existing pin, target dir + layout decided | — |
 | 1 | Layout | `references/layout.md` | monorepo: `pnpm-workspace.yaml` (with `injectWorkspacePackages: true`) + `apps/api` + `packages/contracts` + root `packageManager`/`engines` · standalone: single root `package.json` with `packageManager`/`engines`, no workspace | — |
 | 2 | Dependencies | `references/dependencies.md` | `pnpm install` exits 0 | — |
 | 3 | Build config | `references/build-config.md` | config files exist (compile+lint deferred — `src/` is empty, so any `tsc` incl. `--showConfig`/`--noEmit` fails TS18003 & `lint` exits 1 (no files); real gate at Phase 13) | — |
@@ -60,33 +60,22 @@ the files. Only two phases delegate to other skills; the rest you execute inline
 | 13 | Verify | — | app boots, `/api/health` green, `/docs` loads | — |
 | 14 | Agent rules | `references/agent-rules.md` | repo-root `AGENTS.md` holds the `nestjs-api` section once, earlier text kept; `CLAUDE.md` imports it | |
 
-Create one todo per phase so progress is visible and resumable.
+Use the checklist directly. Track unfinished phases separately only when needed.
 
 ## Phase notes (flow control + gates)
 
 **0 · Preflight.** Confirm `pnpm -v` (≥11 — the `allowBuilds` flow in phase 2 and the Dockerfile assume it; measured on 11.28 and 12.25) and `node -v`.
 
-The scaffold targets the **latest LTS major of Node**, resolved now and not from memory, because the
-answer moves every October:
+Respect the user's Node pin and existing runtime constraints. For a new unpinned project use
+the latest Node LTS major, reusing a result obtained by `project-setup` during this run:
 
 ```bash
-NODE_LTS=$(node -e 'fetch("https://nodejs.org/dist/index.json").then(r=>r.json()).then(d=>console.log(parseInt(d.find(v=>v.lts).version.slice(1))))' 2>/dev/null || echo 26)
+NODE_LTS=$(node -e 'fetch("https://nodejs.org/dist/index.json").then(r=>{if(!r.ok) throw Error(r.status);return r.json()}).then(d=>{const v=d.find(v=>v.lts);if(!v) throw Error("No LTS found");console.log(parseInt(v.version.slice(1)))})')
 ```
 
-(`26` is the offline fallback: Node 26 "Lithium", LTS since 2026-10-28.) Three places take this
-value, and every `26` in the references stands for it: `engines.node` (`>=26`, layout.md), every
-Dockerfile `FROM node:26-alpine` (infra.md) and `@types/node@^26` (dependencies.md). The host's
-`node -v` major has to be `NODE_LTS` or newer: phase 13 verifies on the host's Node, and a pass on
-an older major proves nothing about the runtime the project pins (pnpm only prints
-`Unsupported engine` on every command and carries on). On an older host, stop and
-ask the user to install it with their version manager (`nvm install --lts`, `fnm install --lts`);
-do not switch their default Node yourself. A repo that already pins `engines.node` keeps its pin:
-report it when it sits below `NODE_LTS` and leave raising it to the user.
-
-NestJS 12 itself runs on Node 22.12+ (or 20.19+), and so does the `nest` CLI (`@nestjs/cli` 12 declares
-`>= 20.11`). `@nestjs/schematics` and `@angular-devkit/*` declare
-`^22.22.3 || ^24.15.0 || >=26.0.0`, which Node 26 satisfies: the whole scaffold, migrations through
-ts-node included, ran on 26.14.0 with no engine warning (measured 2026-12-01).
+If lookup fails or the result is invalid, stop and report the missing version. Apply the selected
+major consistently to `engines.node`, all Docker stages and `@types/node`. Keep existing pins.
+Verify with the selected runtime. Report incompatibilities before changing a pin or a global installation.
 
 Then decide the **layout**
 — it changes phases 1, 2, 10, 12, 13, the `Scope` line of 14 and nothing else:
@@ -109,7 +98,7 @@ the repo root standalone.
 (required for `pnpm deploy` in the prod Dockerfile; pnpm 11 ignores the `.npmrc` spelling
 of this setting, so never put it there; write the key *before* the first install so the
 lockfile records it), root `package.json` with
-`packageManager: pnpm@<the host's pnpm -v>` + `engines.node >=26` (`NODE_LTS`, phase 0), `apps/api`, and `packages/contracts`
+`packageManager: pnpm@<the host's pnpm -v>` + `engines.node <NODE_LTS>.x` (`NODE_LTS`, phase 0), `apps/api`, and `packages/contracts`
 (the FE/BE shared contracts package). Gate: workspace resolves (`pnpm -r ls` runs).
 
 *Standalone:* one root `package.json` carrying `packageManager` + `engines` + the api
@@ -230,9 +219,11 @@ fine — the script carries `--passWithNoTests`).
    when one exists (`UserSummary` in `packages/contracts` gives `user`); otherwise ask. A
    non-interactive or pre-approved run takes that domain (no seed: `user`) and marks it `assumed`.
    Take its output; confirm the module was registered in `module-groups.ts`.
-2. If it returns `migrationNeeded: true`, `Skill(backend:nestjs-migration)` with
+2. If `migrationNeeded: true`, confirm the local development DB is ready (when approved,
+   `docker compose up -d --wait db` from the repo root). Call `Skill(backend:nestjs-migration)` with
    `{ name: "Create<Pascal>" }`. Honor its gate: if `verdict: "needs-review"`,
-   stop and surface `destructiveOps` before applying.
+   stop and surface `destructiveOps` before applying. A null migration file for a newly
+   created entity blocks the bootstrap. Check the entity registration and DB target.
 Where the runtime has no `Skill(...)` call, read that sibling skill's own `SKILL.md` in this
 plugin and follow it inline with the same inputs.
 Gate: domain files exist, arrays updated, migration generated + reviewed.
@@ -240,14 +231,15 @@ Gate: domain files exist, arrays updated, migration generated + reviewed.
 **13 · Verify.** The run gate — prove it actually runs, don't just assert it:
 ```
 pnpm install
-docker compose up -d db     # from the repo root — where compose lives; or full stack
+pnpm --filter api typeorm migration:show  # only the reviewed seed may be pending
 pnpm --filter api migration:run     # standalone: pnpm migration:run
 pnpm --filter api exec tsc --noEmit # standalone: pnpm exec tsc --noEmit — the only spec typecheck (vitest never type-checks)
 pnpm --filter api format            # standalone: pnpm format — the reference templates are hand-wrapped, so prettier rewraps them once
 pnpm --filter api lint && pnpm --filter api format:check   # standalone: pnpm lint && pnpm format:check
-pnpm --filter api start:dev         # standalone: pnpm start:dev — or build + start:prod
+pnpm --filter api build && pnpm --filter api start:prod  # run in background
 ```
-Then check: `GET /ping` → `pong`; `GET /api/health` returns a **non-empty** status
+Stop the server and only the services this run started after verification, including on failure.
+Check: `GET /ping` → `pong`; `GET /api/health` returns a **non-empty** status
 object (not `{}` — the excludeAll trap, observability.md); `/docs` loads (proves
 `@fastify/static`); the domain list route (e.g. `/api/v1/user`) returns a serialized
 `{ pagination, data }`; and `pnpm --filter api test` (standalone: `pnpm test`) passes. Report which checks

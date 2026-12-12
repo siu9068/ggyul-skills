@@ -63,26 +63,23 @@ can be read side by side when a team runs both stacks.
 | 13 | Verify | — | app boots, `/api/health` green, `/docs` loads, checks pass | — |
 | 14 | Agent rules | `references/agent-rules.md` | repo-root `AGENTS.md` holds the `fastapi-api` section once, earlier text kept; `CLAUDE.md` imports it | |
 
-Create one todo per phase so progress is visible and resumable.
+Use the checklist directly. Track unfinished phases separately only when needed.
 
 ## Phase notes (flow control + gates)
 
-**0 · Preflight.** Confirm `uv --version`. The scaffold targets the **newest stable
-Python**, resolved now and not from memory (Python has no LTS line; a new minor ships
-every October):
+**0 · Preflight.** Check `uv --version`. Keep explicit pins and existing `requires-python`
+constraints. For a new unpinned project resolve the newest stable CPython minor at run time.
+Python has no LTS line. Reuse a result obtained in the current setup run, otherwise run:
 
 ```bash
-PY=$(uv python list | grep -oE '^cpython-3\.[0-9]+\.[0-9]+-' | head -1 | cut -d- -f2 | cut -d. -f1,2); PY=${PY:-3.15}
+PY=$(uv python list | sed -nE 's/^cpython-([0-9]+\.[0-9]+)\.[0-9]+-.*/\1/p' | sort -V | tail -1)
 ```
 
-The pattern skips pre-releases and free-threaded builds; `3.15` is the offline fallback
-(newest stable on 2026-12-01). uv downloads that interpreter for the project by itself, so
-the system `python` does not matter and nothing has to be installed by hand. Five places
-take the value, and every `3.15` / `py315` in the references stands for it:
-`requires-python` and `.python-version` (layout.md), ruff's `target-version` and mypy's
-`python_version` (tooling.md), and both Dockerfile stages (infra.md). The syntax floor of
-the code itself is 3.12 (PEP 695 generics, `StrEnum`). A repo that already has a
-`pyproject.toml` keeps its `requires-python`: report it when it sits below `PY`.
+Verify the selected minor against the current stable release on `https://www.python.org/downloads/`.
+The local uv catalog can lag. Use the official latest stable release, excluding prereleases
+and free-threaded builds. If unverified or unsupported, report the blocker. Substitute `<PY>` in the manifest, `.python-version`, mypy and
+both Docker stages. For ruff replace `<PY_DIGITS>` with the same minor without the dot.
+The syntax floor is 3.12. Never lower a pin to work around a missing wheel or image.
 
 Decide the layout: a **standalone**
 uv project at the repo root, or **`apps/api`** inside an existing monorepo. Look
@@ -103,8 +100,7 @@ the dev group, then `uv sync`. The bundle pins **`asyncpg`** (the async driver �
 bridge; on some platforms it is not pulled in transitively and every query dies with
 `MissingGreenlet`). No package carries a hand-written version: `uv add` takes the newest
 that resolves together and writes the floors itself. Gate: `uv sync --no-build --no-install-project`
-exits 0 (every dependency has a wheel for `PY`; if one does not, step `PY` down one minor,
-dependencies.md), then plain `uv sync` exits 0 and `uv.lock` exists. *Fallback:* on a
+exits 0 (every dependency has a wheel for `PY`, see dependencies.md), then plain `uv sync` exits 0 and `uv.lock` exists. *Fallback:* on a
 resolution failure, surface the resolver error and stop — every later phase imports
 these.
 
@@ -121,6 +117,10 @@ in phase 6 forward-references files written in phases 7–9.
 every key in the schema appears in `.env.example`. *Fallback:* if the user hasn't
 provided real values, `.env.example` documents them and `.env` stays uncommitted —
 don't invent secrets.
+
+Before any command imports settings, create the repo-root `.env` for local development if missing
+(`[ -f .env ] || cp .env.example .env`). Preserve existing values. For a host port conflict,
+change `DB_PORT` and `DB_PORT_HOST` together. Do not copy secrets into the example.
 
 **5 · Persistence.** Read `references/persistence.md`. Write `app/db/base_class.py`
 (`Base` with the naming convention, `CoreBase`, `SoftDeletableBase`),
@@ -143,7 +143,7 @@ create/dispose), and `app/router_groups.py` with empty `CLIENT_ROUTERS` /
 handlers (`HTTPException`, `RequestValidationError`, catch-all `Exception`) that
 normalize every error to one envelope with a machine-readable `code`, the
 request-id middleware, structlog configuration, and `app/health.py` with a real DB
-ping. Gate: handlers registered in `create_app()`, `/api/health` reachable.
+ping. Gate: handlers and health router registered in `create_app()`. Check reachability in phase 13.
 
 **8 · OpenAPI.** Read `references/openapi.md`. Write `app/openapi.py` building the
 Client/Admin/All documents from the same shared arrays `create_app()` mounts, served
@@ -166,6 +166,10 @@ with `context: apps/api`), images are version-pinned (no `latest`), the containe
 runs as non-root, pre-existing compose services survive with no host port bound twice,
 and the built image starts without the uv cache.
 
+Before tests and migration generation, confirm the local DB target and wait for readiness
+(`docker compose up -d --wait db` from the repo root when approved). Prepare the dedicated
+test database once as described in testing.md. Track only services started by this run.
+
 **11 · Test setup.** Read `references/testing.md`. Write `tests/conftest.py` with the
 transactional session fixture and the httpx ASGI client fixture. Gate: `uv run
 pytest` collects the config (0 tests collected is fine at this point).
@@ -185,13 +189,14 @@ pytest` collects the config (0 tests collected is fine at this point).
 Where the runtime has no `Skill(...)` call, read that sibling skill's own `SKILL.md` in this
 plugin and follow it inline with the same inputs.
 Gate: domain files exist, arrays updated, and a reviewed migration file exists.
+For monorepos confirm the domain's paths in `packages/contracts/openapi.json` and
+`packages/contracts/src/api.d.ts` before starting a web bootstrap.
 
 **13 · Verify.** The run gate — prove it actually runs, don't just assert it:
 ```bash
 uv sync
-docker compose up -d db      # from the repo root — where compose lives
-uv run alembic upgrade head
-uv run uvicorn app.main:app --reload --port "${API_PORT:-9999}"
+uv run alembic upgrade head  # verified local DB, only the reviewed migration pending
+uv run uvicorn app.main:app --port "<resolved API_PORT>"  # read from repo-root .env, run in background
 ```
 Then check: `GET /ping` → `pong`; `GET /api/health` returns a status object with a
 **real** database check (not a hardcoded `{"status":"ok"}`); `GET /docs` loads and
@@ -202,6 +207,8 @@ checks passed with evidence. *Fallback:* if boot fails, report the traceback and
 phase most likely responsible — do not claim completion. (Common first-boot
 failures: a missing env var caught by settings validation, or `MissingGreenlet` from
 a missing `greenlet` install.)
+
+Stop the verification server and only the DB service this run started, including on failure.
 
 **14 · Agent rules.** Read `references/agent-rules.md`. Write its section into the
 repo-root `AGENTS.md` between the `fastapi-api` markers (append to an existing file,

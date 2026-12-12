@@ -32,12 +32,9 @@ the inventory was not checked.
 
 ## 2b. Layout
 
-Branch by mode, not by taste (SKILL.md §4 item 2, "Layout").
-
-- **Edit mode** (route already exists) — `Layout: mirrors /… ` plus one line on what moves.
-- **New screen** — `Layout sketch: pasted | skipped by user | skipped (non-interactive)` is **required**,
-  then the spec pasted back from `./assets/wireframe.html` — or, when skipped, the layout you proposed
-  instead, in one line. `span` is desktop (the row sums to 12), `spanSm` is mobile (widths wrap, so
+Describe the existing, supplied or proposed layout in one line. Skip the editor
+when the layout is settled. If the user chooses to sketch, include the returned
+`Layout sketch:` JSON from `./assets/wireframe.html`. `span` is desktop (the row sums to 12), `spanSm` is mobile (widths wrap, so
   12 = its own line), `height` is intent with no number, `role` is a semantic landmark, `hiddenIn`
   names the screen states a box is absent from, `content` is what the box holds inside, and `rows`
   appears only on a box that nests:
@@ -105,9 +102,8 @@ than the project actually holds. Cover the screen states decided at Gate 1, not 
 - The condition that line was measured under (no install / no browser / a stylesheet that exists only
   after a build / dev server down), the read-only check that voids it, and the result of running it now:
   still holds → the rung stands / cleared → Appendix A is stale and the rung is …
-- Harness invocation: `node ./assets/render-check.mjs <url or harness file> --width 1280,375 --full
-  --wait-for '<selector that proves the loaded state>' --out /tmp/render.png` + any `--cookie`
-- `--selftest` on this machine: passes / "no browser found" → the plan is R4
+- Approved browser method and loaded-state selector. Redact cookie values and credentials.
+- For the optional harness only, record the sanitized command and self-test result if run.
 
 | screen / route (§3.1 ledger) | in / out | how it gets rendered |
 |------------------------------|----------|----------------------|

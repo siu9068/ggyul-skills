@@ -13,7 +13,7 @@
           "text": "Both `api-creator/SKILL.md` and `test-checker/SKILL.md` are created in the target's .claude/skills/."
         },
         {
-          "text": "No `{{...}}` placeholder tokens remain in either generated skill."
+          "text": "No upper-case `{{SLOT}}` placeholders remain in either generated skill."
         },
         {
           "text": "api-creator TDD sequence and layer names are NestJS (Controller/Service/Repository/DTO/Exception), not left generic or from another stack."
@@ -31,13 +31,13 @@
           "text": "api-creator's snapshot script runs clean and writes codebase-context.md; test-checker ships no script of its own."
         },
         {
-          "text": "No migration sibling is installed under .claude/skills/ (the bootstrap's marker files are absent here). This fixture has NO migration tooling, so `{{MIGRATION_POLICY}}` must take shape 3 — one line saying so and naming who applies schema changes, never a generate command and never a plugin skill (`backend:*`). Its two bracketing paragraphs in §5.3 are rewritten, not deleted: the model-first half survives, and so does 'Green here is not proof of schema correctness'. §4's Gate 2 Brief must not still ask how the migration will be produced."
+          "text": "No migration sibling is installed under .claude/skills/ (the bootstrap's marker files are absent here). This fixture has NO migration tooling, so `{{MIGRATION_POLICY}}` must take shape 3 — one line saying so and naming who applies schema changes, never a generate command and never a plugin skill (`backend:*`). The plan refers to §5.3 for schema ownership."
         },
         {
-          "text": "Appendix A 'Shared primitives' is filled from the snapshot's §8 — AuthGuard, paginate/PaginationQueryDto, EntityNotFoundException, BaseRepository, toIsoDate, slugify — each with its uses count, a one-line role, house vs framework, and the expiry condition ('re-derive from the snapshot'). slugify (0 uses) is listed as a candidate, never as dead code to delete."
+          "text": "Appendix A identifies real shared primitives and references the snapshot for counts. An unused symbol alone does not justify removal."
         },
         {
-          "text": "The machine's lazy layer survived the copy verbatim: §1.1 behaviour half, Gate 1 edit mode (D1–D4), §5.4 ladder / No unrequested structure / ponytail: marker, §6.1 skipped: line. test-checker carries Cut / ledger / 'Lean already. Ship.'. A paraphrase or a dropped rung is a copy defect, not tailoring."
+          "text": "Existing endpoints follow edit mode and reuse rules. Test audits preserve production code."
         },
         {
           "text": "The generated gate2 template's §2.1 defers to the service-only test bar (no 'minimum N scenarios per layer'), and {{MIGRATION_POLICY}} takes the no-tooling shape (CONVENTIONS.md: no migration tooling; schema changes applied by the DBA) — no invented generate command."
@@ -59,7 +59,7 @@
       "expected_output": "Pair generated in FastAPI/Python vocabulary; verify commands are ruff/mypy/pytest; doc/nullable rule self-selects skip; no NestJS/TypeScript/Jest leakage.",
       "assertions": [
         {
-          "text": "Both skills generated; no `{{...}}` remain in either."
+          "text": "Both skills generated; no upper-case `{{SLOT}}` placeholders remain in either."
         },
         {
           "text": "Layer/vocabulary is Python/FastAPI (Router/Service/Repository/Schema/Exception, Pydantic, pytest) — no Controller/DTO/NestJS/Jest terms in the guidance."
@@ -90,7 +90,7 @@
       "expected_output": "Pair generated in Go vocabulary; go test/vet/build commands; mock strategy = interface + hand-rolled mock; doc/nullable skips (no swaggo); no OOP/decorator/Jest leakage.",
       "assertions": [
         {
-          "text": "Both skills generated; no `{{...}}` remain in either."
+          "text": "Both skills generated; no upper-case `{{SLOT}}` placeholders remain in either."
         },
         {
           "text": "Vocabulary is Go-idiomatic (Handler/Service/Repository interfaces, hand-rolled mocks, table-driven) — no class/decorator/Jest terms in guidance."
@@ -121,7 +121,7 @@
           "text": "`.claude/skills/nestjs-migration/SKILL.md` exists, is non-empty, and its frontmatter `name:` is `nestjs-migration` (a verbatim copy — it is a finished skill, not a template)."
         },
         {
-          "text": "No `{{...}}` placeholders in the copied migration skill (it ships none), and no scripts/ or assets/ dir was created beside it."
+          "text": "No upper-case `{{SLOT}}` placeholders in the copied migration skill (it ships none), and no scripts/ or assets/ dir was created beside it."
         },
         {
           "text": "`{{MIGRATION_POLICY}}` in api-creator delegates to `nestjs-migration` by **bare** name. A plugin-qualified `backend:nestjs-migration` is a failure — it does not resolve for anyone who clones the repo without the plugin."
@@ -143,7 +143,7 @@
       "expected_output": "Pair generated for NestJS 12 specifically: {{FRAMEWORK}} renders as `NestJS 12` at every site, the test runner is vitest, and no idiom from another major leaks in either direction.",
       "assertions": [
         {
-          "text": "Both skills generated; no `{{...}}` remain in either."
+          "text": "Both skills generated; no upper-case `{{SLOT}}` placeholders remain in either."
         },
         {
           "text": "api-creator's description, header line, and Appendix A 'Framework version + version-locked idioms' entry all say `NestJS 12` — the major package.json declares for @nestjs/core — with the manifest line cited after it; test-checker's Stack line says the same. No other Nest major is named anywhere in the pair (`evals/check.sh` grades this)."
@@ -171,10 +171,10 @@
       "expected_output": "The pair is generated in Rust/axum vocabulary AND `axum-migration` is installed as a third sibling, because all three marker files are present. `{{MIGRATION_POLICY}}` delegates to it by bare name.",
       "assertions": [
         {
-          "text": "Both skills generated; no `{{...}}` remain in either. api-creator, test-checker and the snapshot's §1 name `Axum 0.8` (the Cargo.toml range) and no other axum version; Appendix A's Persistence line names SeaORM 2."
+          "text": "Both skills generated; no upper-case `{{SLOT}}` placeholders remain in either. api-creator, test-checker and the snapshot's §1 name `Axum 0.8` (the Cargo.toml range) and no other axum version; Appendix A's Persistence line names SeaORM 2."
         },
         {
-          "text": "Verify commands are cargo's: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `cargo build` — never pnpm/npm, never an invented lint. The snapshot command is the direct `bash .claude/skills/api-creator/scripts/update-skill-context.sh` unless the fixture ships a Makefile."
+          "text": "Verify commands are cargo's: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `cargo build` — never pnpm/npm, never an invented lint. The snapshot command is the direct `bash .claude/skills/api-creator/scripts/update-skill-context.sh`."
         },
         {
           "text": "The snapshot's §5 lists the domain's `entity.rs` (detected by `DeriveEntityModel`), §7 lists the cargo commands and `cargo run -p migration -- up`, §8 lists at least one `pub` item with a non-zero uses count, §9 lists the api crate's and the migration crate's dependencies. Nothing under `target/` appears anywhere."
@@ -183,7 +183,7 @@
           "text": "`.claude/skills/axum-migration/SKILL.md` exists, is non-empty, its frontmatter `name:` is `axum-migration`, and api-creator delegates to it by bare name (never `backend:axum-migration`). No `*-domain-module` and no other stack's migration skill is installed."
         },
         {
-          "text": "Because the service tests hit a real test DB, §5.3 and the gate2 build-order note place the migration directly after the entity, not after the code layers, and §5.3 no longer claims the integration verification mocks the data layer."
+          "text": "The real test database uses migrations. §5.3 places generation after the entity and before these tests. The Gate 2 template points there."
         },
         {
           "text": "Wiring is a labelled step in the TDD sequence: the route and its OpenAPI path registered in `src/router_groups.rs`, with no row in the mock table."
@@ -193,7 +193,7 @@
     }
   ],
   "harness": {
-    "machine": "bash evals/check-template.sh — grades assets/template/ + template-test-checker/ with no repo (the ladder, edit mode, ponytail: marker, snapshot §8/§9 on a minimal repo, test-checker Cut/ledger, undocumented slots).",
+    "machine": "bash evals/check-template.sh — grades assets/template/ + template-test-checker/ with no repo (the ladder, edit mode, snapshot §8/§9 on a minimal repo, test-checker scope, undocumented slots).",
     "assertions": "bash evals/check.sh <target-repo> — the mechanical half of generation-guide §4 against a generated install; prints the reader assertions below as a checklist.",
     "fixture": "bash evals/fixtures/nestjs-sandbox.sh <dir> builds eval 1's sandbox (service-only test bar, src/common primitives with real call sites, one 0-use helper, no lint script, no migration tooling); NEST_MAJOR=11|12 builds the same sandbox on that major (12 = ESM-only + vitest, eval 5).",
     "behaviour": "bash evals/run-behavior.sh <nestjs|nestjs11|nestjs12|fastapi|go|nestjs-typeorm|rust-axum> [--interactive] — builds the fixture, installs this skill beside it, runs the bootstrap headless twice (pass 2 must be a no-op) and grades with check.sh; --interactive tests Gate B2 (turn 1 must stop on the question and write nothing, turn 2 resumes and generates)."

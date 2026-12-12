@@ -13,9 +13,8 @@ uv's resolver refuses a set that conflicts, so there is no separate compatibilit
 for the packages. The interpreter is the part that can be too new: in the weeks after a
 Python release, a package with compiled code (`asyncpg`, `uvloop`, `httptools`,
 `greenlet`, `pydantic-core`) may not have a wheel for it yet, and uv then tries to compile
-it, which fails in the slim Docker image. The gate checks that with `--no-build`. When it
-names a package, step `PY` down one minor in the five places phase 0 lists, run
-`uv python pin <that minor>` and `uv lock` again, and say so in the report.
+it, which fails in the slim Docker image. The gate checks that with `--no-build`. If a required wheel is missing, report the package and the newest supported
+minor. Change the selected runtime only with approval, then update all phase 0 sites together.
 
 The references were measured on FastAPI 0.1xx, SQLAlchemy 2.x and Pydantic 2. On a newer
 major of one of these, say so in the report and let the gates decide. If the code in the
@@ -56,12 +55,11 @@ route actually takes a form.
 ## Dev group
 
 ```bash
-uv add --dev pytest pytest-asyncio httpx asgi-lifespan mypy ruff
+uv add --dev pytest pytest-asyncio httpx mypy ruff
 ```
 
 `ruff` replaces both the linter and the formatter, so there is no separate
-black/isort/flake8 to keep in sync. `asgi-lifespan` is only needed for tests that
-must exercise startup/shutdown (phase 11).
+black/isort/flake8 to keep in sync. Add `asgi-lifespan` only when a test exercises startup or shutdown.
 
 ## Then
 

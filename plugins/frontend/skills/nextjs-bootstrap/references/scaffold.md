@@ -31,8 +31,8 @@ injectWorkspacePackages: true
 {
   "name": "monorepo-root",
   "private": true,
-  "packageManager": "pnpm@11.21.0",  // write the host's `pnpm -v`: corepack runs exactly this version in Docker
-  "engines": { "node": ">=26" },     // NODE_LTS from phase 0, the latest LTS major; keep a pin the repo already has
+  "packageManager": "pnpm@<PNPM_VERSION>",  // write the host's `pnpm -v`: corepack runs exactly this version in Docker
+  "engines": { "node": "<NODE_LTS>.x" },     // NODE_LTS from phase 0, the latest LTS major; keep a pin the repo already has
   "scripts": {
     "dev": "pnpm --filter web dev",
     "build": "pnpm --filter web build"
@@ -136,9 +136,9 @@ pnpm create next-app@latest <name> \
 - The CLI's `README.md` describes `npm run dev` on port 3000. Replace it with this app's real
   commands (`pnpm --filter web dev|lint|typecheck|test|build` in a monorepo, plain `pnpm …`
   standalone), the port from `WEB_PORT` in the root `.env`, and the one-`.env` rule (api-layer.md).
-- The CLI writes `"@types/node": "^20"` and `"typescript": "^5"`; phase 2 raises both
-  (dependencies.md). Standalone, add `"engines": { "node": ">=26" }` (`NODE_LTS`, phase 0) to
-  `WEB_ROOT/package.json` now: the CLI writes none.
+- Phase 2 aligns Node types with the selected runtime and checks TypeScript compatibility.
+  Standalone, add `"engines": { "node": "<NODE_LTS>.x" }` using the phase 0 major
+  when `WEB_ROOT/package.json` has no project pin.
 - If a flag errors out (the CLI's option set moves), run
   `pnpm create next-app@latest --help` and map to the current names rather than
   guessing — then note the substitution in the report.

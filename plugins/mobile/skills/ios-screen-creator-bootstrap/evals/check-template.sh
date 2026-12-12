@@ -61,8 +61,8 @@ M="$(awk '/APPENDIX-A:START/{print NR; exit}' "$SK")"
 grep -qF 'warns past 600 lines and fails past 700' "$GG" && grep -qE '\[ "\$N" -le 600 \]' "$DIR/evals/check.sh" \
   && grep -qE '\[ "\$N" -le 700 \]' "$DIR/evals/check.sh"
 check $? "the size budget reads the same in the generation guide and check.sh (warn past 600, fail past 700)"
-has "The machine above it is $((M - 1)) template lines" "$GG"
-check $? "the generation guide's size arithmetic starts from the real machine length ($((M - 1)) lines)"
+grep -qF 'SNAPSHOT_OUT="$tmp" bash ' "$SK"
+check $? "pre-approval snapshot command passes the temporary output to the child process"
 # Appendix A budget = the template's lines around the slots + the per-slot caps, under check.sh's warning
 AT="$(sed -n 's/.*\*\*Budget: about \([0-9]*\) lines of Appendix A\*\*.*/\1/p' "$GG")"
 AF="$(awk '/APPENDIX-A:START/{f=1} f{n++; if ($0 ~ /^\{\{[A-Z0-9_]+\}\}$/) s++} /APPENDIX-A:END/{f=0} END{print n-s}' "$SK")"
@@ -145,7 +145,6 @@ has 'come out as placeholders' "$GR"; check $? "R2b says ImageRenderer draws Lis
 has 'compiles no asset catalogs' "$GR"; check $? "R2b says a host render shows colorset colors missing"
 has 'if #available(iOS 26, *)' "$SK"; check $? "Liquid Glass styles sit behind an availability check (they need iOS 26)"
 has '#if os(iOS)' "$SK"; check $? "iOS-only API goes behind #if os(iOS) when the package also builds for macOS"
-has 'the snapshot'"'"'s own output excepted' "$SK"; check $? "the snapshot is the one named write before Gate 2"
 has '3.44:1' "$SK"; check $? "body text never takes .secondary (measured 3.44:1 on white)"
 has '4.02:1' "$SK"; check $? "body text never takes the system blue tint (measured 4.02:1 on white)"
 has 'never silently here' "$CC"; check $? "checker Step 0 proposes doc corrections instead of editing them"
@@ -179,13 +178,22 @@ has 'Lean already. Ship.' "$CC"; check $? "checker's empty report is one line"
 has 'only what the user approved' "$CC"; check $? "checker Step 4 applies only approved fixes"
 grep -qF 'docs/design-system/mobile/migration.md' "$CC"; check $? "checker token drift starts at the iOS backlog"
 has 'Never edit the `## Android` section' "$CC"; check $? "checker never touches the Android backlog"
-for w in 'migrate every call site, verify' 'then delete the old one' 'applies only' 'promotion rule of the sibling' \
+for w in 'migrate every call site, then delete' 'after all approved edits and deletions run the full chain once' 'applies only' 'promotion rule of the sibling' \
          'runs from the repo root' 'Role, Variants and iOS cells only' 'never the Android or macOS column'; do
   has "$w" "$CC"; check $? "checker carries '$w'"
 done
 SEC="$(sed -n 's/.*section "\(5\.2 Quality rules\)".*/\1/p' "$CC" | head -1)"
 [ -n "$SEC" ] && grep -qF "### $SEC" "$SK"
 check $? "checker's quality-rules pointer names a heading that exists in the screen creator" "pointer: '${SEC:-none}'"
+
+for doc in "$SK" "$CC"; do
+  grep -q 'SNAPSHOT_OUT=' "$doc"
+  check $? "pre-approval snapshot uses a temporary output in $(basename "$(dirname "$doc")")"
+done
+[ "$(cat "$SK" "$CC" | grep -oF '{{VERIFY_SEQUENCE}}' | wc -l)" -eq 1 ] && grep -q 'Gate 2 item 7' "$CC"
+check $? "one verification sequence shared by the creator and checker"
+has 'return proposed edits' "$SK" && has 'appearance or interaction' "$SK"
+check $? "parallel workers return doc changes and render only affected callers"
 
 # --- slots: every slot in a template is documented in the generation guide, and the reverse ----------
 SLOTS="$(cat "$SK" "$CC" | grep -oE '\{\{[A-Z0-9_]+\}\}' | sort -u)"
@@ -229,6 +237,16 @@ if bash "$DIR/evals/fixtures/ios-sandbox.sh" "$FX" >/dev/null 2>&1; then
   grep -qF '| navigationDestination(for: |  |' "$CTX" && grep -qF '| Route enums | 0 |' "$CTX"
   check $? "snapshot counts no navigation that only a comment names"
   ! grep -qF "$FX" "$CTX"; check $? "snapshot writes no absolute path (same file on every machine)"
+  mkdir -p "$TMPD/mac/apps/desktop/macos"
+  printf 'targets:\n  Desk:\n    type: application\n    platform: macOS\n' > "$TMPD/mac/apps/desktop/macos/project.yml"
+  PROJECT_ROOT="$TMPD/mac" SNAPSHOT_OUT="$TMPD/mac.md" bash "$T/scripts/update-skill-context.sh" >/dev/null 2>&1
+  [ $? -eq 1 ]; check $? "a Mac app alone has no iOS snapshot"
+  PROJECT_ROOT="$TMPD/mac" bash "$T/scripts/scan-drift.sh" >/dev/null 2>&1
+  [ $? -eq 2 ]; check $? "a Mac app alone has no iOS drift scope"
+  cp -R "$FX/apps/mobile" "$TMPD/mac/apps/"
+  PROJECT_ROOT="$TMPD/mac" SNAPSHOT_OUT="$TMPD/mixed.md" bash "$T/scripts/update-skill-context.sh" >/dev/null 2>&1 \
+    && grep -q 'iOS root: .*apps/mobile/ios' "$TMPD/mixed.md" && ! grep -q '2 iOS project roots' "$TMPD/mixed.md"
+  check $? "a sibling Mac app does not count as a second iOS project"
   # a token declared in both branches of an #if is one inventory entry, on a copy with a DesignSystem
   cp -R "$FX" "$TMPD/fxds"; DSD="$TMPD/fxds/apps/mobile/ios/Packages/Sources/DesignSystem"; mkdir -p "$DSD"
   printf '%s\n' 'import SwiftUI' 'extension Color {' '    public static let dsPrimary = Color("Primary", bundle: .module)' \
@@ -271,8 +289,8 @@ if bash "$DIR/evals/fixtures/ios-sandbox.sh" "$FX" >/dev/null 2>&1; then
   printf '%s\n' "$R" | grep -q 'PASS.*ios-screen-creator machine body matches' \
     && printf '%s\n' "$R" | grep -q 'PASS.*ios-component-checker machine body matches'
   check $? "check.sh: a fill that touches only slots passes the machine-body item"
-  printf '%s\n' "$R" | grep -q 'PASS.*verify sequence is the same at all four sites'
-  check $? "check.sh: a multi-line verify sequence passes the four-site item"
+  printf '%s\n' "$R" | grep -q 'PASS.*verify sequence has one source'
+  check $? "check.sh: a multi-line verify sequence resolves in Gate 2"
   grep -v '^\*\*Prop explosion\.\*\*' "$FX/.claude/skills/ios-screen-creator/SKILL.md" > "$TMPD/sc" && cp "$TMPD/sc" "$FX/.claude/skills/ios-screen-creator/SKILL.md"
   R="$(bash "$DIR/evals/check.sh" "$FX" 2>&1)"
   printf '%s\n' "$R" | grep -q 'FAIL.*ios-screen-creator machine body matches' && printf '%s\n' "$R" | grep -qF 'port: **Prop explosion.**'

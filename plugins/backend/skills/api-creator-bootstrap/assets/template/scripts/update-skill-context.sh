@@ -6,9 +6,10 @@
 # (the reuse baseline), and the declared dependencies — so api-creator works without
 # re-exploring the whole tree. Idempotent; safe to re-run.
 #
-# Usage: bash .claude/skills/api-creator/scripts/update-skill-context.sh
+# Usage: bash .claude/skills/api-creator/scripts/update-skill-context.sh [--stdout]
 
 set -euo pipefail
+export LC_ALL=C
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # scripts/ -> api-creator/ -> skills/ -> .claude/ -> project root
@@ -18,7 +19,11 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd -P)"
 OUTPUT="$SCRIPT_DIR/../assets/codebase-context.md"
 
 cd "$PROJECT_ROOT"
-mkdir -p "$(dirname "$OUTPUT")"
+case "$#" in
+  0) mkdir -p "$(dirname "$OUTPUT")" ;;
+  1) [ "$1" = --stdout ] || exit 2 ;;
+  *) exit 2 ;;
+esac
 
 # Source scope: the whole repo, or in a monorepo with an `apps/api` the api plus the shared `packages/`,
 # so another app's code (mobile, web) stays out of the counts and the reuse baseline. Tailor it when the
@@ -37,13 +42,10 @@ trap 'rm -f "$TMP"' EXIT
 
 # find helper that skips the usual noise (.claude/ holds this skill, not the project's source)
 # shellcheck disable=SC2086
-scan() { find $SRC_ROOTS -type f "$@" \
-  -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/.claude/*' -not -path '*/dist/*' \
-  -not -path '*/build/*' -not -path '*/.venv/*' -not -path '*/venv/*' \
-  -not -path '*/__pycache__/*' -not -path '*/target/*' -not -path '*/vendor/*' \
-  -not -path '*/.mypy_cache/*' -not -path '*/.ruff_cache/*' \
-  -not -path '*/.pytest_cache/*' -not -path '*/.tox/*' \
-  2>/dev/null; }
+scan() { find $SRC_ROOTS \( -type d \( -name node_modules -o -name .git -o -name .claude \
+  -o -name .codex -o -name dist -o -name build -o -name .venv -o -name venv -o -name __pycache__ \
+  -o -name target -o -name vendor -o -name .mypy_cache -o -name .ruff_cache -o -name .pytest_cache \
+  -o -name .tox -o -name coverage \) \) -prune -o -type f "$@" -print; }
 
 # ---- header ---------------------------------------------------------------
 {
@@ -69,6 +71,21 @@ LANG="unknown"; MANAGER="unknown"; FRAMEWORK="unknown"
     grep -q '^actix-web[[:space:]]*[=.]' "$CARGO" && FRAMEWORK="Actix"
     if grep -q '^axum[[:space:]]*[=.]' "$CARGO"; then AXUM_V="$(cargo_ver axum)"; FRAMEWORK="Axum${AXUM_V:+ $AXUM_V}"; fi
     if grep -q '^sea-orm[[:space:]]*[=.]' "$CARGO"; then SEA_V="$(cargo_ver sea-orm)"; ORM="SeaORM${SEA_V:+ $SEA_V}"; fi
+  elif [ -f "$API_ROOT/pyproject.toml" ] || [ -f "$API_ROOT/requirements.txt" ]; then
+    LANG="Python"
+    [ -f "$API_ROOT/poetry.lock" ] && MANAGER="poetry"
+    # lockfile absent? read the manifest tables directly (a fresh scaffold has no lock)
+    if [ "$MANAGER" = unknown ] && [ -f "$API_ROOT/pyproject.toml" ]; then
+      grep -q '\[tool.poetry\]' "$API_ROOT/pyproject.toml" 2>/dev/null && MANAGER="poetry"
+      [ "$MANAGER" = unknown ] && grep -q '\[tool.pdm\]' "$API_ROOT/pyproject.toml" 2>/dev/null && MANAGER="pdm"
+      [ "$MANAGER" = unknown ] && [ -f "$API_ROOT/uv.lock" ] && MANAGER="uv"
+      [ "$MANAGER" = unknown ] && grep -q '\[tool.uv\]' "$API_ROOT/pyproject.toml" 2>/dev/null && MANAGER="uv"
+      [ "$MANAGER" = unknown ] && grep -q '^\[project\]' "$API_ROOT/pyproject.toml" 2>/dev/null && MANAGER="pip (PEP 621)"
+    fi
+    [ "$MANAGER" = unknown ] && [ -f "$API_ROOT/requirements.txt" ] && MANAGER="pip"
+    { grep -qi 'fastapi' "$API_ROOT/pyproject.toml" "$API_ROOT/requirements.txt" 2>/dev/null && FRAMEWORK="FastAPI"; } || true
+    { [ "$FRAMEWORK" = unknown ] && grep -qi 'django' "$API_ROOT/pyproject.toml" "$API_ROOT/requirements.txt" 2>/dev/null && FRAMEWORK="Django"; } || true
+    { [ "$FRAMEWORK" = unknown ] && grep -qi 'flask' "$API_ROOT/pyproject.toml" "$API_ROOT/requirements.txt" 2>/dev/null && FRAMEWORK="Flask"; } || true
   elif [ -f package.json ]; then
     LANG="TypeScript/JavaScript"
     [ -f pnpm-lock.yaml ] && MANAGER="pnpm"; [ -f yarn.lock ] && MANAGER="yarn"
@@ -99,21 +116,6 @@ LANG="unknown"; MANAGER="unknown"; FRAMEWORK="unknown"
     grep -q 'gin-gonic/gin' go.mod && FRAMEWORK="Gin"
     grep -q 'labstack/echo' go.mod && FRAMEWORK="Echo"
     grep -q 'go-chi/chi' go.mod && FRAMEWORK="chi"
-  elif [ -f pyproject.toml ] || [ -f requirements.txt ]; then
-    LANG="Python"
-    [ -f poetry.lock ] && MANAGER="poetry"
-    # lockfile absent? read the manifest tables directly (a fresh scaffold has no lock)
-    if [ "$MANAGER" = unknown ] && [ -f pyproject.toml ]; then
-      grep -q '\[tool.poetry\]' pyproject.toml 2>/dev/null && MANAGER="poetry"
-      [ "$MANAGER" = unknown ] && grep -q '\[tool.pdm\]' pyproject.toml 2>/dev/null && MANAGER="pdm"
-      [ "$MANAGER" = unknown ] && [ -f uv.lock ] && MANAGER="uv"
-      [ "$MANAGER" = unknown ] && grep -q '\[tool.uv\]' pyproject.toml 2>/dev/null && MANAGER="uv"
-      [ "$MANAGER" = unknown ] && grep -q '^\[project\]' pyproject.toml 2>/dev/null && MANAGER="pip (PEP 621)"
-    fi
-    [ "$MANAGER" = unknown ] && [ -f requirements.txt ] && MANAGER="pip"
-    { grep -qi 'fastapi' pyproject.toml requirements.txt 2>/dev/null && FRAMEWORK="FastAPI"; } || true
-    { [ "$FRAMEWORK" = unknown ] && grep -qi 'django' pyproject.toml requirements.txt 2>/dev/null && FRAMEWORK="Django"; } || true
-    { [ "$FRAMEWORK" = unknown ] && grep -qi 'flask' pyproject.toml requirements.txt 2>/dev/null && FRAMEWORK="Flask"; } || true
   elif [ -f pom.xml ] || [ -f build.gradle ] || [ -f build.gradle.kts ]; then
     LANG="Java/Kotlin"
     if [ -f pom.xml ]; then MANAGER="maven"; else MANAGER="gradle"; fi
@@ -215,7 +217,7 @@ LANG="unknown"; MANAGER="unknown"; FRAMEWORK="unknown"
   echo
   for f in tsconfig.json tsconfig.base.json tsconfig.build.json nx.json jest.config.ts jest.config.js \
            vitest.config.ts vitest.config.mts vitest.config.js \
-           pyproject.toml setup.cfg pytest.ini go.mod pom.xml build.gradle \
+           "$API_ROOT/pyproject.toml" setup.cfg pytest.ini go.mod pom.xml build.gradle \
            .eslintrc.json eslint.config.mjs .oxlintrc.json .env.example Makefile docker-compose.yml \
            docker-compose.local.yml Cargo.toml rust-toolchain.toml rustfmt.toml clippy.toml; do
     [ -f "$f" ] && echo "- \`$f\`"
@@ -239,7 +241,7 @@ LANG="unknown"; MANAGER="unknown"; FRAMEWORK="unknown"
   echo "## 7. Run scripts / commands"
   echo
   echo '```'
-  if [ -f package.json ]; then
+  if [ -f package.json ] && [ "$LANG" != Python ]; then
     # extract "scripts" entries — root first, then each workspace child (monorepo)
     for m in package.json $(ls apps/*/package.json packages/*/package.json 2>/dev/null); do
       grep -q '"scripts"' "$m" || continue
@@ -247,10 +249,10 @@ LANG="unknown"; MANAGER="unknown"; FRAMEWORK="unknown"
       sed -n '/"scripts"[[:space:]]*:[[:space:]]*{/,/}/p' "$m" \
         | grep -E '".*":' | grep -v '"scripts"' | sed 's/^[[:space:]]*//; s/,$//' | head -40 || true
     done
-  elif [ -f Makefile ]; then
-    grep -E '^[a-zA-Z0-9_.-]+:' Makefile | sed 's/:.*//' | grep -v '^\.PHONY$' | head -40 || true
-  elif [ -f pyproject.toml ]; then
-    sed -n '/\[tool.poetry.scripts\]/,/^\[/p' pyproject.toml | grep '=' | head -40 || echo "# Python (no [tool.poetry.scripts]); use your runner: pytest | ruff check . | mypy ."
+  elif [ -f "$API_ROOT/Makefile" ]; then
+    grep -E '^[a-zA-Z0-9_.-]+:' "$API_ROOT/Makefile" | sed 's/:.*//' | grep -v '^\.PHONY$' | head -40 || true
+  elif [ -f "$API_ROOT/pyproject.toml" ]; then
+    sed -n '/\[tool.poetry.scripts\]/,/^\[/p' "$API_ROOT/pyproject.toml" | grep '=' | head -40 || echo "# Python (no [tool.poetry.scripts]); use your runner: pytest | ruff check . | mypy ."
   elif [ -f pom.xml ]; then
     echo "# Maven lifecycle (no named scripts): mvn compile | mvn test | mvn package | mvn spring-boot:run"
   elif [ -f build.gradle ] || [ -f build.gradle.kts ]; then
@@ -277,7 +279,6 @@ LANG="unknown"; MANAGER="unknown"; FRAMEWORK="unknown"
 # re-implements one — usually the one that already handles the edge case the ticket forgot.
 # `uses` counts files under the repo mentioning the symbol as a whole word, minus its own file.
 CAP_PRIM=60; CAP_SYM=12
-EXCL='--exclude-dir=node_modules --exclude-dir=.git --exclude-dir=dist --exclude-dir=build --exclude-dir=.venv --exclude-dir=venv --exclude-dir=target --exclude-dir=vendor --exclude-dir=__pycache__ --exclude-dir=coverage'
 {
   echo "## 8. Shared primitives (reuse before writing — SKILL.md §5.4 ladder)"
   echo
@@ -308,28 +309,50 @@ EXCL='--exclude-dir=node_modules --exclude-dir=.git --exclude-dir=dist --exclude
   else
     echo "| file | exported symbols (uses) |"
     echo "|------|-------------------------|"
-    printf '%s\n' "$FILES" | while IFS= read -r f; do
-      case "$f" in
-        *.ts)  syms="$(grep -oE '^export (default )?(abstract )?(class|function|const|interface|type|enum) +[A-Za-z_][A-Za-z0-9_]*' "$f" 2>/dev/null | awk '{print $NF}' || true)";;
-        *.py)  syms="$(grep -oE '^(class|def|async def) +[A-Za-z_][A-Za-z0-9_]*' "$f" 2>/dev/null | awk '{print $NF}' | grep -v '^_' || true)";;
-        *.go)  syms="$(grep -oE '^(func|type) +(\([^)]*\) +)?[A-Z][A-Za-z0-9_]*' "$f" 2>/dev/null | awk '{print $NF}' || true)";;
-        *.rs)  syms="$(grep -oE '^pub(\([a-z]+\))? +(async +)?(fn|struct|enum|trait|type|const|static) +[A-Za-z_][A-Za-z0-9_]*' "$f" 2>/dev/null | awk '{print $NF}' || true)";;
-        *)     syms="$(grep -oE '^(public|protected) +(abstract +)?(class|interface|enum|record) +[A-Za-z_][A-Za-z0-9_]*' "$f" 2>/dev/null | awk '{print $NF}' || true)";;
-      esac
-      [ -z "$syms" ] && continue
-      out=""; n=0
-      for sym in $syms; do
-        n=$((n+1))
-        if [ "$n" -gt "$CAP_SYM" ]; then out="$out, …"; break; fi
-        # shellcheck disable=SC2086
-        u="$(grep -rlw $EXCL --include='*.ts' --include='*.py' --include='*.go' --include='*.java' --include='*.kt' --include='*.rs' \
-              -- "$sym" $SRC_ROOTS 2>/dev/null | grep -vF -- "$f" | wc -l | tr -d ' ' || true)"
-        # || true: a symbol with no other call site makes grep -vF exit 1, and under pipefail that
-        # kills the whole snapshot at the first 0-use primitive — which is exactly the row we want
-        out="$out${out:+, }\`$sym\` ($u)"
+    # Send declarations first, then read each source file once for all symbol counts.
+    {
+      printf '%s\n' "$FILES" | while IFS= read -r f; do
+        case "$f" in
+          *.ts)  syms="$(grep -oE '^export (default )?(abstract )?(class|function|const|interface|type|enum) +[A-Za-z_][A-Za-z0-9_]*' "$f" 2>/dev/null | awk '{print $NF}' || true)";;
+          *.py)  syms="$(grep -oE '^(class|def|async def) +[A-Za-z_][A-Za-z0-9_]*' "$f" 2>/dev/null | awk '{print $NF}' | grep -v '^_' || true)";;
+          *.go)  syms="$(grep -oE '^(func|type) +(\([^)]*\) +)?[A-Z][A-Za-z0-9_]*' "$f" 2>/dev/null | awk '{print $NF}' || true)";;
+          *.rs)  syms="$(grep -oE '^pub(\([a-z]+\))? +(async +)?(fn|struct|enum|trait|type|const|static) +[A-Za-z_][A-Za-z0-9_]*' "$f" 2>/dev/null | awk '{print $NF}' || true)";;
+          *)     syms="$(grep -oE '^(public|protected) +(abstract +)?(class|interface|enum|record) +[A-Za-z_][A-Za-z0-9_]*' "$f" 2>/dev/null | awk '{print $NF}' || true)";;
+        esac
+        [ -z "$syms" ] && continue
+        printf '%s\t%s\n' "$f" "$(echo "$syms" | sed -n "1,$CAP_SYM p" | tr '\n' ' ')"
       done
-      echo "| \`${f#./}\` | $out |"
-    done
+      scan \( -name '*.ts' -o -name '*.py' -o -name '*.go' -o -name '*.java' -o -name '*.kt' -o -name '*.rs' \)
+    } | awk -F '\t' '
+      NF == 2 {
+        file[++n]=$1; names[n]=$2
+        count=split($2, symbols, " ")
+        for (i=1;i<=count;i++) wanted[symbols[i]]=1
+        next
+      }
+      {
+        path=$0
+        while ((getline line < path)>0) {
+          count=split(line, words, /[^a-zA-Z0-9_]+/)
+          for (i=1;i<=count;i++) {
+            s=words[i]
+            if ((s in wanted) && last[s]!=path) { uses[s]++; last[s]=path }
+          }
+        }
+        close(path)
+      }
+      END {
+        for (k=1;k<=n;k++) {
+          sub(/^[.]\//,"",file[k])
+          printf "| `%s` | ",file[k]
+          count=split(names[k], symbols, " ")
+          for (i=1;i<=count;i++) {
+            s=symbols[i]
+            printf "%s`%s` (%d)", (i==1 ? "" : ", "),s,(uses[s] ? uses[s]-1 : 0)
+          }
+          print " |"
+        }
+      }'
   fi
   echo
 } >> "$TMP"
@@ -358,13 +381,18 @@ PYD
                  for (const k of ["dependencies","devDependencies"]) console.log("- `"+process.argv[1]+"` "+k+": "+(Object.keys(p[k]||{}).sort().join(", ")||"(none)"))' "$m" 2>/dev/null || true
       fi
     done
-  elif [ -f pyproject.toml ]; then
+  fi
+  if [ -f "$API_ROOT/pyproject.toml" ]; then
     echo '```'
-    { sed -n '/^\[tool\.poetry\.dependencies\]/,/^\[/p' pyproject.toml; sed -n '/^dependencies *= *\[/,/\]/p' pyproject.toml; } \
-      | grep -vE '^\[|^\]|^dependencies|^python *=' | sed 's/^[[:space:]]*//; s/,$//' | grep -v '^$' | head -60 || true
+    awk '
+      /^\[/ {poetry=($0=="[tool.poetry.dependencies]"); deps=0; next}
+      /^dependencies *= *\[/ {deps=1}
+      deps || (poetry && !/^python *=/) {print}
+      /\]/ {deps=0}
+    ' "$API_ROOT/pyproject.toml" | head -60 || true
     echo '```'
-  elif [ -f requirements.txt ]; then
-    echo '```'; grep -vE '^\s*(#|$|-)' requirements.txt | head -60 || true; echo '```'
+  elif [ -f "$API_ROOT/requirements.txt" ]; then
+    echo '```'; grep -vE '^\s*(#|$|-)' "$API_ROOT/requirements.txt" | head -60 || true; echo '```'
   elif [ -f go.mod ]; then
     # direct requires only — `// indirect` lines are transitive and would flood the ladder's rung 4
     sed -n '/^require/,/^)/p' go.mod | grep -vE '^require|^\)|// indirect' | awk '{print "- `"$1"` "$2}' | head -60 || true
@@ -373,7 +401,7 @@ PYD
   elif [ -f build.gradle ] || [ -f build.gradle.kts ]; then
     grep -hE '^\s*(implementation|api|compileOnly|runtimeOnly|testImplementation)\b' build.gradle build.gradle.kts 2>/dev/null \
       | sed 's/^[[:space:]]*/- /' | head -60 || true
-  elif [ -z "$CARGO" ]; then
+  elif [ -z "$CARGO" ] && [ ! -f package.json ]; then
     echo "_no manifest recognised — list the dependencies by hand in Appendix A if the ladder needs them_"
   fi
   # the api crate plus its workspace members (the migration crate); keys only, from the three tables
@@ -391,5 +419,9 @@ PYD
   echo
 } >> "$TMP"
 
-mv "$TMP" "$OUTPUT"
-echo "✅ context written: $OUTPUT ($(wc -l < "$OUTPUT" | tr -d ' ') lines)"
+if [ "$#" -eq 1 ]; then
+  cat "$TMP"
+elif ! cmp -s "$TMP" "$OUTPUT"; then
+  mv "$TMP" "$OUTPUT"
+  echo "context written: $OUTPUT"
+fi

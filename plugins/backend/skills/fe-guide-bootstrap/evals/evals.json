@@ -10,7 +10,7 @@
       "expected_output": ".claude/skills/fe-guide/SKILL.md generated, base=develop, release=master, merge-commit picklist leading, diff scoped to apps/api and excluding apps/web.",
       "assertions": [
         { "text": "`.claude/skills/fe-guide/SKILL.md` exists and its frontmatter parses as YAML with `name: fe-guide`." },
-        { "text": "No `{{...}}` placeholder tokens remain anywhere in the generated file." },
+        { "text": "No upper-case `{{SLOT}}` placeholders remain anywhere in the generated file." },
         { "text": "No `.tpl` file landed in `.claude/skills/fe-guide/` — the entrypoint is `SKILL.md`, not `SKILL.md.tpl`. Scope the check to that directory only; a bootstrap copy installed elsewhere in the sandbox ships its own `.tpl` and would false-positive." },
         { "text": "The build-time placeholder table (the `BUILD-TIME ONLY` block) was deleted from the generated file." },
         { "text": "Base branch is `develop` and release branch is `master` throughout — no leftover `dev` or `main`." },
@@ -18,7 +18,7 @@
         { "text": "Running the generated merge-commit picklist command in the sandbox returns at least 2 rows, each with a branch name recoverable from the subject and a non-empty commit count." },
         { "text": "Diff scope names `apps/api` and the exclude list keeps `apps/web` out — a monorepo guide must not report the frontend's own commits." },
         { "text": "The FE-impact table names real NestJS paths that exist in the sandbox (controller/dto/guard/entity globs), not the template's generic wording." },
-        { "text": "The output section writes a timestamped HTML file into a directory (`<dir>/FE_GUIDE_YYYYMMDD-HHMM.html`), and instructs getting the stamp from `date` rather than from memory." },
+        { "text": "The output section writes a timestamped HTML file into a directory (`<dir>/FE_GUIDE_YYYYMMDD-HHMMSS.html`), and instructs getting the stamp from `date` rather than from memory." },
         { "text": "The HTML skeleton survived intact: self-contained, one inline `<style>`, no external CSS/font/script URLs, and plain `<table>`/`<h2>` markup rather than div-based layout." }
       ]
     },
@@ -29,7 +29,7 @@
       "sandbox": "Single-app FastAPI service (routers/, schemas/ with Pydantic, models/, alembic/). Trunk-based: only `main`, linear history, zero merge commits.",
       "expected_output": "Generated skill in FastAPI vocabulary, squash-style picklist leading, single-app diff scope, and the base-equals-release edge case handled coherently.",
       "assertions": [
-        { "text": "Generated; no `{{...}}` remain; frontmatter valid." },
+        { "text": "Generated; no upper-case `{{SLOT}}` placeholders remain; frontmatter valid." },
         { "text": "Merge style resolved to `squash`, so the plain-commit picklist leads rather than the merge-commit one." },
         { "text": "Running the generated merge-commit command in this sandbox returns 0 rows, and the skill's documented fallback rule (fewer than 2 rows) routes to the plain-commit list." },
         { "text": "Vocabulary is FastAPI/Python — router, Pydantic schema, dependency, alembic — with no NestJS/DTO/guard/TypeORM leakage." },

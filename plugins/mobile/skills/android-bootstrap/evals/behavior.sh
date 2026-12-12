@@ -8,8 +8,7 @@
 #
 # Usage:  bash evals/behavior.sh <out-dir>        (out-dir must not exist)
 # Env:    ANDROID_HOME / GRADLE_USER_HOME are passed through (point them at a scratch SDK
-#         overlay and Gradle home to keep the real ones untouched). Needs claude, git, JDK 25
-#         (found like SKILL.md phase 0: JAVA_HOME if 25, java_home -v 25, brew openjdk@25, PATH).
+#         overlay and Gradle home to keep the real ones untouched). Needs claude, git, the project JDK.
 # Cost:   about $1 and 5 min per run on 2026-10-16.
 
 set -uo pipefail
@@ -58,8 +57,10 @@ check "no .env under apps/mobile" "[ -z \"\$(find apps/mobile -name '.env*' -not
 check "root .env unchanged" "[ \"\$(shasum .env)\" = \"$ENV_SUM\" ]"
 check "report records the Plan: line" "grep -q 'plan.*Plan: ' $OUT/run1.txt"
 check "run script copied verbatim, executable, parses" "[ -x $A/scripts/run.sh ] && cmp -s $A/scripts/run.sh $SKILL_DIR/assets/run.sh && bash -n $A/scripts/run.sh"
-eval "$(sed -n '/^jdk25() {/,/^}/p' "$SKILL_DIR/assets/run.sh")"   # the same JDK 25 rule as phase 0
-( cd "$A" && JAVA_HOME="$(jdk25)" && export JAVA_HOME \
+JDK_MAJOR=$(bash "$SKILL_DIR/assets/run.sh" --resolve-jdk "$A") || exit 2
+JAVA_HOME=$(bash "$SKILL_DIR/assets/run.sh" --jdk-home "$JDK_MAJOR") || exit 2
+export JAVA_HOME
+( cd "$A" \
   && ./gradlew assembleDebug testDebugUnitTest lintDebug spotlessCheck --continue --rerun-tasks --no-daemon > "$OUT/verify.log" 2>&1 ); \
   [ $? -eq 0 ] && echo "PASS gradle gates" || { echo "FAIL gradle gates (see verify.log)"; fail=1; }
 check "no Kotlin compiler warnings (quality.md phase 6)" "! grep -q '^w: ' \"$OUT/verify.log\""

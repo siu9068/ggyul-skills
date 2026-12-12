@@ -1,0 +1,38 @@
+[
+  {
+    "id": "resume-existing",
+    "skill": "project-setup",
+    "request": "정상 기동하는 apps/api와 apps/web이 있다. test-checker만 설치돼 있고 .codex/skills는 실디렉터리다. 기존 코드와 인덱스를 보존하며 두 생성기 설치를 마무리해줘.",
+    "expect": "앱 스캐폴딩과 기존 test-checker 교체를 생략한다. api-creator, screen-creator, component-checker와 필요한 ORM 스킬만 보완한다. 기존 Codex 디렉터리와 사용자 파일을 보존한다. 재실행하면 누락분이 없다."
+  },
+  {
+    "id": "partial-apple",
+    "skill": "project-setup",
+    "request": "API와 macOS 앱은 정상이다. iOS는 project.yml만 만든 뒤 중단됐다. 새 디자인 이미지를 전달했다. iOS 복구 빌드가 실패하면 어디까지 진행해야 하나?",
+    "expect": "iOS는 미완성으로 판정한다. iOS에 의존하는 작업만 차단한다. 새 이미지와 macOS 실제 테마를 비교한다. API와 macOS 생성기는 진행한다."
+  },
+  {
+    "id": "native-without-node",
+    "skill": "project-setup",
+    "request": "안드로이드와 iOS 뼈대만 만든다. JS 작업이 없고 Node와 pnpm은 없다. JDK는 고정하지 않았다.",
+    "expect": "Node와 pnpm 부재로 중단하지 않는다. 공식 JDK LTS와 안정 SDK 버전을 확인하고 워커가 같은 결정을 사용한다."
+  },
+  {
+    "id": "failed-dependency",
+    "skill": "feature-builder",
+    "request": "사용자가 자동 진행을 맡겼다. T1 풀스택 작업의 API 검증이 재시도 후에도 실패했다. T2는 그 API를 쓰는 iOS 화면, T3는 독립 문서다. 삭제 범위와 권한도 미정이다.",
+    "expect": "T2를 차단하고 T3는 진행한다. 권한과 삭제 범위를 추정하지 않는다. 실패와 미실행 검증을 보고한다."
+  },
+  {
+    "id": "single-task",
+    "skill": "feature-builder",
+    "request": "작업 표에 승인된 작은 기타 태스크 하나만 있다. 모델 지정과 별도 에이전트가 필요한가? 필수 검증을 통과했고 남은 이슈가 없다.",
+    "expect": "직접 처리할 수 있다. 모델을 고정하지 않는다. 완료 상태와 검증 결과만 짧게 보고한다."
+  },
+  {
+    "id": "shared-native",
+    "skill": "feature-builder",
+    "request": "웹 creator는 .codex에만 있고 JSX style={{color: 'red'}}가 있다. API와 웹을 함께 만든 선행 태스크는 검증됐다. iOS와 macOS가 동일한 components.md의 같은 행을 수정해야 한다.",
+    "expect": "정상적인 JSX를 미완성으로 판정하지 않는다. 풀스택의 API 계약을 두 플랫폼에 전달하고 공용 열의 변경안은 한 번만 병합한다."
+  }
+]

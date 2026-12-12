@@ -41,9 +41,9 @@ keeps each interface honest and lets the OpenAPI docs separate cleanly.
 ```
 
 If the caller or user omits fields, ask only for what blocks generation: the
-domain name and which interfaces. Everything else has a safe default
-(`interfaces: ["admin","client"]`, no model, `exportContracts` = true only when
-`packages/contracts/` exists in the repo).
+domain name and any genuinely ambiguous interface choice. Use the requested subset, otherwise
+both interfaces. Default to no new model. Enable `exportContracts` when `packages/contracts/`
+and the root `codegen:api` script both exist.
 
 ## Outputs (contract)
 
@@ -73,7 +73,10 @@ review, which is a separate safety-gated step.
    clobbering existing files is not — stop and report what is already there.
 4. **Write the files** from the templates below for each requested interface.
 5. **Register** the generated routers in `app/router_groups.py` (see below).
-6. **Report** the output contract, flagging `migrationNeeded` when a model was written.
+6. When `exportContracts` is true, run `pnpm codegen:api` from the repo root after registration.
+   Verify the new paths in `packages/contracts/openapi.json` and `packages/contracts/src/api.d.ts`.
+   Report a missing generator or failed export as blocked. Never edit generated types by hand.
+7. **Report** the output contract, flagging `migrationNeeded` when a model was written.
 
 ## File layout produced
 
@@ -88,7 +91,7 @@ app/domains/<domain>/
 ├── client_router.py        # if "client"  → /api/v1/<domain>
 ├── client_service.py       # if "client"
 └── service.py              # (선택) only when genuinely non-trivial logic is shared
-tests/domains/<domain>/test_client_service.py   # seed unit test
+tests/domains/<domain>/test_client_service.py   # use test_admin_service.py for admin-only
 ```
 
 Services are **plain async functions**, not classes. FastAPI's dependency
@@ -248,7 +251,7 @@ select(User).options(selectinload(User.posts))
 
 ### Seed test — `tests/domains/<domain>/test_client_service.py`
 
-Seed exactly **one** test for the client service. A fresh domain that ships zero
+Seed one test for the client service, or the admin service for an admin-only domain. A fresh domain that ships zero
 tests forces every later tool (and every later human) to *guess* the project's test
 convention instead of *reading* it. This one test pins it: the shared rollback
 session fixture, a real row written through the session, and assertions on both the
@@ -299,7 +302,7 @@ domain name so two people adding domains in parallel get a clean merge.
 
 - `uv run mypy app` passes — every column is `Mapped[...]`, every response schema
   has `from_attributes=True`, every endpoint has a return annotation.
-- `uv run pytest tests/domains/<domain>` runs the seed test green.
+- `uv run pytest tests/domains/<domain>` runs the seed test for the requested interface green.
 - The router(s) appear in the correct shared array with imports added, and the new
   model is re-exported from `app/db/base.py`.
 - The output contract is reported, including `migrationNeeded`.

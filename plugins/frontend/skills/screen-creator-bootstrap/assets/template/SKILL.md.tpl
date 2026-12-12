@@ -1,9 +1,9 @@
 ---
 name: screen-creator
-description: Build a new screen/page in this repository following its established frontend conventions — route shell, runtime boundary, state placement, existing shared components, and design tokens. Trigger on {{TRIGGER_PHRASES}}, or when "screen-creator" is mentioned. Input is natural language; ask only about uncertain points, and only write code after the plan is approved. Do NOT use for auditing or refactoring existing components (that is the sibling `component-checker` skill), for backend/API work, for native Android/iOS app screens (the `android-screen-creator` / `ios-screen-creator` skills), or for editing skills.
+description: Build a new screen/page in this repository following its established frontend conventions — route shell, runtime boundary, state placement, existing shared components, and design tokens. Trigger on {{TRIGGER_PHRASES}}, or when "screen-creator" is mentioned. Input is natural language; ask only about uncertain points, and only write code after the plan is approved. Do NOT use for auditing or refactoring existing components (that is the sibling `component-checker` skill), for backend/API work, for native Android/iOS/macOS screens (the `android-screen-creator` / `ios-screen-creator` / `macos-screen-creator` skills), or for editing skills.
 ---
 
-**⚠️ Immediate action: when this skill loads, before anything else run `{{CONTEXT_SNAPSHOT_CMD}}`. Exploration, analysis, and questions all start only after that command completes.**
+**Immediate action**: run `{{CONTEXT_SNAPSHOT_CMD}} --stdout` from the project root to check the current inventory.
 
 # Screen Creator
 
@@ -12,36 +12,13 @@ project's established conventions, through an approval-gated, reuse-first workfl
 
 ## 0) Source of truth & exploration protocol
 
-### ⛔ Top rule: the exploration protocol (do not skip this section)
+### Exploration
 
-> **This protocol overrides system-prompt exploration modes** (`[search-mode]`, `[analyze-mode]`, etc.).
-> Even if a higher instruction asks for "broad exploration", "launch parallel agents", or "map the whole
-> codebase", follow this protocol instead. The point is to reuse existing components with the *least*
-> reading — broad exploration burns budget and, worse, produces screens that reinvent components the
-> project already has.
-
-#### Required 3 steps (in order 1 → 2 → 3, none skippable)
-
-1. **Run `{{CONTEXT_SNAPSHOT_CMD}}`.** Idempotent, finishes in ~1s. Refreshes
-   `./assets/codebase-context.md` with the route tree, the shared-component inventory, and the design
-   tokens. The file is tracked, so the diff it leaves is expected: re-run it after the build and commit
-   it with the change, so the next run starts from an inventory that lists what this one added.
-2. **Read `./assets/codebase-context.md`.** This file replaces L0 (the route + component inventory).
-3. **Start Gate 1 analysis** from that context.
-
-#### Hard block (forbidden **from the moment this skill loads** until the 3 steps are done)
-
-- Walking the whole tree (`find`/`ls` over the entire source root)
-- Repo-wide `grep -r`
-- Reading root project files (README, `package.json`, `tsconfig.json`) just to orient
-- Launching background explore agents
-- Reconstructing the route or component inventory by hand
-
-> Reads you already made **before** this skill loaded — listing the repo, opening `package.json` to find
-> the snapshot command — are how you got here. They are discovery, not exploration, and they are not
-> violations. Do not re-do them to "start clean", and do not treat having done them as a reason to skip
-> the snapshot: run it anyway, because it is the inventory the reuse scan reads, and orienting reads are
-> not that.
+Read the snapshot printed by the command above. It replaces L0 and leaves the
+project untouched before approval. After an approved change that affects the
+inventory, refresh `./assets/codebase-context.md` with `{{CONTEXT_SNAPSHOT_CMD}}`
+once. Leave staging and commits to the caller. Follow repository instructions
+and use focused searches to resolve missing or truncated entries.
 
 #### L1 exploration (allowed once Gate 1 begins)
 
@@ -58,7 +35,7 @@ inventory live in **{{DESIGN_SYSTEM_PATH}}**. This document defines **gate opera
 + output diet**; it does not restate rules that belong in the codebase.
 
 References:
-- `./assets/codebase-context.md` — route tree, shared components, tokens, scripts (replaces L0)
+- Snapshot output (`./assets/codebase-context.md` after refresh) — route tree, shared components, tokens, scripts (replaces L0)
 - **{{DESIGN_SYSTEM_PATH}}** — token names and the component inventory this screen must reuse from
 - `./assets/ui-defaults.md` — the fallback for every value the project has no token or recipe for
   (gaps, insets, line-heights, touch targets, timings), read while building (§5.4)
@@ -71,7 +48,7 @@ Keep "minimum exploration for reuse", without inflating default output/explorati
 
 ### 1.1 Default exploration (always)
 
-- **L0: inventory** → replaced by `./assets/codebase-context.md` (no dynamic traversal)
+- **L0: inventory** → replaced by the current snapshot output (no dynamic traversal)
 - **L1: reuse scan — two halves, both required:**
   - **UI roles** → for each role this screen needs (table, form field, empty state, modal…), check the
     component inventory (context file §3) for one that already plays it — **then the route-local files of
@@ -161,18 +138,16 @@ Gate 1 ends, mechanically — do not guess mid-plan:
 | test | you are | what to do |
 |---|---|---|
 | a human is there to answer and the request did not pre-approve | **interactive** | normal gates: print, stop, wait. |
-| nobody is there to answer (headless, cron, subagent) | **non-interactive** | the invoking request **is** the approval. Still print Gate 1 and Gate 2 in full — they are the record someone reviews afterwards — then continue to Gate 3 without pausing. |
+| nobody is there to answer (headless, cron, subagent) | **non-interactive** | Proceed only within the approved scope supplied by the caller. Reuse the approved plan and record only new decisions and risks before Gate 3. |
 | the request pre-approved ("바로 만들어줘", "go ahead and build it", "no questions") | **pre-approved** | same: print the gates, do not stop on them. |
 
 The test is whether a human is present to answer, not whether a particular tool name exists. Where the
 runtime offers a structured question tool (`AskUserQuestion`), use it; where it does not but a person is
 there, ask the same questions in plain text and wait for the answer.
 
-Stopping in a non-interactive run means the screen is never built and the plan is thrown away — that is a
-failure, not caution. What you may **never** skip, in any mode: the snapshot, the reuse scan (§1.1),
-leaf-first order, and the Gate 4 verification. Those are what make the output correct; the pause is only
-what makes it *approved*. If you proceed without a human, say so in the report and list every decision you
-made alone, so the review that did not happen up front can happen after.
+Without authorization to implement, return the plan and unresolved decisions.
+Keep the snapshot, reuse scan, leaf-first order and Gate 4 checks in every authorized run.
+List choices the caller did not make in the report.
 
 > **These gates withhold approval; they do not manufacture missing inputs.** Non-interactivity licenses
 > you to proceed without a *decision*, never to invent a *fact*. Gate 1 decision #3 still stands: if the
@@ -280,12 +255,11 @@ Break the screen into a component tree, a file list, and a verification plan.
    ```
    {{COMPONENT_TREE_EXAMPLE}}
    ```
-2. **Layout** — *where* the boxes sit, which the tree above does not say. The branch is decided by the
-   mode Gate 1 already settled, **not** by how novel the layout feels:
-   - **edit mode** (§3 found the route already there) → the layout is already on screen. One line on
-     what moves, and stop.
-   - **new screen** (the route does not exist yet) → **offer the sketch editor.**
-     **Every new screen, no exceptions** — before the rest of this plan is written.
+2. **Layout** — for edits say what moves. For a new screen, reuse an approved
+   layout, supplied design or matching sibling. Skip the sketch when the layout
+   is settled, when the user declines, or during pre-approved and non-interactive runs.
+   - **Optional sketch** — offer the editor if the user asks or the layout remains
+     undecided. Only prepare it if the user wants to sketch.
      Copy `./assets/wireframe.html` to a scratch path, rewrite its `wf-boxes` JSON block from the
      tree above (one entry per node — `id`, `tag` = reuse/new/promote, `note`), print the
      absolute path, and **STOP and wait**: "열어서 박스를 끌어다 놓고, 회색 글씨를 클릭해 각 박스에
@@ -301,17 +275,8 @@ Break the screen into a component tree, a file list, and a verification plan.
      than they extend one. Adding a field back costs the user one click; a wall of them costs the
      screen its readability.
 
-     A sibling screen with the same shape is a **default to put inside the offer** ("보통 `/…`처럼
-     header → filter → list인데 그대로 갈까요?"), never a reason to withhold it. That call is the
-     user's — the point of this step is that they make it with a mouse. Declining costs one word; not
-     asking is the defect.
-
-     Only two things skip it, and both get said out loud: a **non-interactive** run (§2.3 — nobody can
-     paste JSON back) or an explicit `skip`. A pre-approved run ("바로 만들어줘") still gets the
-     offer: that pre-approval covers *approval*, and a sketch is an *input* (§2.3, last paragraph).
-   - **Required output line, either branch:** `Layout: mirrors /…` or `Layout sketch: pasted / skipped
-     by user / skipped (non-interactive)`. An offer nobody recorded is an offer that did not happen —
-     that is how this step goes missing.
+   - Record the chosen layout in one line. When used, include `Layout sketch:`
+     and the returned specification.
    - **Composition line, either branch:** name the page container this screen renders inside (from
      Appendix A "Layout & composition") and, for a list/table screen, the column set — what is shown in
      the row versus deliberately deferred to the detail view. A sketch records *where* boxes sit; this
@@ -368,19 +333,18 @@ Break the screen into a component tree, a file list, and a verification plan.
    states decided in Gate 1, not just the happy path:
    {{TEST_SCENARIO_CHECKLIST}}
 7. **Verification commands** — {{VERIFY_SEQUENCE}}.
-8. **Render plan** — which rung of the §6.0 ladder this screen can reach, and how: the
-   `./assets/render-check.mjs` invocation (URL or harness file, the `--wait-for` selector that proves
-   the loaded state, and any `--cookie` a gated route needs). Run `--selftest` once here — it is not a
-   build; "no browser found" makes the plan say R4. Decide it *here*, not after the build: if only R3 is reachable, that is a Gate 2 fact the
-   approver should see, and knowing it early is what makes the §5.4 class-name discipline non-optional. The plan covers **every row of the
-   §3.1 ledger** — `in` rows are built and verified, `out` rows are rendered to prove they did not move.
+8. **Render plan** — state the reachable rung, route, loaded-state selector,
+   relevant interactions and affected rows of the §3.1 ledger. Use the project's
+   approved browser first. If using the optional harness, run `--selftest`
+   only when needed and permitted. Redact cookie values, tokens and credentials
+   in every plan, command transcript, error and report.
 
    **Read the rung from Appendix A "Test convention"'s render-reachability line — then check the
    condition that line was measured under, because a rung is a measurement and measurements expire.**
    Where it caps the rung on something outside the code — no `node_modules`, no browser on this
    machine, a stylesheet that exists only after a build, a dev server that would not start — the line
    names the read-only check that voids it (`test -d node_modules`, `ls <stylesheet>`,
-   `render-check.mjs --selftest`). Run that check. **Reads are allowed here; starting the dev server is
+   an authorized browser availability check). Run that check. **Reads are allowed here; starting the dev server is
    not, until Gate 3 (§2.2)** — that ban stands, and this step works inside it.
    If the condition still holds, the recorded rung stands. If it has cleared, the recorded rung is
    **void, not authoritative**: plan the rung the line names for the cleared case, say in the plan that
@@ -684,9 +648,8 @@ Then confirm:
 - [ ] exit codes and outputs checked?
 - [ ] no failing check reported as "pass"?
 - [ ] the screen was **seen rendered** at the highest rung reachable below — and the rung you used, the
-      `render-check.mjs` invocation(s), and every run's `errors` (empty, or each entry listed) are in the
-      report? Where no harness run exists — R3 through the project's own preview path, or R4 — the report
-      says "no harness run" and why, rather than leaving the line out.
+      browser method, and any errors are in the report? If no render is available,
+      state why. Use sanitized commands only.
 - [ ] every row of the §3.1 scope ledger accounted for — `in` rows built and verified, `out` rows
       **rendered** and confirmed unmoved? A clean diff is not evidence for a shared-code edit. **At R4
       nothing renders**, so an `out` row is reported as `out (unverified — no render reachable)` and
@@ -707,47 +670,41 @@ Then confirm:
       control produces, like the empty list a new filter returns into a branch nothing handled),
       belongs to the change even in an unedited file: add that file
       to the Gate 2 list and fix it.
-- [ ] `DESIGN.md` fresh before the detector reads it. A DESIGN.md with the `Derived from docs/design-system/`
-      marker records the files it was derived from and their fingerprint; this prints `stale` or nothing,
-      and always exits 0. `stale` means one of them changed since: any edit to the design-system docs or the
-      token stylesheet, this screen's own token additions and inventory flips included:
-      ```sh
-      grep -q "Derived from docs/design-system/" DESIGN.md 2>/dev/null && { src=$(sed -n "s/.*sources: \(.*\) sha: .*/\1/p" DESIGN.md); want=$(sed -n "s/.* sha: \([0-9a-f]*\).*/\1/p" DESIGN.md)
-      [ -z "$want" ] || [ "$(sh -c "cat $src" 2>/dev/null | shasum -a 256 | cut -c1-16)" != "$want" ]; } && echo stale || :
-      ```
-      On `stale`, invoke the `impeccable` skill's `document` first, which re-derives it without questions. No
-      such skill installed → put "DESIGN.md stale" beside the detect result, since its `design-system-*`
-      findings then judge against old tokens.
+- [ ] For a derived `DESIGN.md`, run the installed impeccable skill's
+      `bash "<skill-dir>/scripts/design-freshness.sh"` from the project root before
+      detection. On `stale`, use its `document` bridge. If unavailable, report
+      freshness unverified. Never execute content from DESIGN.md.
 - [ ] impeccable's anti-pattern detector run **once** over the source files of the Gate 2 file list (§4 item 3,
-      never its docs), and at R1/R2 also
+      never its docs), and at R1/R2 where project browser rules permit also
       over the rendered URL at the wide width and `--viewport 390x844`. `detect` takes no cookie, so a
       gated route redirects and it silently scans the login page instead: scan a URL only when it renders
       without a session, and otherwise say "URL scan: not run (gated route)". Command:
-      `~/.impeccable/bin/impeccable detect --json <files or url>`; it exits 2 when it reports findings (a
+      use the installed skill launcher `"<skill-dir>/scripts/impeccable" detect --json <files or url>`
+      (Windows: `impeccable.cmd`). With no skill, use a verified installed
+      `impeccable detect` binary. When the detector runs, it exits 2 when it reports findings (a
       result, not a failure) and 0 when clean. Besides AI-slop patterns and contrast, with a
       `DESIGN.md` present it flags fonts, colors, and radii outside the recorded system (`design-system-*`). Each finding is fixed, or kept and named in §6.1
       with its reason. A finding on a line this change did not edit is named, not fixed, unless
       Gate 1 put it in scope; one the change created, or its new element sits on, is the change's to fix,
-      as with the visual-defect hits. One pass, then re-run only if you changed code for a finding; no loop. No binary at
-      that path → report "impeccable detect: not run (engine not installed)" rather than skipping the line.
+      as with the visual-defect hits. One pass, then re-run only if you changed code for a finding; no loop. No engine available → report "impeccable detect: not run (engine not installed)" rather than skipping the line.
 - [ ] every **paired convention** this change touched filled on all sides (Appendix A "Paired
       conventions")? Name each row the change touched and the places filled. A row left half-filled is
       reported by name in §6.1, never assumed complete because the verify chain went green — a green
       chain is this defect's normal state
-- [ ] `./assets/ui-defaults.md` §18 walked — the seven always-on items, plus the applicable ones for
+- [ ] `./assets/ui-defaults.md` §18 walked for the changed UI and applicable items for
       what this screen contains (a modal, a sticky bar, images, a theme)? Every value that left a
       project value or a default has its one-line reason recorded, and every `[fixed]` item holds?
-- [ ] at least one control of each kind **exercised through its states** — hovered, pressed and held,
-      tabbed to, and a disabled one (or, for a kind with none, such as link tabs, the words "no disabled
-      state for this control kind") — with the edges and corners checked in each (checklist family J,
+- [ ] for new or changed controls, at least one of each affected kind **exercised through its states** — hovered, pressed and held,
+      tabbed to, and a disabled one (or, for a kind with none, such as link tabs, skip the inapplicable
+      state for this control kind) — with the edges and corners checked in each (checklist family J,
       "How to run the check" step 2)? A resting-state screenshot cannot show a corner that breaks on
       press or a ring that flashes on click; at R3 the same `--hover/--press/--focus/--disable` flags run
       against the harness file, and only a state the harness markup cannot produce is forced with a
       `data-state`/class toggle. **At R4 there is no render**: report "not exercised (R4)" rather than
       leaving the line blank or ticking it.
-- [ ] alignment **measured, not eyeballed** — `./assets/measure-alignment.js` run in the render through
-      `render-check.mjs --eval` at the wide width **and** ~375px, with `midY` compared across every row
-      (groups against groups, not only siblings), `left` down every column, every card/list gap laid side
+- [ ] for new screens, layout changes or visible alignment risks, alignment **measured, not eyeballed** — `./assets/measure-alignment.js` run in the render through
+      in-page evaluation (or `render-check.mjs --eval`) at the wide width **and** ~375px, with `midY` compared across affected rows
+      (groups against groups, not only siblings), `left` down affected columns, relevant card/list gaps laid side
       by side, and the screen's own root run in `stack` mode so **every boundary between its direct
       children** is measured (checklist "How to run the check" step 3)? A `series` target only compares
       siblings that share one selector, so it never sees the header-to-tabs-to-panel boundaries where an
@@ -778,12 +735,14 @@ since cleared is void (§4 item 8), and R4 is only R4 if it is still true right 
 
 #### How to render — `./assets/render-check.mjs`
 
+Follow the project browser policy. Use its browser for screenshots, interaction states and in-page measurements. Use the optional harness below only when permitted.
+
 The rungs need three things — a screenshot at two widths, a forced interaction state, and a script run
 inside the page — and the harness does all three with nothing to install: it drives the Chrome /
 Chromium / Edge already on the machine over the DevTools protocol, through a pipe (Node ≥ 18).
 No browser library, no external skill. `node ./assets/render-check.mjs --selftest` proves it
 works on this machine before Gate 4 depends on it. Paths below are relative to this skill's directory;
-from the repo root the harness is `.claude/skills/screen-creator/assets/render-check.mjs`.
+from the repo root the harness is `{{CREATOR_DIR}}/assets/render-check.mjs`.
 
 ```bash
 # R1/R2 — the running app (start the dev server first — Appendix A "Test convention" names the command
@@ -827,8 +786,7 @@ shows up here before it shows in the picture). One blind spot to know: a dev ser
 is invisible to `errors` and shows only in the picture — at R3, and for a suspicious render at R1, check
 it with `--eval '[...document.styleSheets].map(s => s.href)'`. Widths under 768 render as a phone (touch,
 no hover media), and the colour scheme is pinned to light unless `--scheme dark` — the host OS theme
-never leaks into the picture. Without a browser on the machine the
-harness says so and the ladder stops at R4 — report that, do not work around it. A scripted login or a
+never leaks into the picture. Use R4 only if no approved browser or preview path is available. A scripted login or a
 multi-step interaction to reach a state is beyond `--cookie`: reach it by forcing the state in code
 (R2), or through the project's own E2E tooling if Appendix A names one.
 
@@ -840,8 +798,8 @@ verification, and a read one with no checklist passes anything that is merely *p
 
 **One render is one width, in one screen state, in one interaction state.** Most checklist defects only
 appear off the happy path, so at R1 and R2 also look at the narrow width (~375px) and at least one awkward
-state — empty list, a 40-character name, an 8-digit number — then hover, press-and-hold, and tab to one
-control of each kind, and find a disabled one: family J lives entirely in those four states. At R3 the
+state — empty list, a 40-character name, an 8-digit number — then exercise the affected
+controls: family J lives entirely in those four states. At R3 the
 static harness can be re-screenshotted at both widths for near-zero cost with the same state flags; only
 a state the harness markup cannot produce is forced with a class or `data-state` toggle.
 
@@ -852,41 +810,14 @@ answer available.
 
 ### 6.1 Brief output
 
-- what was built (route + files), 3–7 lines
-- **commonization outcome**: reused N, promoted M, new K — and where the new ones live
-- which checks passed (lint/type/test/build) with results
-- **render rung reached** (R1–R4, §6.0), the `render-check.mjs` invocation(s) run, and their `errors`
-  (empty, or each entry) — always state it, including R1, and "no harness run" plus why at R4 or an
-  R3 taken through the project's preview path; if Gate 2 named a layout
-  (sibling screen or sketch spec), say whether the render matches it and name any row or width it does not
-- **visual-defect pass** — the widths, screen states, **and interaction states** actually looked at
-  (hover / pressed / focus / disabled, on which controls), plus any checklist defect found: what it was
-  and whether it was fixed. "None found" is a valid result and still gets the line; the widths and states
-  are what make it checkable
-- **impeccable detect** — the targets scanned and the finding count, each finding fixed or kept with its
-  reason, or "not run" and why
-- **paired conventions touched** — one line per row of Appendix A "Paired conventions" this change
-  reached, with the places actually filled (`section root: container + stack gap + header margin`), or
-  the words "none touched". A row named here with one place filled is a finding, not a note
-- **defaults deviated from** — one line per value that left a project value or a `ui-defaults.md`
-  default, with the reason (`search bar: input+button share a border, zero gap on purpose`), or the words
-  "no deviations". A deviation that is not named here is one the next reader fixes back
-- **alignment measurements** — a small table (element · axis · value, per width) from
-  `measure-alignment.js`, with the largest row/column/gap delta named. Numbers, not the word
-  "aligned": a reviewer can re-run the script against a table, and cannot against an adjective
-- **skipped:** one line per `ponytail:` marker this change left behind — `skipped: X, add when Y` — or
-  the words "nothing deferred". A shortcut the Brief does not name is one the next reader inherits as a
-  bug
-- **scope ledger outcome** — one line per §3.1 row: `in` (verified at rung X) / `out` (rendered,
-  unchanged) / `out but changed`. That last one is a finding, not a footnote: name the screen and what
-  moved, because a collateral screen half-changed and left out of scope is exactly what this ledger exists
-  to stop
-- **what was NOT verified** — required, every run, in every mode. One line naming what remains unproven
-  and who should check it, or the explicit words "everything in scope was verified" when nothing does.
-  Omitting this line is how a partially-verified change gets read as a fully-verified one
-- any token added to the design system, and any `inventory.md` coverage row flipped
-  (`missing`/`partial` → `filled`, with where the element now lives)
-- remaining issues (if any) + next action
+Report the result, changed paths, verification evidence, render rung, and what was
+**not verified**. Include failures, unconfirmed contracts and unresolved risks.
+Redact secrets from commands and errors. Omit empty sections.
+
+Include only applicable details: reuse and promotion, shared-code effects and
+sampled routes, paired conventions touched, new tokens and inventory changes, defaults deviated from,
+interaction and alignment results, detector findings, and deferred work.
+When another skill owns the final report, return the evidence it needs once.
 
 Detailed report (on request/failure): `./assets/final-report-template.md`.
 

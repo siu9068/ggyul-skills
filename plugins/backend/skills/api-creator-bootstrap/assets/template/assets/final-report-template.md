@@ -22,7 +22,7 @@
 | **Error/Exception** | ✅ | [custom errors] |
 | **Unit tests** | ✅ | [files, cases] |
 | **API docs** | ✅ | [if applicable] |
-| **Schema change** | ✅ / N/A | `no schema change` or the generated migration filename |
+| **Schema change** | ✅ / N/A | outcome under SKILL.md §5.3, including any pending review |
 
 ## 2. Coverage report
 
@@ -36,11 +36,7 @@
 
 | Check | Command | Result |
 |-------|---------|--------|
-| **Lint** | (project lint) | ✅ |
-| **Type check** | (project type check) | ✅ |
-| **Unit tests** | (project test) | ✅ |
-| **Smoke** | (if any) | ✅ / N/A |
-| **Build** | (project build) | ✅ |
+| [each applicable §5.3 check] | [actual command] | [result] |
 
 ### Architecture-rule checks
 
@@ -58,22 +54,13 @@
 | # | Item | Cause | Fix plan |
 |---|------|-------|----------|
 
-## 5. Deferred shortcuts (`ponytail:` markers — SKILL.md §5.4)
-
-| Where | What was simplified | Ceiling | Upgrade when |
-|-------|---------------------|---------|--------------|
-| … | | | |
-
-"nothing deferred" is a valid row. A marker with no upgrade trigger is listed here as `no-trigger` — it
-is the one that rots.
-
-## 6. Files created
+## 5. Files created
 
 ```
 [tree of generated files incl. test files]
 ```
 
-## 7. Conclusion
+## 6. Conclusion
 
 | Item | Result |
 |------|--------|

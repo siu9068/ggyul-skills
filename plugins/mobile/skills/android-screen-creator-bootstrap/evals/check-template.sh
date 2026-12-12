@@ -73,6 +73,15 @@ print("\n".join("      " + h for h in hits[:10])); sys.exit(1 if hits else 0)
 PY
 check $? "no middot, arrow or em dash anywhere in the skill (house style)"
 
+for doc in "$SK" "$CC"; do
+  grep -q 'SNAPSHOT_OUT=' "$doc"
+  check $? "pre-approval snapshot uses a temporary output in $(basename "$(dirname "$doc")")"
+done
+[ "$(cat "$SK" "$CC" | grep -oF '{{VERIFY_SEQUENCE}}' | wc -l)" -eq 1 ] && grep -q 'Gate 2 item 7' "$CC"
+check $? "one verification sequence shared by the creator and checker"
+has 'return proposed edits' "$SK" && has 'appearance or interaction' "$SK"
+check $? "parallel workers return doc changes and render only affected callers"
+
 # --- slots and vocabulary -----------------------------------------------------------------
 python3 - "$SK" "$CC" "$GG" <<'PY'
 import re, sys
@@ -125,7 +134,7 @@ for needle in 'Scope ledger' 'clean `git diff`' 'leaf-first' 'The ladder before 
               'stringResource' '@PreviewLightDark' '@PreviewFontScale' 'Paired conventions' \
               'Root cause before any fix' 'No output, no claim' 'scan-drift.sh' 'inventory.md' 'full pill' \
               'only when Appendix A says the theme defines extra roles' 'mkdir -p build' 'Never run' \
-              'The one allowed write is the snapshot' 'Every error code the contract lists is an expected state' \
+              'temporary snapshot from step 0' 'Every error code the contract lists is an expected state' \
               'carries the code (`Error(code: Int?)`)' 'only for a decoding failure (`SerializationException`)' \
               'unknown fallback' 'JSON example' 'as `Double`' 'nullability `assumed` non-null' \
               'list each ambiguity as blocked' 'on Navigation 3' 'on Navigation 2' \

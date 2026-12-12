@@ -27,8 +27,7 @@ Copy it verbatim and change one line: `Scope` is `apps/api/` in the monorepo and
 <!-- fastapi-api:start -->
 ## API conventions (FastAPI, SQLAlchemy 2.0 async + Alembic)
 
-Scope: `apps/api/`. Paths below are relative to it. Add a domain with the
-`fastapi-domain-module` skill and a schema change with `fastapi-migration`.
+Scope: `apps/api/`. Paths below are relative to it. For new domains, use the repo’s `api-creator` if installed. Otherwise use `fastapi-domain-module` for scaffolding. Follow `fastapi-migration` for schema changes.
 
 ### Verify before calling a change done
 

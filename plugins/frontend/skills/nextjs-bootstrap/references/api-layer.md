@@ -75,7 +75,7 @@ export const API_BASE_URL =
 export interface ApiRequestOptions {
   signal?: AbortSignal;
   headers?: Record<string, string>;
-  /** the refresh call itself must not trigger another refresh */
+  /** Public endpoints such as login must not refresh and retry on a 401. */
   skipAuthRetry?: boolean;
 }
 
@@ -254,6 +254,9 @@ CORS), then notify the API with the file key. Bytes never transit the API server
 
 ## Session bootstrap gate (§8.2)
 
+For a bare skeleton, skip the SessionGate and layout wrapper below. Render the shell
+directly on `/`. Enable the gate together with the login route.
+
 The access token is memory-only, so every reload starts logged-out-looking.
 Branching to "unauthenticated" on the first render would bounce a logged-in
 user to `/login` on every refresh. Instead, attempt one silent refresh and hold
@@ -398,12 +401,12 @@ tracked-able.
   start a refresh.
 - `apiFetch` passes `credentials: "include"`, and `setSession` sets `bootstrapped`
   (state.md) — phase 9's tests pin both.
-- `(app)` renders nothing until `bootstrapped` is true.
+- With the auth seed, `(app)` renders nothing until `bootstrapped` is true. A bare skeleton renders `/` without a login redirect.
 - A **repo-root** `.env.example` exists, carries the `WEB_PORT` / `NEXT_PUBLIC_*`
   block, and is not gitignored (`git check-ignore -q <repo root>/.env.example`
   exits 1). No `apps/web/.env*` exists at all — not `.env.local`, not `.env.example`.
 - The example contains no bare `PORT` (or `HOST`/`SECRET`/`DEBUG`).
 - In monorepo mode, `next.config.ts` loads the root `.env` (build-config.md) —
   check by running `pnpm --filter web dev` with a changed
-  `NEXT_PUBLIC_API_BASE_URL` and confirming the app calls the new host.
+  `NEXT_PUBLIC_API_BASE_URL` and confirming the client uses the new host. With no seeded request, inspect the resolved client config instead.
 - `pnpm --filter web typecheck` exits 0.

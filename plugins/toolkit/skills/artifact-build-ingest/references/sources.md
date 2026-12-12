@@ -106,7 +106,8 @@ Figma의 프레임 안 텍스트 노드는 화면 글자다. 프레임 밖, 스�
     "backend": {"value": true, "evidence": "PRD: 랭킹은 그룹 간 공유된다"},
     "web": {"value": false, "evidence": "..."},
     "android": {"value": true, "evidence": "..."},
-    "ios": {"value": true, "evidence": "..."}
+    "ios": {"value": true, "evidence": "..."},
+    "macos": {"value": null, "evidence": null}
   },
   "app": {"name": "...", "evidence": "..."}
 }

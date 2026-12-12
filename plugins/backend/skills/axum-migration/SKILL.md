@@ -75,8 +75,8 @@ every API field that disappears, because that is a contract change for the API's
 cargo run -p migration -- status
 ```
 
-- Postgres must be reachable (`docker compose up -d db`, or any Postgres `.env` points at). If it
-  is not, stop and report. `missing environment variables: DB_HOST, ...` means `.env` is absent.
+- Confirm that `DB_HOST`, `DB_PORT` and `DB_NAME` identify this project's local development
+  database. Stop on an unknown target or unreachable instance before making any changes.
 - `Migration file of version '...' is missing, this migration has been applied but its file is
   missing` means the database holds another project's schema (often a reused compose volume). Stop
   and report.
@@ -212,35 +212,38 @@ Any hit means `verdict: "needs-review"`. No hit means `verdict: "safe"`: go to s
 
 ### 6. Evidence for needs-review (scratch database, never the dev database)
 
-Show the real SQL and what `down` does to data, on a throwaway database `<DB_NAME>_review`.
-Run the block in one shell: it needs `.env` loaded, `$N` from step 3, and `K`, the
-migrations before yours. In the monorepo, source `../../.env` instead.
+Use the confirmed local cluster and one new scratch database. Read the resolved DB settings
+without sourcing the shared `.env` as shell code. Set `N` from step 3 and substitute the
+actual table and seed statement below. Capture the row before `up` and after `down`.
+For a table drop, check absence after `up` instead of querying a missing table.
 
 ```bash
-set -a; . ./.env; set +a
-K=$(( $(grep -c 'Box::new(' migration/src/lib.rs) - 1 ))
-docker compose exec -T db psql -U "$DB_USER" -d postgres -c "CREATE DATABASE ${DB_NAME}_review"
-DB_NAME=${DB_NAME}_review cargo run -p migration -- up -n $K
-# seed one realistic row with a value in every column the up touches; the table and columns are
-# this migration's, e.g. INSERT INTO coupon (code, discount_percent) VALUES ('KEEP', 30)
-docker compose exec -T db psql -U "$DB_USER" -d ${DB_NAME}_review \
-  -c "INSERT INTO <table> (<columns>) VALUES (<values>)"
-DB_NAME=${DB_NAME}_review cargo run -p migration -- -v up 2>&1 \
-  | sed -n "/Applying migration '$N'/,\$p" | grep -o 'db.statement=.*rows_affected'
-docker compose exec -T db psql -U "$DB_USER" -d ${DB_NAME}_review -c "SELECT * FROM coupon"
-DB_NAME=${DB_NAME}_review cargo run -p migration -- down
-docker compose exec -T db psql -U "$DB_USER" -d ${DB_NAME}_review -c "SELECT * FROM coupon"
-docker compose exec -T db psql -U "$DB_USER" -d postgres -c "DROP DATABASE ${DB_NAME}_review"
+(
+  set -euo pipefail
+  review="migration_review_$$_$RANDOM"
+  K=$(( $(grep -c 'Box::new(' migration/src/lib.rs) - 1 ))
+  review_psql() { docker compose exec -T db psql -v ON_ERROR_STOP=1 -U "$DB_USER" "$@"; }
+  review_psql -d postgres -c "CREATE DATABASE $review"
+  trap 'review_psql -d postgres -c "DROP DATABASE $review"' EXIT
+  export DB_NAME="$review"
+  if [ "$K" -gt 0 ]; then cargo run -p migration -- up -n "$K"; fi
+  review_psql -d "$review" -c 'INSERT INTO "<table>" (<columns>) VALUES (<values>)'
+  review_psql -d "$review" -c 'SELECT * FROM "<table>"'
+  cargo run -p migration -- -v up
+  cargo run -p migration -- down
+  review_psql -d "$review" -c 'SELECT * FROM "<table>"'
+)
 ```
 
-Without Docker, run the same `psql` commands with `-h "$DB_HOST" -p "$DB_PORT"`.
+Use the same cluster for both clients. For a local non-Docker instance replace
+`docker compose exec -T db psql` with `psql -h "$DB_HOST" -p "$DB_PORT"`.
 
 A table whose name is a Postgres reserved word (`user`, `order`, `group`) must be double-quoted in
 every hand-written SQL line: `SELECT * FROM "user"`, `\d "user"`. The SeaORM schema builder in
 `up`/`down` quotes for you; raw `psql -c` and `execute_unprepared` do not. Unquoted, `INSERT INTO user` is a syntax error and, worse,
 `SELECT * FROM user` succeeds and returns the current role name instead of the table (measured
 on postgres:16, 2026-11-30).
-Always drop the review database, also when a step failed.
+Install cleanup only after creation succeeds. Never drop a pre-existing database.
 
 Put each statement your migration printed into `destructiveOps`, unescaped, e.g.
 `ALTER TABLE "coupon" DROP COLUMN "memo"`. Skip the `seaql_migrations` insert and the empty
@@ -253,9 +256,8 @@ Then run step 8's static checks and `cargo test`. They never touch the dev datab
 
 ### 7. Decide and apply
 
-- `safe`: apply to the dev database and run the round trip (step 8).
-- The caller owns applying migrations (an orchestrator such as feature-builder said not to run
-  them): do not touch the dev database for either verdict. Skip the dev round trip in step 8,
+- `safe` with explicit authorization for a local round trip and no caller managing it: run step 8.
+- The caller owns applying migrations (e.g. feature-builder), or the round trip is not authorized: do not touch the dev database for either verdict. Skip the dev round trip in step 8,
   still run its "Always" block (`cargo test` migrates every test schema itself, so it proves the
   migration against the entity without the dev DB), and report `applied: false` next to the
   contract so the caller knows the apply is still its job.

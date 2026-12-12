@@ -15,7 +15,7 @@
 #         overlay and Gradle home, see android-screen-creator-bootstrap/evals/behavior.sh). DEVELOPER_DIR
 #         defaults to /Applications/Xcode.app. E2E_BUDGET1 / E2E_BUDGET2 cap each run (--max-budget-usd).
 #         E2E_RUNS=1 stops after run 1 and its checks.
-# Needs:  claude, docker with the daemon up, node + corepack, JDK 17+, Xcode 26+ with an iOS simulator
+# Needs:  claude, docker with the daemon up, node + corepack, project JDK, Xcode 26+ with an iOS simulator
 #         runtime, xcodegen. pnpm 11 is pinned through a scratch COREPACK_HOME, because the machine's
 #         corepack lastKnownGood may be older and nestjs-bootstrap needs 11.
 
@@ -24,7 +24,9 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 [ -e "${1:?usage: e2e.sh <out-dir>}" ] && { echo "$1 exists" >&2; exit 2; }
 docker info >/dev/null 2>&1 || { echo "docker daemon is not up" >&2; exit 2; }
 mkdir -p "$1/box" && OUT="$(cd "$1" && pwd)"; BOX="$OUT/box"; L="$OUT/logs"; mkdir -p "$L"
-export JAVA_HOME="${JAVA_HOME:-$(/usr/libexec/java_home -v 21 2>/dev/null)}"
+JDK_MAJOR=$(bash "$REPO/plugins/mobile/skills/android-bootstrap/assets/run.sh" --resolve-jdk "$BOX/apps/mobile/android") || exit 2
+JAVA_HOME=$(bash "$REPO/plugins/mobile/skills/android-bootstrap/assets/run.sh" --jdk-home "$JDK_MAJOR") || exit 2
+export JAVA_HOME
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 [ -n "${ANDROID_HOME:-}" ] && export ANDROID_HOME
 [ -n "${GRADLE_USER_HOME:-}" ] && export GRADLE_USER_HOME

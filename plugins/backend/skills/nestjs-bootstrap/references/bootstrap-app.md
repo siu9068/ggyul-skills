@@ -67,9 +67,7 @@ void bootstrap();   // `void`, not bare: oxlint no-floating-promises is an error
 
 > **Boot log on Nest 12 is clean.** The Nest 11 `LegacyRouteConverter: Unsupported route
 > path "/api/*"` warning is gone; the only pre-pino noise in `node dist/main.js` is dotenv's
-> one-line `injected env (N) from .env` banner. (`nest build`/`nest start` additionally
-> print `No files matched the asset pattern "**/*.hbs"` — that is nest-cli.json's asset glob
-> on a tree with no templates yet, CLI output, not the app.) Anything else at startup is a
+> one-line `injected env (N) from .env` banner. Anything else at startup is a
 > real finding.
 
 Key consequences of `strategy: 'excludeAll'`: only `@Expose()` fields go out, and

@@ -21,7 +21,7 @@
 | **Request** | … |
 | **Response** | … |
 | **Errors** | … |
-| **Schema change** | none / new table / new column → migration produced per SKILL.md §5.3 |
+| **Schema change** | describe the change and apply the policy in SKILL.md §5.3 |
 | **New dependency** | none / `<package>` — the ladder rung it failed (SKILL.md §5.4) |
 | **Reused primitives** | the §8 primitives / base-class methods this endpoint composes with, by name |
 
@@ -56,24 +56,8 @@ cannot fail when the logic breaks is not written (SKILL.md §5.4).
 
 ## 3. TDD execution order & signatures
 
-Innermost-first, each layer test → implementation:
-
-```
-{{LAYER_TDD_SEQUENCE}}
-```
-
-On a schema change: model/entity first (before the block above), migration last (after it, before
-integration verification) — see `SKILL.md` §5.3.
-
-Final step every time: **integration verification** — {{VERIFY_SEQUENCE}}.
-
-Include the concrete method signatures per layer here.
-
-## 4. Coverage targets & verification
-
-- Coverage per this project's standard, in the metrics its coverage tool reports.
-- Verification checklist: lint ✓, all unit tests ✓, coverage report ✓, smoke ✓ (if any), build ✓, all
-  required test artifacts present.
+Use `SKILL.md` §5.3 for build order, schema policy and verification.
+List the signatures of changed layers and any task-specific checks.
 
 ## 5. Approval request
 

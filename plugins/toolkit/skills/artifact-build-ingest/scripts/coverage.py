@@ -64,7 +64,7 @@ def parse_spec(text):
         w = WAVE.match(line)
         if w and top.startswith("작업"):
             for t in TID.findall(w.group(2)):
-                waves.setdefault(t, int(w.group(1)))
+                waves[t] = int(w.group(1)) if t not in waves else None
     tasks = []
     for header, cells in table_rows(text, "작업"):
         if re.fullmatch(r"T\d+[A-Za-z0-9_]*", cells[0]) and "충족 요구사항" in header:
@@ -89,13 +89,25 @@ def check(manifest, spec_text):
     used = set().union(*[r for _, r, _ in tasks]) if tasks else set()
     for r in sorted(defined - used):
         gaps.append(f"requirement-without-task R{r}")
+    task_ids = set()
+    for t, _, _ in tasks:
+        if t in task_ids:
+            gaps.append(f"duplicate-task {t}")
+        task_ids.add(t)
+    for t, wave in waves.items():
+        if t not in task_ids:
+            gaps.append(f"wave-unknown-task {t}")
+        if wave is None:
+            gaps.append(f"duplicate-wave-task {t}")
     for t, refs, pre in tasks:
         for r in sorted(refs - defined - retired):
             gaps.append(f"task-unknown-requirement {t} R{r}")
         if t not in waves:
             gaps.append(f"task-not-in-wave {t}")
         for p in sorted(pre):
-            if t in waves and p in waves and waves[p] >= waves[t]:
+            if p not in task_ids:
+                gaps.append(f"task-unknown-predecessor {t} {p}")
+            elif waves.get(t) is not None and waves.get(p) is not None and waves[p] >= waves[t]:
                 gaps.append(f"wave-order {t} not after {p}")
     if not defined:
         gaps.append("no-requirements")
@@ -106,8 +118,22 @@ def check(manifest, spec_text):
     return gaps
 
 
+def platforms(name):
+    if name == "풀스택":
+        return ("backend", "frontend")
+    return ("frontend" if name == "web" else name,)
+
+
+def report_targets(text, section):
+    return {(int(r), platform)
+            for header, cells in table_rows(text, section)
+            for r in re.findall(r"R(\d+)", col(header, cells, "충족 요구사항"))
+            for platform in platforms(col(header, cells, "분류"))}
+
+
 def check_report(spec_text, report_text):
     defined = parse_spec(spec_text)[0]
+    expected = {(r, p) for r, p in report_targets(spec_text, "작업") if r in defined}
     gaps, verdicts, counts = [], {}, {v: 0 for v in VERDICTS}
     for header, cells in table_rows(report_text, "판정"):
         m = re.fullmatch(r"R(\d+)", cells[0])
@@ -115,16 +141,30 @@ def check_report(spec_text, report_text):
         if not m or v not in VERDICTS:
             gaps.append(f"bad-verdict-row {' | '.join(cells)}")
             continue
-        verdicts.setdefault(int(m.group(1)), []).append(v)
-        counts[v] += 1
-    gap_refs = set()
-    for header, cells in table_rows(report_text, "갭 태스크"):
-        gap_refs.update(int(r) for r in re.findall(r"R(\d+)", col(header, cells, "충족 요구사항")))
-    for r in sorted(defined - set(verdicts)):
+        r = int(m.group(1))
+        platform = col(header, cells, "플랫폼")
+        if platform == "web":
+            platform = "frontend"
+        if r not in defined:
+            gaps.append(f"verdict-unknown-requirement R{r}")
+        elif (r, platform) not in expected:
+            gaps.append(f"unexpected-platform R{r} {platform}")
+        elif (r, platform) in verdicts:
+            gaps.append(f"duplicate-verdict R{r} {platform}")
+        else:
+            verdicts[r, platform] = v
+            counts[v] += 1
+    gap_targets = report_targets(report_text, "갭 태스크")
+    for r, platform in sorted(gap_targets):
+        if r not in defined:
+            gaps.append(f"gap-unknown-requirement R{r}")
+    for r in sorted(defined - {r for r, _ in verdicts}):
         gaps.append(f"requirement-without-verdict R{r}")
-    for r, vs in sorted(verdicts.items()):
-        if "FAIL" in vs and r not in gap_refs:
-            gaps.append(f"fail-without-gap-task R{r}")
+    for r, platform in sorted(expected - verdicts.keys()):
+        gaps.append(f"missing-platform R{r} {platform}")
+    for key, verdict in verdicts.items():
+        if verdict == "FAIL" and key not in gap_targets:
+            gaps.append(f"fail-without-gap-task R{key[0]} {key[1]}")
     return gaps, counts
 
 

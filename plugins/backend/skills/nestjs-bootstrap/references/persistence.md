@@ -72,11 +72,13 @@ is the DTO layer's job).
 ## generate-migration.ts (api root — outside `src/`, next to `package.json`/`nest-cli.json`, §6.3)
 
 ```ts
-import { execSync } from 'child_process';
+import { execFileSync } from 'child_process';
 
 const name = process.argv[2];
-if (!name) { console.error('Migration name is required.'); process.exit(1); }
-execSync(`pnpm typeorm migration:generate src/migrations/${name}`, { stdio: 'inherit' });
+if (!name || !/^[A-Z][A-Za-z0-9]*$/.test(name)) {
+  throw new Error('Expected a PascalCase migration name');
+}
+execFileSync('pnpm', ['typeorm', 'migration:generate', `src/migrations/${name}`], { stdio: 'inherit' });
 ```
 This is what `nestjs-migration` (phase 12) drives.
 

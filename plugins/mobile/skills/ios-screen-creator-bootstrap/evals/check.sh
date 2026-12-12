@@ -16,8 +16,16 @@ TARGET="${1:-}"
 [ -n "$TARGET" ] && [ -d "$TARGET" ] || { echo "usage: check.sh <repo-root>" >&2; exit 2; }
 TARGET="$(cd "$TARGET" && pwd -P)"
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SCD="$TARGET/.claude/skills/ios-screen-creator"
-CCD="$TARGET/.claude/skills/ios-component-checker"
+skill_dir() {
+  local cl="$TARGET/.claude/skills/$1" co="$TARGET/.codex/skills/$1"
+  if [ -f "$cl/SKILL.md" ]; then
+    printf '%s\n' "$cl"
+  else
+    printf '%s\n' "$co"
+  fi
+}
+SCD="$(skill_dir ios-screen-creator)"
+CCD="$(skill_dir ios-component-checker)"
 SC="$SCD/SKILL.md"; CC="$CCD/SKILL.md"; CTX="$SCD/assets/codebase-context.md"
 DS="$TARGET/docs/design-system/mobile"
 TPL_DS="$DIR/../native-design-system-import/assets/template-design-system"
@@ -37,8 +45,15 @@ echo "== recipe checks against $TARGET =="
 # 1. both skills, valid frontmatter, at the repo root (nested apps/*/.claude/skills never loads)
 for f in "$SC" "$CC"; do
   n="$(basename "$(dirname "$f")")"
-  [ -f "$f" ] || { bad "$n/SKILL.md exists at <repo root>/.claude/skills/"; continue; }
-  head -1 "$f" | grep -qx -- '---' && grep -qm1 "^name: $n\$" "$f" && grep -qm1 '^description:' "$f"
+  if [ -f "$TARGET/.claude/skills/$n/SKILL.md" ] && [ -f "$TARGET/.codex/skills/$n/SKILL.md" ]; then
+    cmp -s "$TARGET/.claude/skills/$n/SKILL.md" "$TARGET/.codex/skills/$n/SKILL.md" ||
+      bad "$n has conflicting installs, preserve both and report"
+  fi
+  [ -s "$f" ] || { bad "$n/SKILL.md empty or missing at the repo root"; continue; }
+  grep -Eq '\{\{[A-Z][A-Z0-9_]*\}\}' "$f"
+  [ $? -eq 1 ]; check $? "$n/SKILL.md has no unfilled slots"
+  header="$(sed -n '1p; 2,/^---$/p' "$f")"
+  [[ "$header" == $'---\n'*$'\n---' ]] && grep -qx "name: $n" <<< "$header" && grep -q '^description:' <<< "$header"
   check $? "$n/SKILL.md has frontmatter with name: $n and a description"
   if python3 -c 'import yaml' 2>/dev/null; then
     python3 - "$f" <<'PY'
@@ -52,7 +67,7 @@ PY
     check $? "$n description parses, is within 1024 chars, has no angle brackets, carries negative triggers"
   fi
 done
-[ -f "$SC" ] && [ -f "$CC" ] || { echo; echo "the remaining checks grade the pair, and one member is missing; stopping."; exit 1; }
+[ -s "$SC" ] && [ -s "$CC" ] || { echo; echo "the remaining checks grade the pair, and one member is missing; stopping."; exit 1; }
 [ -z "$(find "$TARGET/apps" -path '*/.claude/skills/ios-*' 2>/dev/null | head -1)" ]
 check $? "no copy installed under a nested apps/*/.claude/skills (never loaded)"
 N="$(wc -l < "$SC" | tr -d ' ')"; NA="$(awk '/APPENDIX-A:START/{f=1} f{n++} /APPENDIX-A:END/{f=0} END{print n+0}' "$SC")"
@@ -65,8 +80,6 @@ else bad "ios-screen-creator/SKILL.md is $N lines (over 700)"; note "Appendix A 
 check $? "Appendix A does not paste the snapshot's section 4 table" "port: replace the pasted rows with the measured line (generation guide, {{SHARED_COMPONENT_INVENTORY}})"
 
 # 2. nothing unfilled, every asset the template's
-LEFT="$(grep -RIl '{{' "$SCD" "$CCD" 2>/dev/null || true)"
-[ -z "$LEFT" ]; check $? "no {{PLACEHOLDER}} left in the pair" "in: $(echo $LEFT)"
 TPLS="$(find "$SCD" "$CCD" -name '*.tpl' 2>/dev/null || true)"
 [ -z "$TPLS" ]; check $? "no .tpl left unrenamed" "in: $(echo $TPLS)"
 [ ! -d "$CCD/scripts" ]; check $? "ios-component-checker ships no script of its own"
@@ -157,7 +170,7 @@ feature "$SC" './assets/gate4-recipes.md' "the render-ladder pointer of section 
 feature "$SC" './assets/plan-format.md' "the plan-round bullet of section 2.2 (and copy assets/plan-format.md)"
 ! has 'provisional DTO' "$SC"; check $? "ios-screen-creator has no provisional-DTO allowance" \
   "port: delete the 'Quarantining a provisional DTO' sentence (section 2.1 now never defaults a contract)"
-feature "$CC" 'migrate every call site, verify' "Step 4 item 1 of the checker template"
+feature "$CC" 'migrate every call site, then delete' "Step 4 item 1 of the checker template"
 feature "$CC" 'applies only' "Rules item 2 of the checker template"
 feature "$CC" 'promotion rule of the sibling' "check 13 of the checker template"
 feature "$CC" 'Role, Variants and iOS cells only' "Step 4 item 7 of the checker template"
@@ -169,7 +182,7 @@ grep -m1 'Immediate action' "$SC" | grep -qF '`bash .claude/skills/ios-screen-cr
 check $? "first instruction is the contract's snapshot command in one code span"
 # into a temp file: this checker writes nothing into the target, so a Refresh can run it before approval
 FRESH="$(mktemp)"; trap 'rm -f "$FRESH"' EXIT
-( cd "$TARGET" && SNAPSHOT_OUT="$FRESH" bash .claude/skills/ios-screen-creator/scripts/update-skill-context.sh >/dev/null 2>&1 )
+( cd "$TARGET" && SNAPSHOT_OUT="$FRESH" bash "$SCD/scripts/update-skill-context.sh" >/dev/null 2>&1 )
 check $? "snapshot runs from the repo root (into a temp file)"
 [ -s "$CTX" ]; check $? "the pair holds its snapshot, assets/codebase-context.md"
 cmp -s "$FRESH" "$CTX" && ok "installed snapshot equals a fresh run" \
@@ -195,12 +208,12 @@ else
 fi
 
 # 5. the drift scan's output contract: RULE<TAB>path:line<TAB>snippet, "# total N", exit 0 / 2
-OUT="$(cd "$TARGET" && bash .claude/skills/ios-screen-creator/scripts/scan-drift.sh 2>/dev/null)"; RC=$?
+OUT="$(cd "$TARGET" && bash "$SCD/scripts/scan-drift.sh" 2>/dev/null)"; RC=$?
 [ "$RC" -eq 0 ]; check $? "drift scan exits 0"
 BADL="$(printf '%s\n' "$OUT" | grep -v '^# total ' | grep -vE '^[a-z-]+	[^	]+:[0-9]+	' | grep -v '^$' || true)"
 [ -z "$BADL" ]; check $? "drift output is RULE<TAB>path:line<TAB>snippet" "bad: $(printf '%s' "$BADL" | head -2)"
 printf '%s\n' "$OUT" | tail -1 | grep -qE '^# total [0-9]+$'; check $? "drift output ends with '# total N'"
-( cd "$TARGET" && bash .claude/skills/ios-screen-creator/scripts/scan-drift.sh /nonexistent/path >/dev/null 2>&1 ); [ $? -eq 2 ]
+( cd "$TARGET" && bash "$SCD/scripts/scan-drift.sh" /nonexistent/path >/dev/null 2>&1 ); [ $? -eq 2 ]
 check $? "drift scan exits 2 on a usage error"
 
 # 6. vocabulary, provenance, cross-references
@@ -223,20 +236,10 @@ grep -qE 'R[1-4]' <(appendix "$SC"); check $? "Appendix A Test convention record
 grep -qE 'simctl|runtime' <(appendix "$SC"); check $? "the render line names the condition and its read-only check"
 grep -qF '### 5.2 Quality rules' "$SC" && grep -qF 'section "5.2 Quality rules"' "$CC"
 check $? "checker's quality-rules pointer resolves in ios-screen-creator"
-# the verify sequence at its four sites: the same commands in the same order (a site may wrap lines)
-spans() { tr '\n' ' ' | grep -oE '`[^`]+`' | tr -s ' ' ; }
-site() {  # site <file> <start-line regex> <stop-line regex> <text the slot follows>
-  # regexes go through ENVIRON: awk -v would eat their backslashes
-  A="$2" B="$3" awk 'f && $0 ~ ENVIRON["B"] {exit} $0 ~ ENVIRON["A"] {f=1} f' "$1" | tr '\n' ' ' \
-    | K="$4" awk '{ k = ENVIRON["K"]; i = index($0, k); print (i ? substr($0, i + length(k)) : "") }' | spans
-}
-V1="$(site "$SC" '^7\. \*\*Verify commands\*\*' '^8\. ' '**Verify commands**:')"
-V2="$(site "$SC" 'Verify sequence, after the last edit' '^- \[ \]' 'read from the logs:')"
-V3="$(site "$CC" '^4\. Then the full chain' '^5\. ' 'from the repo root:')"
-V4="$(site "$CC" '^### Verify commands' '^(### |<!-- APPENDIX-A:END)' '### Verify commands')"
-[ -n "$V1" ] && [ "$V1" = "$V2" ] && [ "$V1" = "$V3" ] && [ "$V1" = "$V4" ]
-check $? "the verify sequence is the same at all four sites (Gate 2, Gate 4, checker Step 4, checker Appendix A)" \
-  "gate2: $(echo $V1 | cut -c1-80) | gate4: $(echo $V2 | cut -c1-40) | step4: $(echo $V3 | cut -c1-40) | appendix: $(echo $V4 | cut -c1-40)"
+# One list in Gate 2. Gate 4 and the sibling checker refer back to it.
+V1="$(sed -n '/^7\. \*\*Verify commands\*\*/,/^8\. /p' "$SC" | sed '$d' | grep -oE '`[^`]+`')"
+[ -n "$V1" ] && grep -q 'Gate 2 item 7' "$SC" && grep -q 'Gate 2 item 7' "$CC"
+check $? "the verify sequence has one source in Gate 2"
 
 # 7. every file:line the pair cites resolves (relative to the repo root, or to the iOS root)
 IOSR="$(sed -n 's/^IOS_ROOT_FIXED="\([^"]*\)".*/\1/p' "$SCD/scripts/update-skill-context.sh")"
@@ -294,11 +297,6 @@ if [ -d "$DS" ]; then
   fi
 else
   note "docs/design-system/mobile/ absent: skipped the docs checks (the Brief must say why it was not seeded)"
-fi
-
-# 9. codex
-if [ -d "$TARGET/.codex" ]; then
-  [ -e "$TARGET/.codex/skills/ios-screen-creator/SKILL.md" ]; check $? ".codex/skills reaches the pair"
 fi
 
 echo

@@ -126,7 +126,7 @@ If a todo tool is available, create one todo per phase.
    iOS gets UIKit colors that do not compile. These are what `android-bootstrap`, `ios-bootstrap` and
    `macos-bootstrap` write. None found: stop, the app has to exist first (those skills scaffold it).
    Only some found: this run serves those, and the others' markers stay in the docs.
-   **A caller's platform list wins.** When the caller names the platforms (project-setup step 2.8
+   **A caller's platform list wins.** When the caller names the platforms (the native design step in project-setup
    passes only those whose scaffold succeeded, with their roots, as `android@<ANDROID_ROOT>`,
    `ios@<IOS_ROOT>`, `macos@<MACOS_ROOT>`), serve exactly those, even if another platform's files
    exist: a half-scaffolded app is not a target, and its markers stay open.
@@ -155,8 +155,8 @@ If a todo tool is available, create one todo per phase.
    `grep -rnE 'Color\(red:|UIColor\(red:|#colorLiteral|\b(UI)?Color\.(black|blue|brown|cyan|gray|green|indigo|mint|orange|pink|purple|red|teal|white|yellow)\b|\(\.(black|blue|brown|cyan|gray|green|indigo|mint|orange|pink|purple|red|teal|white|yellow)\b' <IOS_ROOT>/App <IOS_ROOT>/Packages/Sources | grep -v /DesignSystem/ | wc -l`.
    macOS: the same command on `<MACOS_ROOT>/App <MACOS_ROOT>/Packages/Sources`, with
    `NSColor\((calibrated|srgb|device)?[rR]ed:|NSColor\.system[A-Z]` added to the pattern.
-6. **What phase 8 can run.** Android: a JDK 17+ (`/usr/libexec/java_home -v 21`), the SDK with its
-   license file, `gradlew` present. iOS: macOS, `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`,
+6. **What phase 8 can run.** Android: the project JDK (reuse the confirmed `JAVA_HOME` or resolve the toolchain as in `android-bootstrap`), the SDK with its
+   license file, `gradlew` present. iOS: macOS, the selected `DEVELOPER_DIR`,
    `xcodegen`, an iOS simulator runtime (`xcrun simctl list runtimes`). macOS: Xcode as for iOS (no
    simulator needed), `xcodegen`; without Xcode, the Command Line Tools for the reduced ladder in
    phase 8. Missing pieces do not block the import; they decide which checks phase 8 reports as not
@@ -213,7 +213,8 @@ target, `Tokens.swift`, `Colors.swift`, `Typography.swift`, colorsets via `scrip
 `AccentColor`, one `project.yml` line). A macOS app follows `references/apply-macos.md`: the iOS
 file set, with AppKit system colors and the Mac's own rules. An existing theme is edited in place
 with its names kept.
-Gate: each reference's own gate.
+Gate: each reference's own gate. Return the actual theme paths and wiring for each platform
+to the caller. On multi-module Android, use the detected theme module in every path check.
 
 **7. Docs.** Read `references/docs-output.md`. Copy the template files that are missing (the two
 scripts included), fill the parts whose markers this import owns, add the `macOS` column to a
@@ -222,30 +223,29 @@ filled parts. An
 import never marks a component row `filled`: it brings values, not components, and the coverage map
 saying so is what hands the gaps to the screen creators.
 
-**8. Verify.** Prove it; do not assert it. Logs go to a file and the exit code is echoed, never
+**8. Verify.** For an unchanged platform, reuse a passing command from this chain if its log,
+inputs and toolchain still match. Run every missing or affected check and return the evidence. Logs go to a file and the exit code is echoed, never
 piped (`| tail` reports tail's exit code).
 
 Android, from `ANDROID_ROOT`, each command prefixed with the `JAVA_HOME` chosen in phase 0:
 
 ```bash
 mkdir -p build
-./gradlew spotlessApply > build/ds-spotless.log 2>&1; echo "rc=$?"
 ./gradlew assembleDebug testDebugUnitTest lintDebug spotlessCheck --continue --rerun-tasks --no-daemon > build/ds-verify.log 2>&1; echo "rc=$?"
 grep -rn 'RRGGBB' app/src/main/kotlin                         # nothing: every placeholder filled
 grep -rnE 'Color\(0x[0-9A-Fa-f]{8}\)' app/src/main/kotlin | grep -v /ui/theme/ | wc -l   # not above phase 0
 ```
 
 No `./gradlew --stop`: it stops every daemon in the shared Gradle home, a sibling build's included.
-`spotlessApply` first, as `android-bootstrap` does: it fixes import order and wrapping, which is
-cheaper than reading the report. Skip it on a `no change` platform, where it could only reformat
-files this run did not write. `testDebugUnitTest` keeps the gate android-bootstrap left green
+Run `spotlessCheck` without a global `spotlessApply`. Fix only formatting introduced by this
+import. Report unrelated findings separately. `testDebugUnitTest` keeps the gate android-bootstrap left green
 (its seed tests) green after the theme lands, the way `swift test` does on iOS. No `gradlew`, no JDK
 or no SDK license: report the four Gradle gates as not run, with the reason. `--rerun-tasks` is
 on for the same reason as in `android-bootstrap` and `android-screen-creator-bootstrap`: the scaffold
 enables the build cache, so without it a task can report `UP-TO-DATE` or `FROM-CACHE` and pass a
 gate that never ran on this tree. `--no-daemon` leaves no daemon from the verify behind.
 
-iOS, from `IOS_ROOT`, with `export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`:
+iOS, from `IOS_ROOT`, with the selected `DEVELOPER_DIR`:
 
 ```bash
 mkdir -p .build

@@ -9,7 +9,7 @@ description: >-
   backend/API work, or for editing skills.
 ---
 
-**Immediate action: when this skill loads, before anything else run `bash .claude/skills/ios-screen-creator/scripts/update-skill-context.sh` from the repo root. Exploration, analysis and questions start only after it completes.**
+**Immediate action: follow step 0 before exploration. After approval and the last build edit, run `bash .claude/skills/ios-screen-creator/scripts/update-skill-context.sh` from the repo root to refresh the tracked snapshot.** If the creator is installed only under `.codex/skills/`, use that root for all creator paths.
 
 # iOS Screen Creator
 
@@ -18,15 +18,11 @@ project's conventions through an approval-gated, reuse-first workflow. Appendix 
 conventions; this part is the machine that applies them. Every command runs from the repo root; one
 that needs another directory carries its own `(cd ... && ...)`.
 
-## 0) Exploration protocol (overrides broad-exploration modes)
+## 0) Exploration protocol
 
-Reuse what the project has with the least reading: broad exploration burns budget and rebuilds
-components the project already ships. Three steps, in order, none skippable:
-
-1. Run the snapshot command above (seconds). It rewrites `./assets/codebase-context.md`, the one write
-   allowed before Gate 2: this skill's cache, written whole (temp file, then rename) so parallel runs
-   never read half of it. It is tracked: re-run it after the build and keep its diff with the change.
-2. Read `./assets/codebase-context.md`. It replaces walking the tree.
+1. Reuse a current snapshot from this run. Otherwise, from the repo root run
+   `tmp=$(mktemp) && SNAPSHOT_OUT="$tmp" bash .claude/skills/ios-screen-creator/scripts/update-skill-context.sh`.
+2. Read the resulting snapshot. Keep all snapshot writes outside the repo until approval.
 3. Start Gate 1 from it.
 
 Until then: no whole-tree `find`/`ls`, no repo-wide `grep -r`, no reading `project.yml` or `Package.swift`
@@ -69,8 +65,7 @@ to 3 questions, or when more reading would not change the plan.
 - **GATE 3 Build**: leaf-first implementation, verification run.
 - **GATE 4 Report**: what was built and what was actually verified.
 
-**Before GATE 2 is approved (hard block):** no file is created or edited (the snapshot's own output
-excepted), no implementation code appears in the response, and nothing builds or runs (`xcodegen
+**Before GATE 2 is approved (hard block):** no repo file is created or edited, no implementation code appears in the response, and nothing builds or runs (`xcodegen
 generate`, `swift build`, `swift test`, `xcodebuild`, a simulator boot); read-only probes such as
 `xcrun simctl list runtimes` are fine. Approving Gate 1 licenses the plan, nothing more. "Shall I build
 it?" is asking, not approval; approval is an explicit "go", "proceed", "진행해", "ㅇㅇ".
@@ -166,9 +161,8 @@ For a new screen, decide these and ask only what code cannot settle (0 to 3 ques
 **Scope ledger (required, both modes).** One row per *other* screen this change can reach, found by grep:
 for each shared file the plan edits (a DesignSystem component, a style, a token, a client, a Route enum)
 list its users from the snapshot or `grep -rln '<Symbol>' {{IOS_ROOT}}`. Default every row **out**, then
-offer: (1) only the named screen, (2) every affected screen, (3) pick from the list. An `out` row promises
-the screen comes out unchanged: rendered before Gate 3's first edit and again at Gate 4, at the target's
-rung, or reported unverified.
+offer: (1) only the named screen, (2) every affected screen, (3) pick from the list. For `out` rows render before and after only if shared code can affect
+appearance or interaction. Otherwise cite a focused test or unchanged call path.
 
 **Brief:** analysis in 1 to 3 lines; decisions (settled / open, `assumed` tags); the scope ledger and its
 choice; questions (0 to 3) and blocked questions; "Shall I write the Gate 2 plan?"
@@ -313,7 +307,8 @@ fed by fakes; a new or changed DesignSystem component previews its variants plus
 conventions" row this change touches and fill all of its places in the same change: a Route case with no
 destination, a test target not in the scheme, a string in one locale all compile.
 
-**Coverage map.** When this screen builds, promotes or adopts the house answer for an element
+**Coverage map.** In a parallel run, return proposed edits to `docs/design-system/mobile/` only. All doc steps use this rule.
+The orchestrator merges them once, including shared cells. For direct runs apply them here. When this screen builds, promotes or adopts the house answer for an element
 `docs/design-system/mobile/inventory.md` tracks (a DesignSystem component or style, or a stock control
 such as `ContentUnavailableView`), add or update that role's row in `components.md`, writing only its
 Role, Variants and iOS cells: the iOS path (or the stock control) in the iOS column, and in Variants the
@@ -351,8 +346,8 @@ Every reported result was run after the last edit, its output read, and the clai
 run is "not run", never "pass". A fix made during these checks puts the verify sequence back to "not run".
 
 - [ ] Verify sequence, after the last edit, test counts taken as `./assets/gate4-recipes.md` "Running a
-      command" says (never a per-device count, never its `Executed N tests` line), exit codes read from the logs:
-      {{VERIFY_SEQUENCE}}
+      command" says (never a per-device count, never its `Executed N tests` line), exit codes read from the logs.
+      Use Gate 2 item 7.
 - [ ] The simulator build is in that run (a Mac-host `swift build` / `swift test` is never the iOS proof).
 - [ ] Drift scan over the Gate 2 source files:
       `bash .claude/skills/ios-screen-creator/scripts/scan-drift.sh <file> <file> ...`. A finding on a line
@@ -362,7 +357,7 @@ run is "not run", never "pass". A fix made during these checks puts the verify s
 - [ ] Every Paired conventions row the change touched is filled on all sides, named in the report.
 - [ ] The screen was **seen rendered** at the highest rung reachable (6.1), light, dark and a large
       Dynamic Type size where the rung allows, against the Gate 2 tree and the defect checklist.
-- [ ] Every scope-ledger row accounted for: `in` verified, `out` rendered unchanged, or `out (unverified)`.
+- [ ] Every scope-ledger row has evidence or a stated gap. Report missed renders as unverified.
 - [ ] `./assets/ui-defaults.md` "Before calling it done" walked; every value off a token or default has
       its reason.
 - [ ] `components.md` rows, `inventory.md` iOS cells and `patterns.md` `TODO(ios)` lines answered for this screen (5.2).
@@ -371,7 +366,7 @@ run is "not run", never "pass". A fix made during these checks puts the verify s
       `assumed` line it settles with the cited convention now in code (`file:line`), in place: never
       append beside the old line. Re-measure its expiry lines against the new snapshot. This is the one
       edit this skill makes to itself.
-- [ ] The snapshot re-run after the build, and its diff kept with the change.
+- [ ] The tracked snapshot updated once after the build, and its diff kept with the change.
 
 ### 6.1 Render ladder
 
@@ -398,7 +393,7 @@ dark mode, the accessibility size. Below R2, name the specific thing unseen, not
 - drift scan: findings on lines this change wrote (should be none) and named pre-existing ones
 - paired conventions touched with the places filled; defaults deviated from, each with its reason
 - skipped: one line per `ponytail:` marker (`skipped: X, add when Y`), or "nothing deferred"
-- scope ledger outcome per row: `in` (verified at rung X) / `out` (rendered, unchanged) / `out (unverified)`
+- scope ledger outcome per row, including what was tested, rendered or left unverified
 - `components.md` rows, `inventory.md` iOS cells and `patterns.md` lines set, Appendix A rewrites, tokens added
 - blocked questions, with `registered, not reachable: <question>` when the entry point is one of them
 - **what was NOT verified**: required every run. Name what remains unproven and who should check it, or

@@ -59,7 +59,7 @@ inconsistent between a local run and the container.
 [project]
 name = "api"
 version = "0.1.0"
-requires-python = ">=3.15"   # PY from phase 0, the newest stable Python
+requires-python = ">=<PY>"   # PY from phase 0, the newest stable Python
 dependencies = []          # phase 2 fills this
 
 [build-system]
@@ -77,7 +77,7 @@ dev = []                   # phase 2 fills this (PEP 735 — this is where `uv a
 writing the file, pin the same minor for local runs:
 
 ```bash
-uv python pin 3.15        # writes .python-version; uv downloads the interpreter if it is missing
+uv python pin <PY>        # writes .python-version; uv downloads the interpreter if it is missing
 ```
 
 Without the pin, uv picks any interpreter that satisfies `requires-python`, so a machine

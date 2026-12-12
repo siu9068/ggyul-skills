@@ -28,7 +28,7 @@ Each generated skill is two layers welded together:
    between projects: a 4-gate approval flow, a layered exploration protocol, a static codebase-context
    snapshot that removes the need to re-explore (structure, shared primitives with usage counts, declared
    dependencies), a reuse-before-you-write scan with a lazy ladder under it (house primitive → framework
-   or database → installed dependency → new, with deliberate shortcuts marked `ponytail:`), an edit mode
+   or database → installed dependency → new), an edit mode
    for endpoints that already exist, per-layer TDD (Red→Green→Refactor), and Brief-by-default output.
    This layer ships with this skill as `assets/template/` and is copied almost verbatim.
 
@@ -54,8 +54,16 @@ GATE B2  Confirm    → show the profile, get explicit approval (STOP-and-wait)
 GATE B3  Generate   → weld recipe into the machine, emit files, self-verify
 ```
 
-**Hard block:** write no files under the target's `.claude/skills/` (`api-creator/`, `test-checker/`, or
-the migration sibling) until Gate B2 is approved. Before B2, only read/search the target project.
+Before Gate B2 approval, only read and search. Check each required skill separately under
+both `.claude/skills/` and `.codex/skills/`. An installed `SKILL.md` must be nonempty,
+have the expected frontmatter name and contain no upper-case slot matching
+`\{\{[A-Z][A-Z0-9_]*\}\}`. Other double braces are valid content.
+
+For `project-setup` or a repair, keep every valid member, including a Codex-only
+installation. If all required members are ready, return their paths. Otherwise use the
+existing recipe for missing members and discover only the gaps. Report divergent copies,
+occupied links and user edits without replacing them. Repair incomplete files in place
+only within the approved scope. Reuse approval already given for that scope.
 
 ---
 
@@ -151,35 +159,28 @@ beside the pair, is somebody else's, and the correct action on it is a line in t
 Follow [references/generation-guide.md](references/generation-guide.md) for the exact file manifest and
 placeholder-filling rules. In short:
 
-> **Before any copy: is this a re-run?** `ls -d .claude/skills/api-creator .claude/skills/test-checker
-> 2>/dev/null`. If either exists, **stop and ask** which of three to do — the copy below is the one
-> irreversible thing this skill does, and on a pair the team has hand-edited it destroys that work.
-> **Refresh only** (the default when the pair works) · **Regenerate**, only after the user says so in as
-> many words · **Stop**, report what is there and do nothing. A non-interactive or pre-approved run takes
-> Refresh only and says so in the Brief. A pair that is installed but not working, every `SKILL.md`
-> there byte-identical to its template (`cmp` against the `.tpl`, slots unfilled), holds no work to
-> lose: treat it as not installed, skip the question, and fill it. The Refresh recipe — both directions it runs
-> in, and why re-measuring alone leaves the pair stale — is in
-> [generation-guide.md](references/generation-guide.md) "Re-run first". Read it before touching a file.
+Apply the following steps only to missing or approved incomplete files. Treat
+`.claude/skills/` below and in the guide as the default for **new** installs.
+Use the selected member's actual directory for repairs. Do not copy a tree over a partial
+installation. Fill only missing files or slots and preserve working siblings. In a generated
+test-checker and in the snapshot command, use the actual repo-relative api-creator path.
+If an existing checker points to a missing API path, install the missing API there.
+
+An explicit refresh of a working pair follows [Re-run first](references/generation-guide.md).
+Only regenerate an existing skill with explicit replacement approval. Setup or repair never
+implies a refresh, regeneration or migration update.
 
 **api-creator:**
 1. Copy `assets/template/` into `<target>/.claude/skills/api-creator/`, then rename the entrypoint:
    `mv SKILL.md.tpl SKILL.md`. It ships as `.tpl` so the unfilled template is not itself discovered as a
    live skill (Codex registers every `SKILL.md` under a skill directory; Claude Code does not).
-2. Tailor the `scripts/` snapshot command to the target's structure and wire it to run on skill load
-   (a package script, a make target, or a documented direct invocation — whatever this project uses;
-   when both a manifest script slot and a Makefile exist, use the one the project's other commands
-   already use). This comes **before** the Appendix's `file:line` citations: adding a script line to
-   `package.json` shifts every citation below it, and a re-run then "corrects" the numbers and is no
-   longer a no-op (measured 2026-09-22: `package.json:23` → `:24` was the only pass-2 diff). Run it once,
-   and before the Brief re-check every `<manifest>:N` citation in both skills against the file as it is
-   now (generation guide §4) — numbers taken during discovery are stale below the inserted line.
+2. Tailor the snapshot to the target API, then run
+   `bash .claude/skills/api-creator/scripts/update-skill-context.sh` from the target root.
+   Leave package scripts and Makefiles unchanged.
 3. In the generated `SKILL.md`, replace the top-of-file variables and the **Appendix A** body with the
-   confirmed recipe. Adjust the **layer order** everywhere it renders (TDD sequence, mock table, Appendix
-   layer overview, gate2 template) to match the project's real layers — do not leave NestJS layer names
-   if the project is Django or Go. Fill "Shared primitives" from the snapshot's §8 — with the usage
-   counts and the expiry condition the generation guide requires — and check that at least one `uses`
-   is non-zero.
+   confirmed recipe. Record the project’s build order, schema policy and verification commands
+   in §5.3. Record the request flow and shared primitive roles in Appendix A. Refer to snapshot
+   §8 for current counts and check surprising results against real usage.
 4. Genericize the gate templates in `assets/` so their tables name *this* project's apps, auth, commands.
 
 **test-checker:**
@@ -200,14 +201,12 @@ placeholder-filling rules. In short:
    [generation-guide §2b](references/generation-guide.md). Other stacks skip the step entirely.
 
 **cross-runtime discovery (skip unless another agent runs in this repo):**
-7. Claude Code discovers the generated pair at `<target>/.claude/skills/`. Codex reads
-   `<target>/.codex/skills/` and never looks in `.claude/`, so on a repo where `.codex/` already exists or
-   `codex` is on PATH, point one at the other and a single copy serves both:
-   ```bash
-   mkdir -p .codex && ln -sfn ../.claude/skills .codex/skills
-   ```
-   Skip the step otherwise. Where symlinks are unavailable, copy the pair instead and say so in the Brief,
-   because a copy has to be refreshed on every re-run while a link does not.
+7. For newly installed `.claude` skills when Codex is in use, keep an existing `.codex/skills` link intact. If it points
+   elsewhere or is broken, report it without changing it. If absent, create a link to
+   `../.claude/skills`. For an existing real directory, link only newly installed skill
+   directories from it to `../../.claude/skills/<name>`. Skip and report occupied paths
+   (including broken symlinks). Never force-replace anything. If symlinks are unavailable,
+   copy only to absent paths and report the independent copies.
 
 Then **self-verify both** (checklist in the generation guide): valid frontmatter, project-appropriate
 triggers, layer names map to real folders, snapshot runs clean, the test-checker→api-creator quality

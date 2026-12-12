@@ -13,7 +13,7 @@
 #   check.sh <target>   the recipe:  did a generated pair get it, and does it fit   (needs a repo)
 #                       that project? Still the only thing that catches a STALE install.
 #
-# Usage:  bash evals/check-template.sh
+# Usage:  bash evals/check-template.sh [--skip-browser]
 # Exit 0 if every check passes, 1 otherwise.
 
 set -uo pipefail
@@ -41,19 +41,10 @@ for f in "$SK" "$WF" "$G2" "$T/assets/gate1-decisions-template.md" \
 done
 
 # --- the Gate 2 layout sketch -------------------------------------------------
-# This step shipped, was referenced by the gate, and still never ran once: the trigger read
-# "genuinely new layout, no sibling" while the branch beside it said "most screens land here".
-# A predicate made of taste loses to the skip branch every time.
-has 'every new screen, no exceptions' "$SK"
-check $? "the sketch offer fires on every new screen, not on a 'is this layout novel?' judgement" \
-        "a taste-based predicate loses to the skip branch every time and the step never runs"
-! grep -qiF 'genuinely new layout, no sibling' "$SK"
-check $? "the old taste-based predicate is gone"
-grep -qF 'Layout sketch:' "$SK"
-check $? "Gate 2 records the sketch outcome (pasted / skipped by user / non-interactive)" \
-        "an optional step nobody records is indistinguishable from one that never ran"
-has 'STOP and wait' "$SK"
-check $? "the offer is a stop-and-wait, not a line the plan can roll past"
+has 'Optional sketch' "$SK" && has 'Skip the sketch when the layout is settled' "$SK"
+check $? "a settled layout can skip the sketch"
+has 'Layout sketch:' "$SK" && has 'STOP and wait' "$SK"
+check $? "users who request a sketch can return the layout"
 grep -qF 'wireframe.html' "$SK"
 check $? "Gate 2 points at assets/wireframe.html"
 
@@ -132,7 +123,7 @@ check $? "the checklist greps Tailwind palette classes, which impeccable detect 
 # against it. A token added after the last derivation makes detect judge against the old system.
 has 'impeccable detect' "$SK"
 check $? "SKILL.md §6.0 runs impeccable detect once over the touched files"
-has '[ -z "$want" ]' "$SK"
+has 'scripts/design-freshness.sh' "$SK"
 check $? "SKILL.md §6.0 re-derives a stale DESIGN.md before detect reads it" \
         "without it, a screen that adds a token is judged against the tokens before it"
 [ "$(tr '\n' ' ' < "$SK" | tr -s ' ' | grep -oF 'this change did not edit is named, not fixed, unless Gate 1 put it in scope' | wc -l | tr -d ' ')" -ge 2 ]
@@ -149,7 +140,7 @@ check $? "the checklist's palette pattern also catches text-white / bg-black"
 has 'belongs to the change even in an unedited file' "$SK"
 check $? "a defect the change created, or its new element sits on, is fixed even in a file it did not otherwise edit"
 has 'state for this control kind' "$SK"
-check $? "a control kind with no disabled state is reported as such, not skipped"
+check $? "the interaction pass accounts for controls without a disabled state"
 has 'source files of the Gate 2 file list' "$SK"
 check $? "detect and the grep block run over the Gate 2 list's source files, never its docs"
 has 'user path the change adds' "$SK"
@@ -158,8 +149,12 @@ has 'That convention decides which levels get a test' "$SK"
 check $? "Appendix A's test convention decides which levels get a test, not §4 item 6's scenarios"
 has 'it exits 2 when it reports findings' "$SK"
 check $? "the detect item says exit 2 means findings, not a failure"
-has 'The file is tracked, so the diff it leaves is expected' "$SK"
-check $? "the snapshot step says its codebase-context.md diff is expected and ships with the change"
+has 'Leave staging and commits to the caller' "$SK" && has 'SNAPSHOT_CMD}} --stdout' "$SK"
+check $? "the snapshot command is read-only during planning"
+has 'approved browser first' "$SK" && has 'Redact cookie values' "$SK"
+check $? "project browser policy and credential redaction apply to render plans"
+has 'for new or changed controls' "$SK" && has 'layout changes or visible alignment risks' "$SK"
+check $? "interaction checks and measurements follow the impact of an edit"
 has 'in the Gate 2 composition' "$SK"
 check $? "a page rendered outside the container is recorded in the Gate 2 composition line and §6.1"
 has '`.next/types` after it is deleted' "$SK"
@@ -255,6 +250,10 @@ if [ -f "$RC" ] && command -v node >/dev/null; then
   check $? "render-check.mjs drives the system browser over the DevTools pipe — no browser library import, no port, no size cap"
   grep -qF 'focus-visible' "$RC" && grep -qF 'mousePressed' "$RC" && grep -qF 'captureScreenshot' "$RC" && grep -qF 'Runtime.evaluate' "$RC" && grep -qF 'Log.enable' "$RC" && grep -qF 'wait-for' "$RC"
   check $? "render-check.mjs covers what the ladder needs: screenshot, pressed state, keyboard focus, in-page eval, resource-load errors, a loaded-state wait"
+fi
+if [ "${1:-}" = --skip-browser ]; then
+  note "SKIP  render-check.mjs --selftest (browser policy)"
+elif [ -f "$RC" ] && command -v node >/dev/null; then
   ST="$(node "$RC" --selftest 2>&1)"; RCST=$?
   if [ "$RCST" -eq 0 ]; then
     ok "render-check.mjs --selftest passes on this machine ($ST)"
@@ -423,6 +422,11 @@ printf '%s\n' "import { Input } from '@/components/ui/input';" 'export function 
   > "$SBX/src/app/(app)/orders/search.tsx"
 printf '%s\n' 'export const apiClient = {}' > "$SBX/src/api/api-client.ts"
 printf '%s\n' 'export function formatWon() {}' > "$SBX/src/helper/format.ts"
+SNAP="$SBX/.claude/skills/screen-creator/scripts/update-skill-context.sh"
+touch "$SBX/vitest.config.mts"
+PRINTED="$(bash "$SNAP" --stdout)" && [ ! -e "$SBX/.claude/skills/screen-creator/assets" ] &&
+  [[ "$PRINTED" != *"$SBX"* && "$PRINTED" == *vitest.config.mts* ]]
+check $? "read-only snapshot detects vitest.config.mts without writing local paths or files"
 SNAPOUT="$(cd "$SBX" && bash .claude/skills/screen-creator/scripts/update-skill-context.sh 2>&1)"; SRC_RC=$?
 SCTX="$SBX/.claude/skills/screen-creator/assets/codebase-context.md"
 [ "$SRC_RC" -eq 0 ] && [ -s "$SCTX" ]
@@ -443,6 +447,28 @@ if [ -s "$SCTX" ]; then
   check $? "the snapshot's §6 lists exports under src/api/ and src/helper/ (nextjs-bootstrap's API client and utils)" \
           "without them the behaviour baseline never shows apiClient, and a screen writes a second fetch wrapper"
 fi
+mkdir -p "$SBX/apps/web" "$SBX/docs/design-system"
+mv "$SBX/package.json" "$SBX/src" "$SBX/apps/web/"
+touch "$SBX/.env.example"
+for n in {1..79}; do touch "$SBX/apps/web/src/components/ui/Item$n.tsx"; done
+for n in {1..6}; do echo "@theme { --example$n: blue; }" > "$SBX/apps/web/src/styles/token $n.css"; done
+PRINTED="$(bash "$SNAP" --stdout)" &&
+  [[ "$PRINTED" == *'| shared components | 81 |'* && "$PRINTED" == *'1 more (cap 6'* && "$PRINTED" == *'`.env.example`'* ]]
+check $? "monorepo counts include omitted components, and token truncation and root env are visible"
+
+FRESH="$DIR/../impeccable/scripts/design-freshness.sh"
+(
+  cd "$SBX" || exit 1
+  echo tokens > docs/design-system/tokens.md
+  sha=$(bash "$FRESH" --hash 'docs/design-system/*.md') || exit 1
+  echo "<!-- Derived from docs/design-system/ sources: docs/design-system/*.md sha: $sha -->" > DESIGN.md
+  [ -z "$(bash "$FRESH")" ] || exit 1
+  echo changed >> docs/design-system/tokens.md
+  [ "$(bash "$FRESH")" = stale ] || exit 1
+  echo '<!-- Derived from docs/design-system/ sources: bad; touch unexpected sha: aa -->' > DESIGN.md
+  [ "$(bash "$FRESH")" = stale ] && [ ! -e unexpected ]
+)
+check $? "freshness detects changes without executing marker contents"
 rm -rf "$SBX"
 
 grep -qF 'Declared dependencies' "$T/scripts/update-skill-context.sh"
@@ -585,7 +611,7 @@ import pathlib, re, sys
 skill, guide, assets = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3])
 text = open(skill).read() + "".join(p.read_text() for p in assets.glob("*.md"))
 guide_text = open(guide).read()
-unknown = sorted({m for m in re.findall(r"\{\{[A-Z0-9_]+\}\}", text) if m not in guide_text})
+unknown = sorted({m for m in re.findall(r"\{\{[A-Z][A-Z0-9_]*\}\}", text) if m not in guide_text})
 print("      undocumented slots: " + ", ".join(unknown)) if unknown else None
 sys.exit(1 if unknown else 0)
 PY

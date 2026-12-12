@@ -67,30 +67,34 @@ notignored() {   # path list on stdin, minus git-ignored paths
 }
 keep() { grep -vE '(^|/)\.[^/]' | notignored; }   # no hidden component, not ignored
 present() { [ -e "$1" ] && [ -n "$(printf '%s\n' "$1" | notignored)" ]; }
-# app project specs: a project.yml only with a top-level `targets:` (a tool's project.yml is no app),
-# an .xcodeproj only when its project.pbxproj is not ignored (a generated one is absent from a clone)
+# Filter before counting candidates. Swift packages can support both OSes in a Mac app.
 app_specs() {
   while IFS= read -r p; do
     case "$p" in
-      *project.yml) grep -q '^targets:' "$p" 2>/dev/null && echo "$p" ;;
-      *.xcodeproj) echo "$p/project.pbxproj" ;;
-      *) echo "$p" ;;
+      *project.yml) grep -q '^targets:' "$p" && grep -qE "^[[:space:]]+platform:[[:space:]]*['\"]?iOS" "$p" && echo "$p" ;;
+      *.xcodeproj) grep -q 'SDKROOT = iphoneos' "$p/project.pbxproj" 2>/dev/null && echo "$p/project.pbxproj" ;;
+      *Project.swift) grep -qE '\.iOS|\.iPhone|\.iPad' "$p" && echo "$p" ;;
     esac
   done | keep | sed 's|/project\.pbxproj$||'
 }
-# one Tuist workspace holds many Project.swift files, so only workspaces and project specs count as apps
 find_specs() {
-  find . -maxdepth 4 \( -name project.yml -o -name Workspace.swift -o -name '*.xcodeproj' \) \
+  find . -maxdepth 4 \( -name project.yml -o -name Project.swift -o -name '*.xcodeproj' \) \
     -not -path '*/node_modules/*' -not -path '*/Tuist/*' 2>/dev/null | sort | app_specs
 }
 detect_ios_root() {
   if [ -n "${IOS_ROOT:-}" ] && [ -d "$IOS_ROOT" ]; then echo "$IOS_ROOT"; return; fi
   if [ -n "$IOS_ROOT_FIXED" ] && [ -d "$IOS_ROOT_FIXED" ]; then echo "$IOS_ROOT_FIXED"; return; fi
-  [ -d apps/mobile/ios ] && { echo apps/mobile/ios; return; }
-  if [ -n "$(ls -d project.yml ./*.xcodeproj 2>/dev/null | app_specs)" ] || [ -f Project.swift ] || [ -f Workspace.swift ] \
-     || [ -d Tuist ] || [ -f Package.swift ] || [ -f Packages/Package.swift ]; then echo .; return; fi
-  { find_specs; find . -maxdepth 4 -name Project.swift -not -path '*/node_modules/*' 2>/dev/null | sort | keep; } \
-    | head -1 | sed 's|/[^/]*$||'
+  local d specs
+  for d in apps/mobile/ios .; do
+    [ -d "$d" ] || continue
+    specs="$(ls -d "$d"/project.yml "$d"/*.xcodeproj "$d"/Project.swift 2>/dev/null)"
+    if [ -n "$specs" ]; then
+      [ -n "$(printf '%s\n' "$specs" | app_specs)" ] && { echo "$d"; return; }
+    elif grep -qF '.iOS(' "$d"/Package.swift "$d"/Packages/Package.swift 2>/dev/null; then
+      echo "$d"; return
+    fi
+  done
+  find_specs | head -1 | sed 's|/[^/]*$||'
 }
 IOS="$(detect_ios_root)"
 [ -n "$IOS" ] || { echo "no iOS root found: set IOS_ROOT=<dir> or IOS_ROOT_FIXED in this script" >&2; exit 1; }

@@ -6,9 +6,15 @@ Maven as the latest stable release and built together on JDK 25.0.5:
 `assembleDebug testDebugUnitTest lintDebug spotlessCheck` plus `assembleRelease` green, with
 compileSdk 37.2 and Java 25 bytecode.
 
-Use these pins as they are. Do not bump to "latest" while scaffolding: several of them are
-coupled (see below), and a single bump can break `checkAarMetadata` or plugin resolution in a
-way that only shows up at build time. If a pinned artifact fails to resolve, stop and report it.
+For a new project, resolve the latest JDK LTS in phase 0. Check the Gradle Java compatibility
+matrix and the pinned AGP, Kotlin and D8/R8 support before targeting that major. For the SDK,
+use `android sdk list` or `sdkmanager --list --channel=0`. Among stable numeric
+`platforms;android-N[.M]` entries, select the highest compatible version by numeric major and
+minor. Exclude previews, extensions and release candidates. Confirm stable status against
+[Android SDK releases](https://developer.android.com/tools/releases/platforms) if unclear.
+If the compatibility ceiling excludes a newer release, name the constraint and the selected
+version. If lookup fails, ask before using a confirmed local stable version. Do not label it latest.
+Keep the existing project's pins and the coupled plugin set. The table records the tested combination.
 
 ## Toolchain
 
@@ -18,9 +24,9 @@ way that only shows up at build time. If a pinned artifact fails to resolve, sto
 | AGP | 9.4.1 | built-in Kotlin, new DSL; Hilt 2.59+ needs AGP 9 |
 | Kotlin (compose + serialization plugins) | 2.4.21 | compose compiler plugin version must equal the Kotlin version |
 | KSP | 2.3.12 | KSP2 versions no longer carry a Kotlin prefix |
-| JDK to run Gradle | 25, required (measured 2026-10-21 on JDK 25.0.5) | latest LTS; AGP 9.4's floor is 17, but 21 and 17 are not accepted so every machine builds on one JDK (SKILL.md phase 0) |
-| App bytecode (`compileOptions`) | Java 25 | the highest JDK 25 accepts; built-in Kotlin's jvmTarget follows it, and D8 and R8 in AGP 9.4.1 accept class file 69 (`assembleRelease` green, no warning, 2026-10-21) |
-| compileSdk / targetSdk | 37.2 / 37 | 37.2 is the latest stable platform (`platforms;android-37.2`; the 37.2 betas are not); Compose BOM 2026.09, core-ktx 1.19 and Navigation 3 1.2 declare `minCompileSdk=37` |
+| JDK to run Gradle | phase 0 LTS | tested on JDK 25.0.5 |
+| App bytecode (`compileOptions`) | phase 0 JDK major | tested on Java 25, built-in Kotlin's jvmTarget follows it, and D8 and R8 in AGP 9.4.1 accept class file 69 (`assembleRelease` green, no warning, 2026-10-21) |
+| compileSdk / targetSdk | phase 0 platform / major | tested on 37.2 / 37 (`platforms;android-37.2`; the 37.2 betas are not); Compose BOM 2026.09, core-ktx 1.19 and Navigation 3 1.2 declare `minCompileSdk=37` |
 | minSdk | 24 | navigation3-ui's own minSdk is 24; 23 fails manifest merge |
 
 ## Version catalog (write verbatim)
@@ -118,4 +124,4 @@ spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
 | SharedPreferences | Preferences DataStore | Jetpack's documented replacement: async, no blocking reads on the main thread |
 | secrets-gradle-plugin | Gradle property + root `.env` (config-env.md) | unmaintained since 2022, and anything in an APK is extractable anyway |
 | build-logic convention plugins | single `:app` module | introduce when a second Android module appears |
-| daemon JVM criteria (`gradle/gradle-daemon-jvm.properties`) | phase 0 `jdk25` + `JAVA_HOME=` prefix | measured 2026-10-21: `updateDaemonJvm --jvm-version=25` fails with `Toolchain download repositories have not been configured` (it needs the foojay plugin), and a hand-written `toolchainVersion=25` with `JAVA_HOME` at JDK 21 fails with `No defined toolchain download url` because Gradle's macOS auto-detection asks `java_home`, which does not see Homebrew JDKs |
+| daemon JVM criteria (`gradle/gradle-daemon-jvm.properties`) | phase 0 `--jdk-home` + `JAVA_HOME=` prefix | measured 2026-10-21: `updateDaemonJvm --jvm-version=25` fails with `Toolchain download repositories have not been configured` (it needs the foojay plugin), and a hand-written `toolchainVersion=25` with `JAVA_HOME` at JDK 21 fails with `No defined toolchain download url` because Gradle's macOS auto-detection asks `java_home`, which does not see Homebrew JDKs |

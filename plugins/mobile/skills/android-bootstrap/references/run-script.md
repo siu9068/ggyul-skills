@@ -17,9 +17,8 @@ the generated `BuildConfig`, so the same bytes work standalone and in the monore
 
 ## What it does
 
-1. **JDK.** Phase 0's `jdk25` function: `JAVA_HOME` if it is 25, `java_home -v 25`, Homebrew
-   `openjdk@25`, then `java` on PATH. No JDK 25 (a set `JAVA_HOME` at 21 or 17 does not count):
-   it stops and prints `brew install openjdk@25`, it never installs one.
+1. **JDK.** Use the Gradle daemon JVM pin, then `.java-version`, then the generated `targetCompatibility` major. Find it in `JAVA_HOME`,
+   `java_home`, Homebrew or PATH. The launcher never installs anything.
 2. **SDK.** `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `sdk.dir` in `local.properties`, then
    `~/Library/Android/sdk`. `adb` and `emulator` are called by path, so neither needs to be on PATH.
 3. **Device.** `ANDROID_SERIAL` if set, else the first connected device, else it boots an AVD:

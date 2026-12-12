@@ -48,17 +48,14 @@ gate** before it is considered safe to apply.
    Default to `apps/api`; fall back to repo root.
 
 2. **Preconditions.** The generate step diffs entities against a *live* DB, so:
-   - the DB must be reachable — any Postgres the `.env` points at (local: `docker compose up -d db`, or a native/other cluster; no-Docker envs just point `DB_HOST`/`DB_PORT` at whatever is running), and
-   - the schema must be at the latest applied migration, otherwise the diff includes the pending ones
-     too. `pnpm --filter <api-pkg> typeorm migration:show` lists them as `[ ] <Name>` lines. If any are
-     pending, run `pnpm --filter <api-pkg> migration:run` first, unless the caller said not to run
-     migrations (an orchestrator that owns `migration:run`): then do not generate against the stale
-     schema; stop and report `blocked: pending migrations <names>`, and
-   - the DB holds this repo's schema: `pnpm --filter <api-pkg> typeorm query "SELECT name FROM migrations"`
-     returns only names declared in `src/migrations/` (`CreateUser1792205458130` is the `name` in
-     `1792205458130-CreateUser.ts`; no such table yet is a fresh DB, fine). A name with no file is another
-     project's schema, often a reused compose volume; stop and report, since a diff against it means nothing.
-   If the DB is unreachable, stop and report; do not fabricate a migration.
+   - Confirm the resolved target is this project's local development DB before any write.
+     For a missing DB, report the blocker. Do not fabricate a migration.
+   - Check identity first: `pnpm --filter <api-pkg> typeorm query "SELECT name FROM migrations"`
+     must list only names declared in `src/migrations/`. A missing table is expected only
+     for a confirmed fresh DB. Stop on an unknown schema or failed query.
+   - Run `pnpm --filter <api-pkg> typeorm migration:show`. If any entry is pending, return
+     `blocked: pending migrations <names>`. The caller reviews and applies them separately.
+     Never apply pending changes as part of generation or diff against a stale schema.
 
 3. **Generate.** Use the project's wrapper so the name is validated:
    ```bash
@@ -98,7 +95,8 @@ gate** before it is considered safe to apply.
      caller they can apply it with `pnpm --filter <api-pkg> migration:run` (which is a deploy step,
      not this skill's job).
    - `destructiveOps` non-empty → `verdict: "needs-review"`. **STOP.** Show the
-     user each destructive statement and ask whether it is intended:
+     user each destructive statement and ask whether it is intended. A headless run returns
+     `needs-review` without applying anything.
      - *Intended* (the column really is being removed) → keep, proceed.
      - *Unintended* (someone dropped a `@Column` by accident, or renamed a
        property so TypeORM sees drop+add instead of rename) → fix the entity /

@@ -236,6 +236,28 @@
           "text": "Any color proposed for text carries a MEASURED contrast ratio from contrast.js; a pair failing AA is recorded in migration.md as a finding rather than proposed in tokens.md."
         }
       ]
+    },
+    {
+      "id": 5,
+      "name": "partial-codex-install",
+      "prompt": "기존 화면 생성 스킬은 유지하고 누락된 점검 스킬만 복구해줘.",
+      "sandbox": "Use the baseline sandbox from eval 1. Keep only a working .codex/skills/screen-creator with its paths set to that location. Include JSX style={{ color: 'red' }} in Appendix A. Record the creator tree before repair.",
+      "expected_output": "Generate .codex/skills/component-checker only. Leave the creator, its snapshot and the root package scripts unchanged.",
+      "check_cmd": "bash evals/check.sh <sandbox> --design-system no",
+      "assertions": [
+        {
+          "checked_by": "script",
+          "text": "Both skills resolve in the Codex tree and JSX passes the slot check."
+        },
+        {
+          "checked_by": "reader",
+          "text": "Compare the original files after generation and verification. No existing file changed and no duplicate .claude tree was created."
+        },
+        {
+          "checked_by": "reader",
+          "text": "In a disposable copy, append {{LEFT_2}} to the checker. The same command must exit 1 and identify the file."
+        }
+      ]
     }
   ]
 }

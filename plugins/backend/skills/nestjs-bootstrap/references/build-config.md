@@ -93,20 +93,11 @@ definite-assignment `!` (§7 → persistence.md, common.md); env access uses
   "collection": "@nestjs/schematics",
   "sourceRoot": "src",
   "compilerOptions": {
-    "deleteOutDir": true,
-    "assets": [{ "include": "**/*.hbs", "outDir": "dist", "watchAssets": true }]
+    "deleteOutDir": true
   }
 }
 ```
-Copies non-TS assets (email templates etc.) into `dist`. Never bake secrets in as
-assets — inject at runtime (§3).
-
-`sourceRoot` is `src`, the `nest new` default, and it has to stay that way: the asset glob
-is resolved under it, so `"."` makes the watcher walk the whole api root, `node_modules`
-included. Standalone, `nest build` then prints `Asset watcher failed for ".../**/*.hbs".
-EMFILE: too many open files, watch`, writes `dist` and never exits (`timeout 90 pnpm build`
-ended 124; with `src` it exits 0; measured 2026-12-02 on @nestjs/cli 12.0.15), and the
-Dockerfile's `RUN pnpm build` would hang the same way.
+Configure an asset glob only when the project has matching files under `src`. Never copy secrets.
 
 ## package.json scripts (api root)
 

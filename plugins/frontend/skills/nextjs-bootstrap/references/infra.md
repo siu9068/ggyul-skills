@@ -9,10 +9,8 @@ silently ignored.
 Paths below are the monorepo (`apps/web`) form; each section ends with its standalone
 variant.
 
-Every image tag is `node:<NODE_LTS>-alpine`, the LTS major resolved in phase 0 (`26` below). Node
-stopped bundling corepack in 25, so each build stage installs it from npm before `corepack enable`;
-a bare `RUN corepack enable` fails `corepack: not found` on these images (measured 2026-12-01 on
-`node:26-alpine`).
+Replace `<NODE_LTS>` in every image tag with the major resolved in phase 0.
+Install corepack before invoking it on images that do not bundle it.
 
 ## `NEXT_PUBLIC_*` are build arguments, not runtime env
 
@@ -33,7 +31,7 @@ Server-only secrets are the opposite — never bake those in; they stay runtime 
 #   docker build -f apps/web/docker/Dockerfile \
 #     --build-arg NEXT_PUBLIC_API_BASE_URL=https://api.example.com .
 # 'web' = apps/web package.json name — substitute your project name.
-FROM node:26-alpine AS build
+FROM node:<NODE_LTS>-alpine AS build
 RUN npm install -g corepack && corepack enable
 WORKDIR /repo
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
@@ -51,7 +49,7 @@ ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
 ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
 RUN pnpm --filter web build
 
-FROM node:26-alpine AS production
+FROM node:<NODE_LTS>-alpine AS production
 # server UTC; display tz is the client's job.
 # NOTE: no inline `# comment` on ENV/USER lines — BuildKit parses the rest of an
 # `ENV key=value` line as more key=value pairs and errors ("can't find = in #").
@@ -91,7 +89,7 @@ Same install stage, no build: compose bind-mounts the source and runs `next dev`
 
 ```dockerfile
 # Build from repo root: docker build -f apps/web/docker/Dockerfile.debug .
-FROM node:26-alpine AS build
+FROM node:<NODE_LTS>-alpine AS build
 RUN npm install -g corepack && corepack enable
 WORKDIR /repo
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
@@ -126,7 +124,7 @@ No workspace, so the install stage is flat and `server.js` sits at the output ro
 ```dockerfile
 # Build from repo root:
 #   docker build -f docker/Dockerfile --build-arg NEXT_PUBLIC_API_BASE_URL=… .
-FROM node:26-alpine AS build
+FROM node:<NODE_LTS>-alpine AS build
 RUN npm install -g corepack && corepack enable
 WORKDIR /app
 # pnpm-workspace.yaml carries the allowBuilds answers (sharp, unrs-resolver); without it the
@@ -142,7 +140,7 @@ ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
 ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
 RUN pnpm build
 
-FROM node:26-alpine AS production
+FROM node:<NODE_LTS>-alpine AS production
 ENV TZ=UTC
 ENV NODE_ENV=production
 # standalone server.js binds to $HOSTNAME, which Docker sets to the container id, so localhost
@@ -272,10 +270,7 @@ wholesale.
 
 - Add your app's service only if no service of that name is there. Leave every other
   service, its ports, env, and the file's existing formatting untouched.
-- **Reuse the existing `db`** rather than adding a second postgres — point your app's
-  `DB_HOST` at it and keep its image and volume as-is, even when the volume is named
-  differently from what this reference shows. Only write a `db` service when none exists.
-- Merge into the top-level `volumes:` map; don't replace it.
+- Preserve all existing services, networks and volumes. The web app needs no database service.
 - If a host port you want is already published by another service, change it **in the
   root `.env`** (`WEB_PORT`, `API_PORT`, …) rather than hardcoding it in the yaml —
   the `${VAR}:-default` mapping already routes both the binding and the value the app
@@ -309,16 +304,30 @@ exactly one `web` block to it.
 - Monorepo: the Dockerfiles `COPY` no `.npmrc`, and `Dockerfile.debug` carries
   `ENV pnpm_config_verify_deps_before_run=false`.
 - No bare `PORT` anywhere in the root `.env` — only `WEB_PORT`, translated per service.
-- No `latest` tags. Every `${VAR}` has a `:-default`, so **with `.env` moved aside**
-  `docker compose config` exits 0 and prints no "variable is not set" warning — running
-  it against a populated `.env` passes either way and proves nothing. Run it as
-  `mv .env .env.bak; docker compose config >/dev/null; mv .env.bak .env`.
+- No `latest` tags. Verify defaults without moving or editing the user's `.env`.
+  From the repo root, check for exit 0 and no unset-variable warnings. A setup
+  that needs external includes cannot be verified by this isolated copy alone.
+
+  ```bash
+  (
+    set -e
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    cp docker-compose.yml "$tmp/"
+    cd "$tmp"
+    env -i PATH="$PATH" HOME="$HOME" docker compose config >/dev/null
+  )
+  ```
 - `docker compose config` lists any pre-existing services alongside `web`, and binds no
   host port twice.
 - The prod image starts and serves `/` — check the `server.js` path matches the layout
   (`apps/web/server.js` in a workspace build, `server.js` standalone).
 
-Only run `docker compose up` if the user has agreed — it binds host ports. When they
-have: `docker compose up -d --build`, then `docker compose ps` shows `web` **and every
-pre-existing service** running (not `exited`) and `/login` answers on `WEB_PORT`.
-`docker compose config` cannot see a dev image that dies at start.
+Run Compose only with host-port approval. If project-setup owns the combined smoke
+test, leave that run to it. Otherwise record `docker compose ps -a` first, reuse a
+running web service, and start only a missing web service with
+`docker compose up -d --build --no-deps --no-recreate web`. Leave stopped pre-existing
+containers alone unless the user approves restarting them. Wait for HTTP readiness on
+`WEB_PORT` at `/` and, with the auth seed, `/login`. A one-shot axum `migrate`
+service finishing with `Exited (0)` is expected. Check failures with logs and clean
+up only containers created for this test, preserving existing services and volumes.

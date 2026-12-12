@@ -57,7 +57,7 @@ has 'The ladder before anything new' "$SK"
 check $? "§5.4 carries the ladder (purpose → house primitive → framework/DB → installed dep → new)"
 for needle in 'database constraints, not application' 'the way the existing list endpoints already get them' 'Only below the house primitives' \
               'Declared dependencies' 'approved by name' 'No unrequested structure' 'below the house convention' \
-              'ponytail:' 'skipped: X, add when Y' 'Never marked, never simplified away'; do
+              'transaction boundaries'; do
   has "$needle" "$SK"
   check $? "the ladder names '$needle'"
 done
@@ -65,7 +65,7 @@ done
 # Go or FastAPI reader as an instruction (measured 2026-11-30: a generated axum api-creator told its reader
 # to scan guards, pipes, interceptors and decorators, and to count rows through `findAndCount`).
 # Appendix A slots are excluded: they are filled per project. `decorator` is left out (FastAPI has them).
-LEAK="$(cat "$SK" "$TC" "$T"/assets/*.md | sed 's/{{[A-Z_]*}}//g' | grep -noiE 'pipes?\b|interceptors?|findAndCount|TypeORM|NestJS|@Injectable|exception filter|\bDTOs?\b' | head -5 | tr '\n' ' ')"
+LEAK="$(cat "$SK" "$TC" "$T"/assets/*.md | sed 's/{{[A-Z0-9_]*}}//g' | grep -noiE 'pipes?\b|interceptors?|findAndCount|TypeORM|NestJS|@Injectable|exception filter|\bDTOs?\b' | head -5 | tr '\n' ' ')"
 [ -z "$LEAK" ]
 check $? "the machine text names no NestJS-only concept (pipes, interceptors, findAndCount, DTO …)" "found: $LEAK"
 has 'cannot fail when the logic breaks' "$SK"
@@ -77,11 +77,9 @@ check $? "Gate 1 names the lazier version in one line as an option the user pick
 grep -qF '{{SHARED_PRIMITIVES_INVENTORY}}' "$SK"
 check $? "Appendix A has the {{SHARED_PRIMITIVES_INVENTORY}} slot" \
         "rung 2 of the ladder has nothing to read without it"
-has 'Delegating to the migration skill means invoking that skill' "$SK"
-check $? "§5.3 says what delegating to the migration skill buys (its checks), not a different command"
-has 'stop it at the end only if it was not running when you began' "$SK"
-check $? "§5.3 stops the DB only if this run found it stopped" \
-        "an orchestrator keeps its DB up across tasks; a second start command does not make it yours"
+grep -qF '{{MIGRATION_POLICY}}' "$SK" && grep -qF '{{VERIFY_SEQUENCE}}' "$SK" &&
+  ! grep -qE '\{\{(MIGRATION_POLICY|VERIFY_SEQUENCE|LAYER_TDD_SEQUENCE)\}\}' "$G2"
+check $? "the plan references the API skill for schema and verification policy"
 has 'is an input, not a default' "$SK"
 check $? "§2.3 takes a caller-passed decision (user answer, assumed (orchestrator)) as input, not an invented fact"
 has 'stays exempt only while it holds no logic of its own' "$SK"
@@ -132,6 +130,30 @@ check $? "the snapshot reads a Rust api root: Axum/SeaORM majors, entities by de
         "$(sed -n '/^## 1/,/^## 2/p;/^## 5/,$p' "$CTX" 2>/dev/null | head -40)"
 rm -rf "$SBX"
 
+# Root JS tooling must not hide a Python/Rust backend.
+SBX="$(mktemp -d)"
+mkdir -p "$SBX/.claude/skills/api-creator/scripts" "$SBX/apps/api" "$SBX/apps/web"
+cp "$SS" "$SBX/.claude/skills/api-creator/scripts/"
+echo '{"dependencies":{"root-tool":"1"}}' > "$SBX/package.json"
+echo '[project]
+dependencies = ["fastapi>=0.115"]' > "$SBX/apps/api/pyproject.toml"
+touch "$SBX/apps/api/uv.lock"
+S="$SBX/.claude/skills/api-creator/scripts/update-skill-context.sh"
+CTX="$SBX/.claude/skills/api-creator/assets/codebase-context.md"
+bash "$S" --stdout > "$SBX/out" && [ ! -e "$CTX" ] &&
+  grep -q 'framework | FastAPI' "$SBX/out" && grep -q 'package manager | uv' "$SBX/out" &&
+  grep -q 'fastapi>=' "$SBX/out" && grep -q 'dependencies: root-tool' "$SBX/out"
+check $? "FastAPI monorepo snapshot reads Python and JS manifests without writing to the skill"
+bash "$S" >/dev/null
+cp "$CTX" "$SBX/before"
+rm "$SBX/apps/api/pyproject.toml"
+printf '[dependencies]\naxum = "0.8"\n' > "$SBX/apps/api/Cargo.toml"
+bash "$S" --stdout > "$SBX/out" && cmp -s "$CTX" "$SBX/before" &&
+  grep -q 'framework | Axum 0.8' "$SBX/out" && grep -q 'dependencies: root-tool' "$SBX/out" &&
+  grep -q 'Cargo.toml` dependencies: axum' "$SBX/out"
+check $? "read-only Rust monorepo scan preserves an existing snapshot and lists Cargo and JS dependencies"
+rm -rf "$SBX"
+
 # --- migration sibling sync (generation-guide §2b) ----------------------------------------
 # The marker is what lets a Refresh replace an untouched copy with a fixed plugin source, and never a copy
 # the team edited. Walk every branch on a throwaway pair of files.
@@ -151,11 +173,13 @@ cp "$D" "$SBX/before"; ! bash "$SY" "$D" "$D" 2>/dev/null && cmp -s "$D" "$SBX/b
 check $RC "sync-migration-sibling: installs, no-ops, re-copies an untouched copy, never overwrites an edited one, adopts an unmarked equal one, refuses source = destination" \
         "got: $R1 | $R2 | $R3 (fix landed: $GOT_FIX) | $R4 (edit kept: $KEPT) | $R5 | $R6"
 # a marker-less copy of an earlier release (the pre-marker era) is recognised and refreshed
-REL="$(grep -v '^#' "$DIR/scripts/released-sibling-sha256.txt" | awk '$2=="axum-migration"{print $3; exit}')"
-git -C "$DIR" show "$REL:plugins/backend/skills/axum-migration/SKILL.md" 2>/dev/null | sed -E 's/(fastapi|axum)-domain-module/api-creator/g' > "$D"
-R7="$(bash "$SY" "$S" "$D")"
+cp "$SY" "$SBX/"
+printf 'old release\n' > "$D"
+if command -v sha256sum >/dev/null; then HASH=$(sha256sum < "$D"); else HASH=$(shasum -a 256 < "$D"); fi
+printf '%s axum-migration fixture\n' "${HASH%% *}" > "$SBX/released-sibling-sha256.txt"
+R7="$(bash "$SBX/sync-migration-sibling.sh" "$S" "$D")"
 case "$R7" in "updated released "*) RC7=0 ;; *) RC7=1 ;; esac
-check $RC7 "sync-migration-sibling: a marker-less copy of a released axum-migration ($REL) is replaced" "got: $R7"
+check $RC7 "sync-migration-sibling: recognizes an unmarked released copy without git history" "got: $R7"
 rm -rf "$SBX"
 
 # --- gate templates ------------------------------------------------------------------
@@ -166,18 +190,14 @@ has 'this project tests' "$G2"
 check $? "the gate2 template's test matrix defers to the project's test bar"
 grep -qF 'New dependency' "$G2"
 check $? "the gate2 decisions recap has a New dependency row"
-has 'ponytail:' "$FR"
-check $? "the final report has a section for deferred shortcuts (ponytail: markers)"
 has 'Ladder rule' "$FR"
 check $? "the final report's architecture checks include the ladder rule"
 
 # --- test-checker ---------------------------------------------------------------------
-for needle in 'Cut what cannot fail' 'mock-returns-mock' 'net: −' 'Keep the ledger' 'no-trigger' 'trigger-met' 'Lean already. Ship.'; do
-  has "$needle" "$TC"
-  check $? "test-checker's template carries '$needle'"
-done
-has 'never a Cut' "$TC"
-check $? "test-checker never flags the single smoke test / self-check as a Cut"
+! grep -qE 'ponytail:|comment out the branch|flip the condition' "$TC" "$FR" "$SK"
+check $? "the pair requires neither product mutations nor a dedicated shortcut ledger"
+grep -q -- '--stdout' "$SK"
+check $? "the API skill documents the read-only snapshot"
 
 # The pair's headline promise is one source of truth for the quality rules. Two ways it breaks:
 # the pointer lists what lives over there (an inventory of a file the generator is about to tailor —

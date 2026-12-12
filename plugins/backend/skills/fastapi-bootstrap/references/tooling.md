@@ -5,7 +5,7 @@ drift. Append these tables to the file written in phase 1.
 
 ```toml
 [tool.ruff]
-target-version = "py315"   # PY from phase 0
+target-version = "py<PY_DIGITS>"   # PY from phase 0
 line-length = 100
 # ["."] so the top-level `app` / `tests` packages resolve as first-party. ["app",
 # "tests"] makes isort look *inside* them, so `app.*` is classified third-party and
@@ -33,7 +33,7 @@ ignore = ["B008"]  # FastAPI's Depends()/Query() in defaults is the documented i
 "tests/conftest.py" = ["E402"]
 
 [tool.mypy]
-python_version = "3.15"    # PY from phase 0
+python_version = "<PY>"    # PY from phase 0
 strict = true
 plugins = ["pydantic.mypy"]
 exclude = ["app/db/migrations/versions/"]  # generated, and Alembic's globals confuse it

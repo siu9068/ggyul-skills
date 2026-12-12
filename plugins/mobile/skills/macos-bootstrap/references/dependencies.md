@@ -31,12 +31,12 @@ Switching globally needs `sudo xcode-select -s`. Exporting the env var for the s
 not, and it is what this skill does:
 
 ```bash
-export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+export DEVELOPER_DIR="<selected Xcode>/Contents/Developer"
 xcodebuild -version              # Xcode 26.x
 xcodebuild -checkFirstLaunchStatus || echo 'first launch pending: ask before xcodebuild -runFirstLaunch'
 ```
 
-If several Xcodes are installed (`ls -d /Applications/Xcode*.app`), ask which one. If none is
+Use the phase 0 Xcode selection throughout. If none is
 (`xcrun: error: missing DEVELOPER_DIR path` after the export), Xcode is absent, not
 misconfigured: ask whether the user will install it (App Store or developer.apple.com, a
 large download they start themselves) or accept the reduced ladder.

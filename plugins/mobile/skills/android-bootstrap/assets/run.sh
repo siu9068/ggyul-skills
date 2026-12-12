@@ -4,34 +4,64 @@
 #   AVD=<name>             emulator to boot when no device is connected (default: the first AVD)
 #   ANDROID_SERIAL=<id>    target this connected device instead of picking one
 set -euo pipefail
+# Look up the current LTS only during an explicit new-project preflight.
+project_jdk() {
+  local root=$1 lookup=$2 daemon app pin
+  daemon="$root/gradle/gradle-daemon-jvm.properties"
+  app="$root/app/build.gradle.kts"
+  if [ -f "$daemon" ]; then
+    pin=$(sed -nE 's/^toolchainVersion[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p' "$daemon")
+  elif [ -f "$root/.java-version" ]; then
+    pin=$(sed -nE '1s/^([0-9]+)(\..*)?$/\1/p' "$root/.java-version")
+  elif [ -f "$app" ]; then
+    pin=$(sed -nE 's/^[[:space:]]*targetCompatibility[[:space:]]*=[[:space:]]*JavaVersion.VERSION_([0-9]+).*/\1/p' "$app")
+  elif [ "$lookup" = true ]; then
+    pin=$(curl -fsSL --max-time 15 https://api.adoptium.net/v3/info/available_releases |
+      sed -nE 's/.*"most_recent_lts"[[:space:]]*:[[:space:]]*([0-9]+).*/\1/p')
+  else
+    return 1
+  fi
+  case "$pin" in ""|*[!0-9]*) return 1 ;; esac
+  echo "$pin"
+}
+if [ "${1:-}" = --resolve-jdk ]; then
+  project_jdk "${2:-.}" true || { echo "Check the project toolchain or Adoptium LTS metadata." >&2; exit 1; }
+  exit
+fi
 cd "$(dirname "$0")/.."
-mkdir -p build
-
-# Gradle runs on JDK 25 (SKILL.md phase 0): JAVA_HOME if it is 25, java_home -v 25, Homebrew openjdk@25, java on PATH.
-jdk25() {
-  for h in "${JAVA_HOME:-}" "$(/usr/libexec/java_home -v 25 2>/dev/null)" \
-    "$(brew --prefix openjdk@25 2>/dev/null)/libexec/openjdk.jdk/Contents/Home" \
+# Preflight and the installed launcher use the same JDK search.
+find_jdk() {
+  local h
+  for h in "${JAVA_HOME:-}" "$(/usr/libexec/java_home -v "$1" 2>/dev/null)" \
+    "$(brew --prefix "openjdk@$1" 2>/dev/null)/libexec/openjdk.jdk/Contents/Home" \
     "$(java -XshowSettings:properties -version 2>&1 | sed -n 's/^ *java\.home = //p')"; do
-    case "$("$h/bin/java" -version 2>&1)" in *'version "25"'* | *'version "25.'*) echo "$h"; return 0 ;; esac
+    [ -n "$h" ] && [ -x "$h/bin/javac" ] || continue
+    case "$("$h/bin/java" -version 2>&1)" in *"version \"$1\""* | *"version \"$1."*) echo "$h"; return 0 ;; esac
   done
   return 1
 }
-if ! JAVA_HOME=$(jdk25); then
-  echo "No JDK 25 found (JAVA_HOME, java_home -v 25, brew openjdk@25, java on PATH). Install one: brew install openjdk@25" >&2
+if [ "${1:-}" = --jdk-home ]; then
+  find_jdk "${2:?expected JDK major}"
+  exit
+fi
+if ! major=$(project_jdk . false) || ! JAVA_HOME=$(find_jdk "$major"); then
+  echo "Check the project's JDK pin and installation." >&2
   exit 1
 fi
 export JAVA_HOME
+mkdir -p build
 
 sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 if [ -z "$sdk" ] && [ -f local.properties ]; then sdk=$(sed -n 's/^sdk\.dir=//p' local.properties); fi
 if [ -z "$sdk" ]; then sdk="$HOME/Library/Android/sdk"; fi
 adb="$sdk/platform-tools/adb"
 emulator="$sdk/emulator/emulator"
-if [ ! -x "$adb" ] || [ ! -x "$emulator" ]; then echo "adb or emulator not found under $sdk; set ANDROID_HOME" >&2; exit 1; fi
+if [ ! -x "$adb" ]; then echo "adb not found under $sdk; set ANDROID_HOME" >&2; exit 1; fi
 "$adb" start-server >/dev/null 2>&1
 
 serial="${ANDROID_SERIAL:-$("$adb" devices | awk 'NR > 1 && $2 == "device" && !s { s = $1 } END { print s }')}"
 if [ -z "$serial" ]; then
+  [ -x "$emulator" ] || { echo "No connected device and no emulator under $sdk" >&2; exit 1; }
   avd="${1:-${AVD:-$("$emulator" -list-avds 2>/dev/null | sed -n 1p)}}"
   if [ -z "$avd" ]; then
     echo "No AVD found. Create one in Android Studio (Device Manager) or with avdmanager." >&2

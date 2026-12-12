@@ -34,16 +34,18 @@ Anything promoted lists the call sites updated in the same change.
 
 ## 4. Verification results
 
+Omit inapplicable rows. Use the affected controls and layout scope from the plan.
+
 | Check | Command | Result |
 |-------|---------|--------|
 | Lint | … | |
 | Type check | … | |
 | Tests | … | |
 | Build | … | |
-| Rendered | rung reached (R1–R4, §6.0) + the `assets/render-check.mjs` invocation(s) run + their `errors` (none / listed). At R4, or an R3 through the project's preview path, write "no harness run" and why | |
+| Rendered | Rung reached (R1–R4), browser method, sanitized `assets/render-check.mjs` invocation if used, errors and remaining gaps. Never include credentials or cookie values. | |
 | Visual defects | `assets/visual-defect-checklist.md` — grep block + widths / screen states / **interaction states** (hover, pressed, focus, disabled) looked at | |
 | Alignment | `assets/measure-alignment.js` at wide + ~375px — see the measurement table below | |
-| Defaults | `assets/ui-defaults.md` §18 walked — items 1–7 plus the applicable ones; every value that left a project value or a default named with its reason, or "no deviations" | |
+| Defaults | `assets/ui-defaults.md` §18 walked — items 1–7 plus the applicable ones; list deviations and reasons if any | |
 | Layout match | the Gate 2 layout — sibling screen mirrored, or the pasted sketch spec: matches, or the row/width it does not | |
 
 Every row must be an actually-executed result. A row that was not run says "not run", never "pass".

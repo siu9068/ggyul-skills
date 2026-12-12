@@ -46,9 +46,7 @@ three translations, each of which fails in a specific way if rushed:
   palette is easy to do and tedious to undo by hand. Two things are *not* code
   and may be written earlier: the measurement scripts
   (`docs/design-system/{contrast,to-oklch}.js` — phase 3 can't run without them)
-  and the preview, which lives outside the repo. Ingest tooling may also leave a
-  scratch directory (`browse` writes `.gstack/`); gitignoring it is fine, just
-  say you did.
+  and the preview, which lives outside the repo.
 - **Take the system, not the skin.** Extract structural decisions — scale ratios,
   spacing rhythm, palette relationships, radius and elevation language. Do not
   reproduce a reference's logo, illustrations, photography, copy, or its screen
@@ -74,18 +72,19 @@ three translations, each of which fails in a specific way if rushed:
 
 ## Phase notes
 
-**0 · Preflight.** Establish three things before reading any reference.
+**0 · Preflight.** Record the initial state of each file before the import first touches it,
+including measurement helpers, font assets and layout wiring.
 
-1. **Is this the right kind of project?** Look for `src/styles/globals.css` with
+1. Use the supplied `WEB_ROOT` for app source paths, and repository root for docs, `DESIGN.md` and workspace commands. **Is this the right kind of project?** Look for `src/styles/globals.css` with
    `@theme inline`, a `components.json`, and `src/atomics/ui/` (or wherever
    `components.json`'s `aliases.ui` points; that directory is "the UI primitives"
    everywhere below). That's the surface this skill writes to. A repo without it can still be served, but say
    which parts you're adapting and where the tokens will actually land — don't
    silently invent a new location.
 2. **What is in `docs/design-system/` already?** Absent → you're authoring it.
-   Present but still carrying template markers (`Seeded by
-   screen-creator-bootstrap`, `TODO`) → fill it. Present and filled → **stop**
-   and ask whether to update; propose a diff rather than replacing.
+   Inspect individual files and sections. Fill empty template slots only.
+   A `TODO` can coexist with measured values. Preserve filled sections and
+   propose a diff for approval before changing them. Treat `mobile/` as separate.
 3. **What are the references?** URLs, image files, a brand PDF, or prose. Ask
    for at least one if none were given — this skill has nothing to measure
    otherwise, and inventing a direction is `design-consultation`'s job, not
@@ -93,9 +92,8 @@ three translations, each of which fails in a specific way if rushed:
 
 Gate: project surface located, design-system state classified, references in hand.
 
-**1 · Ingest.** Read `references/ingest.md`. URLs go through the **`browse`**
-skill (never the Chrome MCP tools — house rule) to pull computed styles from the
-real rendered page; images are read directly and sampled. Each reference
+**1 · Ingest.** Read `references/ingest.md`. Use the browser authorized by
+the project to inspect computed styles. Sample images directly. Each reference
 produces a raw record: colors with where they appeared, font families and sizes,
 spacing steps, radii, shadows — plus the structural values a frequency tally
 misses (status colors, interaction states, elevation ladder, type hierarchy
@@ -152,14 +150,14 @@ reproducible by the reader with a script sitting next to them.
 a route that renders the changed tokens. The house spelling:
 ```
 pnpm --filter web build          # or pnpm build, standalone
-pnpm --filter web dev            # then look at /login and /
-grep -rnE '#[0-9a-fA-F]{6}\b' src --include='*.tsx'   # should find nothing new
+pnpm --filter web dev            # inspect a real route, e.g. /login when seeded
+grep -rnE '#[0-9a-fA-F]{6}\b' "$WEB_ROOT/src" --include='*.tsx'   # should find nothing new
 node docs/design-system/contrast.js "<fg>" "<bg>"     # re-check the headline pairs against tokens.md
 ```
 Report which references contributed what, which pairs were adjusted for
-contrast, and what the user still has to decide. *Fallback:* if the build breaks,
-the token block is the first suspect — revert `globals.css`, and the phase 7
-docs that describe it, and report rather than patching components to compensate.
+contrast, and what the user still has to decide.
+If the build breaks, revert only this import's edits, including fonts, assets,
+layout wiring, CSS and docs. Preserve unrelated local edits. Report what failed.
 
 **9 · Sync DESIGN.md.** Invoke the `frontend:impeccable` skill with `document`. With
 a filled `docs/design-system/` it runs in **bridge mode**: it derives `DESIGN.md` and
