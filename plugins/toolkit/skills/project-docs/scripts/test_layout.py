@@ -1,0 +1,78 @@
+"""정적 문서 탐색과 높이 검사 회귀 테스트. python3 -B test_layout.py"""
+import contextlib
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import build_html
+import measure_heights
+
+
+class LayoutTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.out = Path(tmp.name)
+        self.project = self.out / "project"
+        self.project.mkdir()
+        self.state = self.out / "docs-state.json"
+        self.state.write_text("{}")
+
+    def test_navigation(self):
+        canvas = {"title": "문서 & 이력", "pages": [{"id": "d08", "name": "08 API"}, {"id": "v01", "name": "V01 계획"}],
+                  "boards": {"a.dc.html": {"page": "d08", "title": "EX-08 API 1/2 요청 & 응답"},
+                             "b.dc.html": {"page": "d08", "title": "EX-08 API 2/2 오류"}}}
+        (self.project / "canvas.json").write_text(json.dumps(canvas))
+        for f in canvas["boards"]:
+            (self.project / f).write_text('<x-dc><helmet><style>.test{color:red}</style><script>bad()</script></helmet><main><h1>API</h1></main></x-dc>')
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(build_html.main(["--out", str(self.out)]), 0)
+        index = (self.out / "html/index.html").read_text()
+        self.assertEqual(index.count('href="d08.html"'), 1)
+        self.assertIn("개발 문서", index)
+        self.assertIn("CSV 밸리데이션", index)
+        page = (self.out / "html/d08.html").read_text()
+        self.assertIn('href="#artboard-a">1. 요청 &amp; 응답</a>', page)
+        self.assertIn('href="#artboard-b">2. 오류</a>', page)
+        self.assertEqual(page.count(".test{color:red}"), 1)
+        self.assertNotIn("<script", page)
+
+    def test_diagram_geometry(self):
+        frame = [0, 0, 200, 100]
+        node = [60, 20, 120, 80]
+        line = [1, 10, 50, 180, 50]
+        check = measure_heights.diagram_issue
+        self.assertIn("노드 겹침", check(frame, [node, [90, 40, 160, 95]], []))
+        self.assertIn("노드 잘림", check(frame, [[-15, 10, 90, 30]], []))
+        self.assertIn("연결선 잘림", check(frame, [], [[1, 100, 10, 220, 10]]))
+        self.assertIn("노드 관통", check(frame, [node], [line]))
+        self.assertIn("연결선 교차", check(frame, [], [line, [2, 40, 10, 40, 80]]))
+        self.assertIn("연결선 겹침", check(frame, [], [line, [2, 30, 50, 140, 50]]))
+        # 그룹 배경, 노드 경계에서 맞닿는 선, 분기점은 허용한다.
+        self.assertIsNone(check(frame, [frame, node], [[1, 10, 50, 60, 50], [2, 40, 20, 40, 50]]))
+
+    @patch("measure_heights.shutil.which", return_value=None)
+    def test_frozen(self, _):
+        self.state.write_text('{"frozen":true}')
+        for args in (["--out", str(self.out)], ["--project", str(self.project)]):
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(measure_heights.main(args), 2)
+        self.assertEqual(self.state.read_text(), '{"frozen":true}')
+
+    @patch("measure_heights.shutil.which", return_value="ego-browser")
+    @patch("measure_heights.subprocess.run")
+    def test_overlapping_diagram(self, run, _):
+        (self.project / "a.dc.html").write_text("<x-dc></x-dc>")
+        run.return_value.stdout = 'RESULT {"a.dc.html":{"height":240,"issue":"SVG 글자 겹침"}}'
+        run.return_value.stderr = ""
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.assertEqual(measure_heights.main(["--out", str(self.out)]), 1)
+        self.assertIn("LAYOUT FAIL a.dc.html SVG 글자 겹침", buf.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

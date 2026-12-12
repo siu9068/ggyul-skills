@@ -5,7 +5,9 @@
 상태 파일: <out>/docs-state.json
   {"version": null|"v1", "since": SHA|null, "since_tag": 태그|null, "dir": "docs/project-docs", "scope": "dev"|"all",
    "auto_update": bool, "versions": [{"version", "since", "until", "until_tag", "date", "dir"}],
-   "docs": {"<문서 키>": {"page", "status", "commit", "sources", "boards", "note", "version"}}}
+   "docs": {"<문서 키>": {"page", "status", "commit", "written", "sources", "boards", "note", "version", "worktree", "reviewed"}}}
+  commit은 문서를 마지막으로 코드와 맞춰 본 커밋(plan의 기준), written은 보드 내용을 마지막으로 쓴 커밋, version은 그때의 세트 버전이다
+  worktree는 이미 반영한 미커밋 파일의 Git 해시, reviewed는 2차 검토 완료 여부다.
   version이 null이면 버전 관리를 하지 않는다. <out>/versions/<버전>/은 동결본이고 그 상태 파일에는 "frozen": true가 있다.
 보드 파일: <out>/project/<file>
 변경 감지는 작업 트리 기준이다: git diff <기준 커밋> (HEAD 인자 없이) + untracked 파일.
@@ -15,18 +17,26 @@
                                  --version을 주면 버전 관리를 켜고 since=HEAD
   config [--scope dev|all] [--auto-update yes|no] 값을 바꾸고 현재 값을 출력한다
   checkpoint [--version v2] [--at 커밋|태그]  현재 세트를 versions/<버전>/에 동결하고 새 버전으로 잇는다
-  plan   [--only K,K | --all | --since SHA]  이번에 쓸 문서를 웨이브별로 낸다. 1차와 2차 목록, 문서별 이유, changed_files.
-                                 scope가 dev면 V 문서를 뺀다. --since는 그 커밋 뒤 바뀐 경로와 sources가 겹치는 문서만 낸다
-  record --doc K --status S [--commit SHA] [--sources a,b] [--boards JSON] [--note T] [--page ID] [--version V]
+  plan   [--existing] [--only K,K | --all | --since SHA]  이번에 쓸 문서를 웨이브별로 낸다. 1차와 2차 목록, 문서별 이유, changed_files.
+                                 scope가 dev면 V 문서를 뺀다. --since는 그 커밋 뒤 바뀐 경로를 근거로 쓰는 문서와 그 사용처를 낸다
+  record --doc K --status S [--reviewed --evidence JSON] [--commit SHA] [--sources JSON배열|a,b] [--boards JSON] [--note T] [--page ID] [--version V]
+                                 --boards를 주면 내용을 쓴 것으로 보고 written과 version을 함께 올린다
   canvas [--title T]             상태의 보드 목록으로 project/canvas.json의 페이지와 보드 자리를 맞춘다
-  stamp                          00 문서 맵의 data-doc-status 칸에 작성 상태를, 버전 관리 중이면 모든 보드의 data-doc-version 칸에 현재 버전을 적는다
+  stamp                          00 문서 맵의 data-doc-status 칸에 작성 상태를, data-doc-base 칸에 그 문서를 쓴 기준(태그 또는 커밋 7자리)을,
+                                 버전 관리 중이면 각 문서 보드의 data-doc-version 칸에 그 문서를 마지막으로 쓴 버전을 적는다
   deps                           00 문서 맵에 넣을 근거와 사용처 관계 표
   report                         문서별 작성 상태, "기록 없음" 수, "소유 문서 미작성" 수 표
   check  --doc K [--prev F] [--files a,b]  검토 기준 가운데 기계로 볼 수 있는 것: ID 형식, 남의 ID 정의, 기존 ID 유지, 링크 대상,
                                  괄호 부연, 서술형, 시크릿, 04 번호 짝, 05 시안 누락, 부제와 그림 설명 단락
+  verify [--complete] [--inventory JSON파일] 등록된 세트의 검토 완료, 필수 페이지, 최종 링크, 시험과 추적표 일치 검사
   lint                           project/의 형식: support.js 줄, x-dc, data-dc-script, canvas.json boards와 order, 파일 이름
 """
 import argparse
+from pathlib import Path
+import functools
+import hashlib
+import check_consistency
+import check_coverage
 import glob
 import datetime
 import json
@@ -70,11 +80,11 @@ DOCS = [
     ("V02", "사용자 요구사항", 7, ["01", "02", "03"]),
     ("V06", "설치 적격성 평가 계획", 7, ["09", "12", "13"]),
     ("V03", "기능 위험 평가", 8, ["02", "V02"]),
-    ("V04", "기능 명세", 8, ["02", "03", "04"]),
+    ("V04", "기능 명세", 8, ["02", "03", "04", "07", "08", "V02"]),
     ("V07", "설치 적격성 평가 보고", 8, ["V01", "V06"]),
     ("V10", "성능 적격성 평가 계획", 8, ["01", "V02"]),
     ("V05-DS", "설계 명세", 9, ["06", "07", "08", "12", "V04"]),
-    ("V08", "운영 적격성 평가 계획", 9, ["04", "14", "V03", "V04"]),
+    ("V08", "운영 적격성 평가 계획", 9, ["03", "04", "08", "14", "V03", "V04"]),
     ("V11", "성능 적격성 평가 보고", 9, ["V01", "V10"]),
     ("V05-DR", "설계 검토 기록", 10, ["V02", "V04", "V05-DS"]),
     ("V09", "운영 적격성 평가 보고", 10, ["10", "V01", "V08"]),
@@ -119,6 +129,7 @@ OPS_DOCS = {"12", "13", "14", "22", "23", "V06", "V07"}
 # 사람이 읽어도 알 수 없는 개발 내부 매핑 칸. 이슈와 PR 칸은 그 기록이 목적인 문서에서만 쓴다.
 NOISE_LABELS = {"수행자", "시행자", "수행 역할", "담당 역할", "수행자 서명", "역할별 수행자", "요청자", "요청일", "쓰는 API", "담당 API 경로", "담당 테이블", "배포 단위", "사용 컴포넌트", "호출 구성 요소",
                 "스키마 변경 이력", "마이그레이션", "엔티티", "엔티티 주석", "컨트롤러", "검증 위치"}
+EXEC_DOCS = {"V07", "V09", "V11"}  # 시험 실행 기록. 누가 수행했는지 남아야 해서 빈 "수행자" 칸을 둔다
 ISSUE_LABELS = {"관련 이슈와 PR", "관련 이슈", "연결 이슈", "모듈을 바꾼 이슈"}
 PROCESS_RE = re.compile(r"확인 필요|조회하지 못|찾지 못|확인하지 못|판정 못|알 수 없")
 ISSUE_DOCS = {"09", "10", "11", "V05-DR", "V07", "V09", "V11", "V15-CHG", "V15-REV"}
@@ -182,7 +193,7 @@ def in_scope(state, key):
 def sources(root, key, st):
     """기록된 근거 경로. 10과 25는 작성자가 빠뜨려도 변경 기록 파일을 본다."""
     src = list(st.get("sources") or [])
-    if key in HISTORY_DOCS and HISTORY not in src and os.path.isfile(os.path.join(root, HISTORY)):
+    if key in HISTORY_DOCS and HISTORY not in src:  # 삭제도 변경이므로 현재 파일 유무와 무관하게 본다
         src.append(HISTORY)
     return src
 
@@ -190,7 +201,7 @@ def sources(root, key, st):
 def changed(root, base, paths=()):
     """base 커밋 뒤 작업 트리에서 바뀐 경로. 커밋 전 변경과 untracked 파일도 넣는다. base를 못 찾으면 None."""
     spec = ["--", *paths] if paths else []
-    diff = git(root, "diff", "--name-only", base, *spec)
+    diff = git(root, "diff", "--name-only", "--no-renames", base, *spec)
     if diff is None:
         return None
     new = git(root, "ls-files", "--others", "--exclude-standard", *spec) or ""
@@ -198,7 +209,7 @@ def changed(root, base, paths=()):
 
 
 def git(root, *args):
-    r = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True)
+    r = subprocess.run(["git", "-C", root, "-c", "core.quotePath=false", *args], capture_output=True, text=True)
     return r.stdout.strip() if r.returncode == 0 else None
 
 
@@ -208,30 +219,134 @@ def target_commit(root):
     return (git(root, "rev-list", "-n1", tag) if tag else git(root, "rev-parse", "HEAD")), tag
 
 
-def reason(root, proj, key, st, target):
+def source_changes(root, proj, base, src):
+    paths = changed(root, base, src)
+    out = os.path.relpath(os.path.dirname(proj), root) + "/"
+    return None if paths is None else [p for p in paths if not p.startswith(out)]
+
+
+def snapshot(root, paths):
+    """이미 문서에 반영한 미커밋 변경만 기록한다. 삭제된 파일의 값은 None이다."""
+    return {p: git(root, "hash-object", "--", p) for p in paths}
+
+
+def reason(root, proj, key, st, target, tag, since):
+    if since and not (st and st.get("boards")):
+        return None
     if st is None or st.get("status") not in DONE:
         return "없음" if st is None else f"상태 {st.get('status')}"
     if any(not os.path.isfile(os.path.join(proj, b["file"])) for b in st.get("boards", [])) or not st.get("boards"):
         return "보드 파일 없음"
     if key == "09":
-        return None if st.get("commit") == target else "대상 릴리스 변경"
+        if since and (not tag or git(root, "merge-base", "--is-ancestor", target, since) is not None):
+            return None
+        if st.get("commit") != target or st.get("release_tag", tag) != tag:
+            return "대상 릴리스 변경"
+        return None
     src = sources(root, key, st)
-    if src and st.get("commit"):
-        ch = changed(root, st["commit"], src)
+    base = since or st.get("commit")
+    if src and base:
+        ch = source_changes(root, proj, base, src)
         if ch is None:
             return "기준 커밋을 찾지 못함"
+        if not since and st.get("worktree"):
+            previous, current = st["worktree"], snapshot(root, ch)
+            ch = sorted(p for p in previous.keys() | current.keys()
+                        if p not in previous or p not in current or previous[p] != current[p])
         if ch:
             return "근거 경로 변경: " + ", ".join(ch[:3])
     return None
+
+
+def affected(keys):
+    """근거가 바뀐 경우 부분 세트에서도 간접 사용처까지 찾는다."""
+    result = set(keys)
+    for key, _, _, deps in DOCS:
+        if result.intersection(deps):
+            result.add(key)
+    return result
+
+
+def board_digest(proj, file):
+    path = Path(proj) / file
+    if not path.is_file():
+        return None
+    # stamp가 바꾸는 메타데이터만 제외한다.
+    text = path.read_text(encoding="utf-8")
+    text = re.sub(r'<tr><th>문서 버전</th><td data-doc-version>[^<]*</td></tr>', '', text)
+    text = re.sub(r'(<td\b[^>]*\bdata-doc-(?:version|status|base)\b[^>]*>)[^<]*(</td>)', r'\1\2', text)
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def source_digest(root, source):
+    path, _, location = source.partition(":")
+    if path == "기록":
+        if not location.strip() or location.strip() in check_consistency.NO_EVIDENCE:
+            raise Fail("정확성 원기록 식별자 누락")
+        return None
+    if path == "git":
+        return git(root, "rev-parse", "--verify", "-q", "--end-of-options", location + "^{commit}") or ""
+    file = Path(root) / path
+    if Path(path).is_absolute() or not file.resolve().is_relative_to(Path(root).resolve()) or not file.is_file():
+        return ""
+    digest = hashlib.sha256()
+    with file.open("rb") as stream:
+        for block in iter(lambda: stream.read(65536), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def review_record(root, proj, boards, raw):
+    try:
+        entries = json.loads(raw)
+    except (ValueError, TypeError) as e:
+        raise Fail("--reviewed에는 보드별 독립 검토 결과 --evidence JSON이 필요하다") from e
+    if not isinstance(entries, dict) or set(entries) != {b["file"] for b in boards}:
+        raise Fail("--evidence는 해당 문서의 전체 보드와 일치해야 한다")
+    for file, row in entries.items():
+        if not isinstance(row, dict) or row.get("result") not in ("일치", "미확인 명시"):
+            raise Fail(f"정확성 {file} 불일치 또는 판정 누락")
+        for field in ("source", "checked"):
+            value = row.get(field)
+            if not isinstance(value, str) or value.strip() in check_consistency.NO_EVIDENCE or SECRET_RE.search(value):
+                raise Fail(f"정확성 {file} {field}에 비밀값 없이 원본과 대조 내용을 적는다")
+        digest = board_digest(proj, file)
+        if not digest:
+            raise Fail(f"정확성 {file} 보드 파일 없음")
+        entries[file] = {k: row[k] for k in ("source", "checked", "result")}
+        entries[file]["digest"] = digest
+        origin = source_digest(root, row["source"])
+        if origin == "":
+            raise Fail(f"정확성 {file} 근거 파일 또는 Git 기준이 없다")
+        entries[file]["origin"] = origin
+    return entries
+
+
+def pending_reviews(state, proj, root):
+    pending = {}
+    origin = functools.lru_cache(None)(source_digest)
+    for key, st in state["docs"].items():
+        evidence = st.get("evidence", {})
+        if (st.get("status") not in DONE or not st.get("reviewed") or not st.get("boards")
+                or set(evidence) != {b["file"] for b in st["boards"]}
+                or any(r.get("result") not in ("일치", "미확인 명시") or not r.get("source") or not r.get("checked")
+                       for r in evidence.values())):
+            pending[key] = "독립 검토 미완료"
+        elif any(not evidence.get(b["file"], {}).get("digest") or
+                 evidence[b["file"]]["digest"] != board_digest(proj, b["file"]) for b in st["boards"]):
+            pending[key] = "검토 후 보드 변경"
+        elif not state.get("frozen") and any(row.get("origin") != origin(root, row["source"]) for row in evidence.values()):
+            pending[key] = "검토 후 원본 변경"
+    return pending
 
 
 def cmd_plan(args):
     state = live(args.out)
     proj = project_dir(args.out)
     target, tag = target_commit(args.root)
-    docs = [d for d in DOCS if in_scope(state, d[0])]
+    docs = [d for d in DOCS if in_scope(state, d[0]) and (not args.existing or d[0] in state["docs"])]
     ver = cur_version(state)
-    why, vstart = {}, set()
+    why = {}
     if args.only:
         for k in (x.strip() for x in args.only.split(",")):
             if k not in KEYS:
@@ -239,27 +354,23 @@ def cmd_plan(args):
             if not in_scope(state, k):
                 raise Fail(f"범위 밖 문서: {k}. scope가 {state.get('scope')}다")
             why[k] = "지정"
-    elif args.since:
-        if git(args.root, "rev-parse", "--verify", "-q", args.since + "^{commit}") is None:
-            raise Fail(f"커밋을 찾지 못함: {args.since}")
-        for k, _, _, _ in docs:  # 갱신은 근거 경로가 겹치는 문서만. 근거 문서 연쇄는 넣지 않는다
-            st = state["docs"].get(k)
-            src = sources(args.root, k, st) if st and st.get("boards") else []
-            ch = changed(args.root, args.since, src) if src else []
-            if ch:
-                why[k] = "근거 경로 변경: " + ", ".join(ch[:3])
     else:
+        if args.since and git(args.root, "rev-parse", "--verify", "-q", args.since + "^{commit}") is None:
+            raise Fail(f"커밋을 찾지 못함: {args.since}")
         for k, _, _, deps in docs:  # 웨이브 순서라 근거 문서가 먼저 판정된다
             st = state["docs"].get(k)
-            r = "전체 재작성" if args.all else reason(args.root, proj, k, st, target)
+            r = "전체 재작성" if args.all else reason(args.root, proj, k, st, target, tag, args.since)
+            up = [d for d in deps if d in why and why[d] != "버전 시작"]
+            if up and not r:
+                r = "근거 문서 재작성: " + ", ".join(up)
             if ver and k in VERSION_DOCS and st and st.get("version") != ver:
-                # 다른 이유가 있어도 버전 시작을 앞에 붙인다. 작성자가 이전 버전 기록을 빼야 하는지 이 글자로 안다
+                # 버전만 바뀌면 전파하지 않는다. 릴리스나 근거 변경이 겹치면 사용처도 갱신한다.
                 r = "버전 시작" + (", " + r if r else "")
-                vstart.add(k)
-            up = [d for d in deps if d in why and d not in vstart]  # 버전 시작은 사용처로 번지지 않는다
-            if r or up:
-                why[k] = r or "근거 문서 재작성: " + ", ".join(up)
-    second = set(why)
+            if r:
+                why[k] = r
+    pending = pending_reviews(state, proj, args.root)
+    recheck = affected(why if args.only else pending)
+    second = set(why) | {k for k, _, _, _ in docs if k in recheck and state["docs"].get(k, {}).get("boards")}
     written = set(why) | {k for k, s in state["docs"].items() if s.get("boards")}  # 한 번도 안 쓴 문서는 2차에 넣지 않는다
     if why:
         second |= {"00"} & written  # ID 형식 예시와 작성 상태가 바뀐다
@@ -267,12 +378,24 @@ def cmd_plan(args):
     base = args.since or oldest(args.root, [s["commit"] for k, s in state["docs"].items() if s.get("commit") and in_scope(state, k)])
     outdir = os.path.relpath(args.out, args.root).replace(os.sep, "/") + "/"
     files = [f for f in (changed(args.root, base) or []) if not f.startswith(outdir)] if base else []  # 산출물 자신은 뺀다
+    if not args.since:  # 이미 반영했던 변경을 되돌렸으면 git diff에서 사라져도 다시 확인한다.
+        files = sorted(set(files).union(*(state["docs"].get(k, {}).get("worktree", {}) for k in why)))
     out = {"target_commit": target, "target_tag": tag, "head": git(args.root, "rev-parse", "HEAD"), "scope": state.get("scope"),
            "version": ver, "since": state.get("since"), "since_tag": state.get("since_tag"),
            "pass1": [w for w in waves(why) if w[1]], "pass2": [w for w in waves(second) if w[1]], "why": why,
-           "base_commit": base, "changed_files": files[:200]}
+           "needs": NEEDS in pending or needs_pending(state, proj) or ("00" in why and "00" not in state["docs"]),
+           "base_commit": base, "changed_files": files}
     print(json.dumps(out, ensure_ascii=False, indent=1))
     print(f"PLAN {len(why)} pass2={len(second)}")
+
+
+def needs_pending(state, proj):
+    docs = state["docs"]
+    if "00" not in docs and NEEDS not in docs:
+        return False
+    info = docs.get(NEEDS, {})
+    return (info.get("status") not in DONE or info.get("pending", False) or not info.get("boards")
+            or any(not os.path.isfile(os.path.join(proj, b["file"])) for b in info["boards"]))
 
 
 def oldest(root, commits):
@@ -287,30 +410,95 @@ def cmd_record(args):
     if args.doc not in KEYS + [NEEDS]:
         raise Fail(f"모르는 문서 키: {args.doc}")
     st = state["docs"].setdefault(args.doc, {"boards": [], "sources": []})
+    previous = st.copy()
+    proj = project_dir(args.out)
     was_adopted = st.get("status") == "기존"
     st["page"] = args.page or (st.get("page") if was_adopted else None) or page_id(args.doc)
     st["status"] = args.status
     if args.commit:
+        if st.get("commit") and st.get("boards"):  # written이 없던 상태 파일의 작성 기준을 보존한다
+            st.setdefault("written", st["commit"])
         st["commit"] = args.commit
+        if args.doc == "09":
+            st["release_tag"] = target_commit(args.root)[1]
     if args.sources is not None:
-        st["sources"] = [s for s in args.sources.split(",") if s]
+        st["sources"] = parse_sources(args.sources)
+    if args.commit and args.doc not in ("09", NEEDS):
+        src = sources(args.root, args.doc, st)
+        paths = source_changes(args.root, project_dir(args.out), args.commit, src) if src else []
+        if paths:
+            st["worktree"] = snapshot(args.root, paths)
+        else:
+            st.pop("worktree", None)
+    new = json.loads(args.boards) if args.boards is not None else st["boards"]
+    if args.evidence is not None and not args.reviewed:
+        raise Fail("--evidence는 --reviewed와 함께 쓴다")
+    if args.reviewed and (not new or args.status not in DONE):
+        raise Fail("--reviewed는 보드가 있고 검토에 통과한 문서에만 쓴다")
     if args.boards is not None:
-        new = json.loads(args.boards)
         for b in new:
             if not re.match(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*\.dc\.html$", b["file"]):
                 raise Fail(f"보드 파일 이름 규칙 위반: {b['file']}")
-        proj = project_dir(args.out)
+    evidence = None
+    if args.reviewed:
+        blocked = [k for k in pending_reviews(state, proj, args.root) if k != args.doc and args.doc in affected([k])]
+        if blocked:
+            raise Fail("상위 문서부터 검토한다: " + ", ".join(blocked))
+        evidence = review_record(args.root, proj, new, args.evidence)
+    basis_changed = any(previous.get(k) != st.get(k) for k in ("commit", "worktree", "sources", "release_tag"))
+    invalidate = args.boards is not None or args.status not in DONE or (basis_changed and not args.reviewed)
+    if invalidate or (args.reviewed and previous.get("evidence") != evidence):
+        for k in affected([args.doc]) & state["docs"].keys():
+            item = state["docs"][k]
+            item["reviewed"] = False
+            item.pop("evidence", None)
+    if args.boards is not None:
         for old in st.get("boards", []):  # 다시 쓰면서 줄어든 보드는 파일도 지운다. canvas가 목록에서 뺀다
             p = os.path.join(proj, old["file"])
             if not was_adopted and old["file"] not in {b["file"] for b in new} and os.path.isfile(p):  # 사람이 만든 보드는 지우지 않는다
                 os.remove(p)
         st["boards"] = new
+        if args.doc == NEEDS:
+            st.pop("pending", None)
+        elif NEEDS in state["docs"]:
+            state["docs"][NEEDS]["pending"] = True
+    if args.reviewed:
+        st["reviewed"] = True
+        st["evidence"] = evidence
+        st.pop("note", None)
     if args.note is not None:  # --note 없이 기록하면 남은 지적 요약을 지우지 않는다
         st["note"] = args.note
-    if args.version or cur_version(state):
+    if args.boards is not None and args.commit:
+        st["written"] = args.commit
+    # 버전은 내용을 쓸 때만 오른다. 영향 없음으로 기준 커밋만 올리는 기록은 문서 버전을 바꾸지 않는다
+    if args.version or (args.boards is not None and cur_version(state)):
         st["version"] = args.version or cur_version(state)
     save(args.out, state)
     print(f"RECORD OK {args.doc} {args.status}")
+
+
+def parse_sources(raw):
+    """JSON 배열이면 그대로, 아니면 쉼표 목록. "git log (a..b, v1.2.0)"처럼 쉼표가 든 근거는 JSON 배열로 넘긴다."""
+    raw = raw.strip()
+    if raw.startswith("["):
+        try:
+            val = json.loads(raw)
+        except json.JSONDecodeError as e:
+            raise Fail("--sources JSON 배열 형식 오류: " + e.msg) from e
+        if not isinstance(val, list) or not all(isinstance(x, str) for x in val):
+            raise Fail("--sources JSON은 문자열 배열이어야 한다")
+        return [x.strip() for x in val if x.strip()]
+    parts = [x.strip() for x in raw.split(",") if x.strip()]
+    if any(x.count("(") != x.count(")") for x in parts):
+        raise Fail("--sources의 괄호 안에 쉼표가 있다. JSON 배열로 넘긴다")
+    return parts
+
+
+def base_label(root, sha):
+    """그 커밋을 가리키는 태그, 없으면 커밋 7자리."""
+    if not sha:
+        return "기록 없음"
+    return git(root, "describe", "--tags", "--exact-match", sha) or sha[:7]
 
 
 def cmd_canvas(args):
@@ -350,6 +538,8 @@ def cmd_canvas(args):
             x += b.get("w", 1280) + GAP
     rank = {page_id(k): i for i, k in enumerate(ORDER)}  # 우리 페이지는 문서 번호 순서, 사람이 만든 페이지는 그 앞에 그대로
     canvas["pages"].sort(key=lambda p: rank.get(p["id"], -1))
+    if canvas["pages"] and canvas.get("launch", {}).get("page") not in have:
+        canvas.setdefault("launch", {})["page"] = canvas["pages"][0]["id"]
     if len(canvas["pages"]) > 40:  # 로컬 파일은 그대로 쓰고, 캔버스에 올릴 때 막히는 것만 알린다
         print(f"WARN 캔버스 페이지가 40개를 넘는다: {len(canvas['pages'])}. Design 캔버스에 올리려면 페이지를 줄인다")
     os.makedirs(proj, exist_ok=True)
@@ -359,13 +549,38 @@ def cmd_canvas(args):
     print(f"CANVAS OK boards={len(boards)} pages={len(canvas['pages'])}")
 
 
+def add_version_row(text):
+    """버전 없이 쓰던 첫 보드의 표준 머리 표에만 문서 버전 행을 넣는다."""
+    table = re.search(r"<table\b[^>]*>(.*?)</table>", text, re.S)
+    if not table:
+        return text
+    rows = list(re.finditer(r"<tr\b[^>]*>\s*<t[hd]\b[^>]*>\s*([^<]+?)\s*</t[hd]>", table.group(1)))
+    if rows and rows[0].group(1) == "항목":
+        rows = rows[1:]
+    if [r.group(1) for r in rows] != ["문서 번호", "기준 릴리스 태그", "기준 커밋", "근거 문서", "사용처"]:
+        return text
+    pos = table.start(1) + rows[1].start()
+    return text[:pos] + "<tr><th>문서 버전</th><td data-doc-version></td></tr>" + text[pos:]
+
+
 def cmd_stamp(args):
     state = live(args.out)
     proj = project_dir(args.out)
     ver = cur_version(state)
+    pending = affected(pending_reviews(state, proj, args.root))
     map_files = {b["file"] for b in state["docs"].get("00", {}).get("boards", [])}
-    files = {b["file"] for d in state["docs"].values() for b in d.get("boards", [])} if ver else map_files
+    owner = {b["file"]: d for d in state["docs"].values() for b in d.get("boards", [])}  # 보드 파일 -> 그 문서 기록
+    files = set(owner) if ver else map_files
     n = nv = 0
+    labels = {}
+
+    def put_base(m):
+        st = state["docs"].get(m.group(2), {})
+        sha = st.get("written") or st.get("commit")
+        if sha not in labels:
+            labels[sha] = base_label(args.root, sha)
+        return m.group(1) + labels[sha] + m.group(4)
+
     for file in sorted(files):
         p = os.path.join(proj, file)
         if not os.path.isfile(p):
@@ -377,24 +592,33 @@ def cmd_stamp(args):
             nonlocal n
             n += 1
             st = state["docs"].get(m.group(2), {})
-            label = st.get("status", "미작성") + (f": {st['note']}" if st.get("note") else "")
+            status = st.get("status", "미작성")
+            label = "자동 검토 통과" if status == "자체 승인" else status
+            if status in DONE and m.group(2) in pending:
+                label = "2차 검토 대기"
+            if st.get("note"):
+                label += f": {st['note']}"
             return m.group(1) + label + m.group(4)
 
         def put_ver(m):
             nonlocal nv
             nv += 1
-            return m.group(1) + ver + m.group(3)
+            return m.group(1) + (owner.get(file, {}).get("version") or ver) + m.group(3)
 
         new = text
         if file in map_files:
             new = re.sub(r'(<td\b[^>]*\bdata-doc-status="([^"]+)"[^>]*>)(.*?)(</td>)', put, new, flags=re.S)
+            new = re.sub(r'(<td\b[^>]*\bdata-doc-base="([^"]+)"[^>]*>)(.*?)(</td>)', put_base, new, flags=re.S)
         if ver:
+            if file == owner[file]["boards"][0]["file"] and "data-doc-version" not in new:
+                new = add_version_row(new)
             new = re.sub(r'(<td\b[^>]*\bdata-doc-version\b[^>]*>)(.*?)(</td>)', put_ver, new, flags=re.S)
         if new != text:
             with open(p, "w", encoding="utf-8") as f:
                 f.write(new)
-    print(f"STAMP OK cells={n}" + (f" versions={nv}" if ver else ""))
-    return 0 if n else 1  # 0칸이면 00 문서 맵에 data-doc-status 칸이 없다는 뜻이다
+    if map_files and not n:
+        raise Fail("00 문서 맵에 data-doc-status 칸이 없다")
+    print((f"STAMP OK cells={n}" if map_files else "STAMP SKIP 00 없음") + (f" versions={nv}" if ver else ""))
 
 
 def id_owner(text):
@@ -419,6 +643,10 @@ class Scan(HTMLParser):
         super().__init__()
         self.ids, self.links, self.texts, self.n, self.desc, self.screens = [], [], [], [], [], set()
         self.link, self.skip = None, 0
+        self.unowned = set()
+        self.titles, self.heading = [], None
+        self.json_examples, self.example = [], None
+        self.diagrams = []
         self.tree = Node("#root", {})
         self.stack = [self.tree]
 
@@ -433,8 +661,24 @@ class Scan(HTMLParser):
         self.stack[-1].kids.append(node)
         if tag not in self.VOID:
             self.stack.append(node)
-        if a.get("id"):
+        if a.get("id") and tag != "marker":  # 화살촉 ID는 아래에서 같은 SVG 안의 참조와만 대조한다
             self.ids.append(a["id"])
+        if tag == "code" and "data-json" in a:
+            self.example = []
+        if tag == "h1":
+            self.heading = []
+        if tag == "svg":
+            self.diagrams.append({"markers": set(), "refs": set(), "nodes": 0})
+        if self.diagrams and tag in ("path", "line", "polyline", "marker", "rect", "ellipse", "circle", "polygon"):
+            diagram = self.diagrams[-1]
+            if tag == "marker" and a.get("id"):
+                diagram["markers"].add(a["id"])
+            if "data-node" in a:
+                diagram["nodes"] += 1
+            for attr in ("marker-start", "marker-end"):
+                m = re.fullmatch(r"url\(#([^)]+)\)", a.get(attr) or "")
+                if m:
+                    diagram["refs"].add(m[1])
         if a.get("data-n"):
             self.n.append(a["data-n"])
         if a.get("data-desc"):
@@ -447,6 +691,12 @@ class Scan(HTMLParser):
             self.skip += 1
 
     def handle_endtag(self, tag):
+        if tag == "code" and self.example is not None:
+            self.json_examples.append("".join(self.example))
+            self.example = None
+        if tag == "h1" and self.heading is not None:
+            self.titles.append(" ".join("".join(self.heading).split()))
+            self.heading = None
         if tag == "a" and self.link is not None:
             self.links.append(tuple(self.link))
             self.link = None
@@ -458,7 +708,13 @@ class Scan(HTMLParser):
                 break
 
     def handle_data(self, d):
+        if self.example is not None:
+            self.example.append(d)
+        if self.heading is not None:
+            self.heading.append(d)
         if d.strip():
+            if self.stack[-1].attrs.get("data-unowned"):
+                self.unowned.add(d.strip())
             self.stack[-1].kids.append("text")
         if self.link is not None:
             self.link[1] += d
@@ -520,7 +776,14 @@ def env_secrets(root):
 
 
 def cmd_check(args):
-    state = live(args.out)
+    return check_doc(args, live(args.out), scan, final=False)
+
+
+def reject_json_constant(value):
+    raise ValueError(f"JSON에 쓸 수 없는 값 {value}")
+
+
+def check_doc(args, state, read, final):
     proj = project_dir(args.out)
     key = args.doc
     st = dict(state["docs"].get(key) or {})
@@ -530,7 +793,9 @@ def cmd_check(args):
         raise Fail(f"상태 파일에 {key}의 보드가 없다. record --boards 먼저, 또는 --files")
     slug = {re.sub(r"[^A-Za-z0-9_-]", "-", b["file"][: -len(".dc.html")]): b["file"]
             for d in list(state["docs"].values()) + [st] for b in d.get("boards", [])}
-    pages = {d["page"] for d in state["docs"].values() if d.get("boards")} | {page_id(NEEDS)}
+    pages = {d["page"] for d in state["docs"].values() if d.get("boards")}
+    if not final:
+        pages.add(page_id(NEEDS))  # 00을 먼저 쓰고 needs를 마지막에 쓴다
     prev = set()
     if args.prev and os.path.isfile(args.prev):
         with open(args.prev, encoding="utf-8") as f:
@@ -542,22 +807,46 @@ def cmd_check(args):
         for b in d.get("boards", []):
             p = os.path.join(proj, b["file"])
             if os.path.isfile(p) and b not in st["boards"]:
-                for i in scan(p)[0].ids:
+                for i in read(p)[0].ids:
                     where.setdefault(i, set()).add(b["file"])
     prefixes = {re.match(r"[A-Z]+", p_).group(0).lower() for k_, ps in ID_FMT.items() if k_ != "00" for p_ in ps}
 
     def bad(rule, file, detail):
         probs.append(f"FAIL {rule} {file} {detail[:160]}")
 
-    for b in st["boards"]:
+    for position, b in enumerate(st["boards"], 1):
         path = os.path.join(proj, b["file"])
         if not os.path.isfile(path):
             bad("파일", b["file"], "보드 파일이 없다")
             continue
-        sc, raw = scan(path)
+        sc, raw = read(path)
         mine.update(sc.ids)
+        for index, example in enumerate(sc.json_examples, 1):
+            try:
+                json.loads(example, parse_constant=reject_json_constant)
+            except ValueError as e:
+                bad("JSON예시", b["file"], f"{index}번째 JSON 본문을 해석할 수 없다. {e}")
+        for diagram in sc.diagrams:
+            for name in sorted(diagram["refs"] - diagram["markers"]):
+                bad("화살촉", b["file"], f"{name} 정의가 같은 SVG에 없다")
+            if diagram["nodes"] > 12:
+                bad("도식", b["file"], "노드가 12개를 넘는다. 흐름을 나눈다")
+        if final:
+            title = " ".join(b.get("title", "").split())
+            number = re.search(r"\b\d+/\d+\b", title)
+            if key != NEEDS and number and st.get("status") != "기존":
+                if sc.titles != [title]:
+                    bad("제목", b["file"], f"보드 제목과 h1이 다르다. 기준 {title}")
+                if number[0] != f"{position}/{len(st['boards'])}":
+                    bad("순서", b["file"], f"보드 순서와 제목 번호가 다르다. {number[0]}")
+            for text in sorted(sc.unowned.difference(where)):
+                print(f"REVIEW 미연결 {b['file']} {text}")
+            for ident in sorted(sc.unowned.intersection(where)):
+                bad("링크", b["file"], f"{ident} 정의가 있다. 소유 보드로 연결한다")
         for i in sc.ids:
             owner = id_owner(i)
+            if key == "10" and owner == "00" and i not in where:
+                continue  # 이슈 번호도 SHOP-12처럼 문서 번호 형식과 겹칠 수 있다
             if owner and owner != key and i not in prev:
                 bad("남의ID", b["file"], f'id="{i}"는 {owner}가 소유한 형식이다. 참조는 링크로만 한다')
             elif i[:1].islower() and i.split("-")[0] in prefixes:  # 직전 버전에 있었어도 통과시키지 않는다
@@ -578,7 +867,7 @@ def cmd_check(args):
                     bad("링크", b["file"], f"{text.strip()} 링크의 보드가 없다: #{frag}")
                     continue
                 owner = id_owner(tok)
-                if owner != "00" and (owner or tok in where) and f'id="{tok}"' not in open(os.path.join(proj, target), encoding="utf-8").read():
+                if owner != "00" and (owner or tok in where) and tok not in read(os.path.join(proj, target))[0].ids:
                     bad("링크", b["file"], f"{tok} 링크가 가리키는 {target}에 id=\"{tok}\"가 없다")
             elif frag.startswith("page-") and frag[len("page-"):] not in pages:
                 bad("링크", b["file"], f"{text.strip()} 링크의 페이지가 아직 없다: #{frag}. 없는 문서는 링크 없이 이름을 data-unowned span으로 감싼다")
@@ -589,7 +878,7 @@ def cmd_check(args):
                 bad("공식문서", b["file"], f"'미작성' 글자를 칸에 적지 않는다. 아직 없는 소유 문서의 항목은 이름을 <span data-unowned=\"키\">로 감싼다: {t[:60]}")
             if key != "needs" and PROCESS_RE.search(t):
                 bad("공식문서", b["file"], f"작성 과정의 사정을 적지 않는다. 값이 없으면 기록 없음, 해당 없음, 미정 중 하나로: {t[:60]}")
-            if t in NOISE_LABELS or (t in ISSUE_LABELS and key not in ISSUE_DOCS):
+            if (t in NOISE_LABELS and not (t == "수행자" and key in EXEC_DOCS)) or (t in ISSUE_LABELS and key not in ISSUE_DOCS):
                 bad("가독성", b["file"], f"\"{t}\" 칸은 사람이 읽어도 알 수 없는 내부 매핑이라 쓰지 않는다")
             for m in CODE_PATH_RE.finditer(t):
                 if key not in OPS_DOCS or "src/" in m.group(0):
@@ -611,6 +900,13 @@ def cmd_check(args):
                 bad("그림설명", b["file"], f"다이어그램 {where_}에 설명 단락 <p>를 두지 않는다. 꼭 필요한 설명은 아래 짧은 표로 뺀다")
         if key == "04" and sorted(sc.n) != sorted(sc.desc):
             bad("번호짝", b["file"], f"와이어프레임 번호 data-n {sorted(sc.n)}와 화면 설명 번호 data-desc {sorted(sc.desc)}가 다르다")
+    # 체크포인트 전 이력은 동결본에서만 유지한다. 현재 버전의 기록과 DoD ID는 계속 검사한다.
+    if prev - mine and key in VERSION_DOCS & RAW and state.get("versions"):
+        frozen = os.path.join(args.out, state["versions"][-1]["dir"])
+        for b in load(frozen)["docs"].get(key, {}).get("boards", []):
+            old = os.path.join(project_dir(frozen), b["file"])
+            if os.path.isfile(old):
+                prev.difference_update(i for i in read(old)[0].ids if id_owner(i) != key)
     for i in sorted(prev - mine):
         if id_owner(i) in (key, None) and not i[:1].islower():
             bad("ID변경", "-", f"직전 버전의 ID {i}가 사라졌다. 코드에서 없어졌으면 ID를 남기고 상태를 삭제됨으로 적는다")
@@ -619,28 +915,114 @@ def cmd_check(args):
         for b in state["docs"].get("04", {}).get("boards", []):
             p = os.path.join(proj, b["file"])
             if os.path.isfile(p):
-                scr.update(i for i in scan(p)[0].ids if id_owner(i) == "04")
+                scr.update(i for i in read(p)[0].ids if id_owner(i) == "04")
         have = set()
         for b in st["boards"]:
             p = os.path.join(proj, b["file"])
             if os.path.isfile(p):
-                have |= scan(p)[0].screens
+                have |= read(p)[0].screens
         for s_ in sorted(scr - have):
             bad("시안누락", "-", f"04의 화면 {s_}에 data-screen=\"{s_}\"인 시안 보드가 없다")
         print(f"시안 {len(scr & have)}/{len(scr)}")
+    if not final:
+        current = dict(state, docs={**state["docs"], key: st})
+        probs.extend(check_consistency.problems(args.out, current, key))
     for line in probs:
         print(line)
     print(f"CHECK {'FAIL' if probs else 'PASS'} {key} problems={len(probs)}")
     return 1 if probs else 0
 
 
+def cmd_verify(args):
+    """작성 중에는 미뤘던 검사를 실제로 발행할 세트 전체에 적용한다."""
+    state = load(args.out)
+    errors = []
+    if not state["docs"]:
+        raise Fail("검사할 문서가 없다")
+    inventory = None
+    if args.complete and not args.inventory and state["docs"].keys() & check_coverage.COLUMNS.keys():
+        errors.append("FAIL 조사목록 전체 검증에는 --inventory가 필요하다")
+    if args.inventory:
+        try:
+            with open(args.inventory, encoding="utf-8") as f:
+                inventory = json.load(f)
+        except (ValueError, OSError) as e:
+            raise Fail(f"조사 목록 읽기 실패: {e}") from e
+        if not isinstance(inventory, dict):
+            raise Fail("조사 목록은 문서 키와 항목 배열이 있는 객체여야 한다")
+        if args.complete:
+            for key in sorted(check_coverage.COLUMNS.keys() & state["docs"].keys() - inventory.keys()):
+                errors.append(f"FAIL 조사목록 {key} 코드 대조 누락")
+    if args.complete:
+        missing = [k for k in KEYS if in_scope(state, k) and k not in state["docs"]]
+        if missing:
+            errors.append("FAIL 범위 누락 " + ", ".join(missing))
+    if needs_pending(state, project_dir(args.out)):
+        errors.append("FAIL needs 제공받아야 하는 정보 갱신 필요")
+    read = functools.lru_cache(None)(scan)
+    pending = pending_reviews(state, project_dir(args.out), args.root)
+    target, tag = target_commit(args.root)
+    for key, st in state["docs"].items():
+        if key in pending:
+            errors.append(f"FAIL 정확성 {key} {pending[key]}")
+        if not state.get("frozen") and key != NEEDS and st.get("status") in DONE:
+            stale = reason(args.root, project_dir(args.out), key, st, target, tag, None)
+            if stale:
+                errors.append(f"FAIL 정확성 {key} {stale}")
+        if not st.get("boards"):
+            continue
+        check = argparse.Namespace(root=args.root, out=args.out, doc=key, files=None, prev=None)
+        if check_doc(check, state, read, final=True):
+            errors.append(f"FAIL 검사 {key}")
+    if args.complete and "00" in state["docs"]:
+        errors.extend(check_map(args.out, state))
+    errors.extend(check_consistency.problems(args.out, state))
+    errors.extend(check_coverage.problems(args.out, state, inventory))
+    if inventory is not None:
+        print("INVENTORY " + ", ".join(f"{k}={len(v)}" for k, v in inventory.items() if isinstance(v, list)))
+    elif state["docs"].keys() & check_coverage.COLUMNS.keys():
+        print("INVENTORY SKIP 코드 조사 목록 없음")
+    for line in errors:
+        print(line)
+    print(f"VERIFY {'FAIL' if errors else 'OK'} docs={len(state['docs'])} problems={len(errors)}")
+    return int(bool(errors))
+
+
+def relations(state):
+    """00 관계표와 연쇄 갱신은 같은 문서 범위와 의존 관계를 쓴다."""
+    deps = {k: sources for k, _, _, sources in DOCS if in_scope(state, k)}
+    for k in ORDER:
+        if k in deps:
+            yield page_name(k), [page_name(d) for d in deps[k]], [page_name(d) for d in deps if k in deps[d]]
+
+
 def cmd_deps(args):
-    """00 문서 맵의 근거와 사용처 관계 표. 계획의 연쇄 갱신과 같은 그래프다."""
-    use = {k: [u for u, _, _, deps in DOCS if k in deps] for k in KEYS}
+    state = load(args.out) if os.path.isfile(state_path(args.out)) else {"scope": "all"}
     print("| 문서 | 근거 문서 | 사용처 문서 |\n|---|---|---|")
-    for k in ORDER[:-1]:
-        deps = dict((d[0], d[3]) for d in DOCS)[k]
-        print(f"| {page_name(k)} | {', '.join(page_name(d) for d in deps) or '-'} | {', '.join(page_name(u) for u in use[k]) or '-'} |")
+    for name, sources, uses in relations(state):
+        print(f"| {name} | {', '.join(sources) or '-'} | {', '.join(uses) or '-'} |")
+
+
+def check_map(out, state):
+    expected = {name: (sources, uses) for name, sources, uses in relations(state)}
+    errors = []
+    for board in state["docs"]["00"].get("boards", []):
+        path = Path(project_dir(out)) / board["file"]
+        if not path.is_file():
+            continue
+        for head, row, _ in check_consistency.Board(path).rows:
+            if head != ["문서", "근거 문서", "사용처 문서"]:
+                continue
+            if len(row) != 3 or row[0] not in expected:
+                errors.append(f"FAIL 관계표 {path.name} 중복 또는 잘못된 행 {row[0]}")
+                continue
+            for label, cell, names in zip(head[1:], row[1:], expected.pop(row[0])):
+                actual = [] if cell in ("-", "해당 없음") else re.split(r",\s*", cell)
+                if sorted(actual) != sorted(names):
+                    errors.append(f"FAIL 관계표 {row[0]} {label} 불일치. 기준 {', '.join(names) or '-'}")
+    if expected:
+        errors.append("FAIL 관계표 00 행 누락 " + ", ".join(expected))
+    return errors
 
 
 def cmd_report(args):
@@ -652,6 +1034,7 @@ def cmd_report(args):
         extra = ", ".join(x for x in (since, prev) if x)
         print(f"버전: {cur_version(state)}" + (f" ({extra})" if extra else ""))
     print("| 문서 | 작성 상태 | 기록 없음 | 소유 문서 미작성 | 사유 |\n|---|---|---|---|---|")
+    pending = affected(pending_reviews(state, proj, args.root))
     tot = [0, 0]
     for key in (k for k in ORDER if in_scope(state, k)):
         st = state["docs"].get(key)
@@ -667,7 +1050,10 @@ def cmd_report(args):
                 pass
         c = [0, 0] if key == NEEDS else [text.count("기록 없음") + text.count("미정"), text.count("data-unowned=") + text.count("소유 문서 미작성")]
         tot = [tot[0] + c[0], tot[1] + c[1]]
-        print(f"| {page_name(key)} | {st.get('status', '')} | {c[0]} | {c[1]} | {st.get('note', '')} |")
+        status = st.get("status", "")
+        if status in DONE and key in pending:
+            status = "2차 검토 대기"
+        print(f"| {page_name(key)} | {status} | {c[0]} | {c[1]} | {st.get('note', '')} |")
     print(f"REPORT 기록없음={tot[0]} 미작성참조={tot[1]}")
 
 
@@ -679,10 +1065,12 @@ def show(state):
 
 def cmd_init(args):
     if os.path.exists(state_path(args.out)):
-        state = load(args.out)  # 문서 기록은 그대로 두고 설정만 바꾼다
+        state = live(args.out)  # 문서 기록은 그대로 두고 설정만 바꾼다
     else:
         state = {"version": None, "since": None, "since_tag": None, "dir": os.path.relpath(args.out, args.root).replace(os.sep, "/"),
                  "scope": args.scope, "auto_update": False, "versions": [], "docs": {}}
+    if args.version is not None and not SEG_RE.fullmatch(args.version):
+        raise Fail(f"버전 이름 규칙 위반: {args.version}")
     if args.version and args.version != cur_version(state):
         if cur_version(state):
             raise Fail(f"이미 {cur_version(state)} 버전을 쓰고 있다. 새 버전은 checkpoint로 시작한다")
@@ -695,7 +1083,7 @@ def cmd_init(args):
 
 
 def cmd_config(args, state=None, head="CONFIG OK"):
-    state = state or load(args.out)
+    state = state or (live(args.out) if args.scope or args.auto_update else load(args.out))
     if args.scope:
         state["scope"] = args.scope
     if args.auto_update:
@@ -714,6 +1102,9 @@ def cmd_checkpoint(args):
     new = args.version or (f"v{int(m.group(1)) + 1}" if m else None)
     if not new:
         raise Fail(f"다음 버전 이름을 정하지 못함: {frozen}. --version으로 준다")
+    for name in (frozen, new):
+        if not SEG_RE.fullmatch(name):
+            raise Fail(f"버전 이름 규칙 위반: {name}")
     if new == frozen or new in {v["version"] for v in state.get("versions", [])}:
         raise Fail(f"이미 쓴 버전 이름: {new}")
     at = args.at or "HEAD"
@@ -721,15 +1112,37 @@ def cmd_checkpoint(args):
     if until is None:
         raise Fail(f"커밋을 찾지 못함: {at}")
     tag = args.at if args.at and git(args.root, "rev-parse", "--verify", "-q", "refs/tags/" + args.at) else None
+    if git(args.root, "merge-base", "--is-ancestor", until, "HEAD") is None:
+        raise Fail(f"체크포인트가 현재 이력에 없다: {at}")
+    # 작성된 내용만 검사한다. 영향 없음으로 검토 기준만 옮긴 문서는 그대로 동결할 수 있다.
+    written = {k: d.get("written") or d.get("commit") for k, d in state["docs"].items() if d.get("boards")}
+    later = {sha for sha in set(written.values()) if sha and sha != until
+             and git(args.root, "merge-base", "--is-ancestor", sha, until) is None}
+    if later:
+        raise Fail(f"체크포인트 {at} 이후 또는 다른 이력에서 작성한 문서: " +
+                   ", ".join(k for k, sha in written.items() if sha in later))
+    pending = [k for k, d in state["docs"].items() if any(
+        git(args.root, "rev-parse", "--verify", "-q", f"{until}:{path}") != blob
+        for path, blob in d.get("worktree", {}).items())]
+    if pending:
+        raise Fail(f"체크포인트 {at}에 포함되지 않은 작업 트리 변경이 반영된 문서: " + ", ".join(pending))
     rel = f"versions/{frozen}"
     dest = os.path.join(args.out, rel)
     if os.path.exists(dest):
         raise Fail(f"{rel}가 이미 있다. 덮어쓰지 않는다")
+    reviews = pending_reviews(state, project_dir(args.out), args.root)
+    if state["docs"].get(NEEDS, {}).get("pending"):
+        reviews[NEEDS] = "정보 갱신 필요"
+    if not state["docs"] or reviews:
+        raise Fail("동결 전 정확성 검토 필요: " + ", ".join(reviews))
     os.makedirs(dest)
     for d in ("project", "html", "md"):
         if os.path.isdir(os.path.join(args.out, d)):
             shutil.copytree(os.path.join(args.out, d), os.path.join(dest, d))
     save(dest, dict(state, frozen=True))
+    for st in state["docs"].values():
+        if st.get("boards"):
+            st.setdefault("version", frozen)
     state.setdefault("versions", []).append({"version": frozen, "since": state.get("since"), "until": until, "until_tag": tag,
                                              "date": datetime.date.today().isoformat(), "dir": rel})
     state.update(version=new, since=until, since_tag=tag)
@@ -790,6 +1203,7 @@ def main(argv=None):
         if name == "init":
             i.add_argument("--version")
     p = sub.add_parser("plan")
+    p.add_argument("--existing", action="store_true")
     g = p.add_mutually_exclusive_group()
     g.add_argument("--only")
     g.add_argument("--all", action="store_true")
@@ -797,6 +1211,8 @@ def main(argv=None):
     r = sub.add_parser("record")
     r.add_argument("--doc", required=True)
     r.add_argument("--status", required=True)
+    r.add_argument("--reviewed", action="store_true")
+    r.add_argument("--evidence")
     for opt in ("--commit", "--sources", "--boards", "--note", "--page", "--version"):
         r.add_argument(opt)
     sub.add_parser("canvas").add_argument("--title")
@@ -807,6 +1223,9 @@ def main(argv=None):
     sub.add_parser("report")
     sub.add_parser("deps")
     sub.add_parser("lint")
+    verify = sub.add_parser("verify")
+    verify.add_argument("--complete", action="store_true")
+    verify.add_argument("--inventory")
     c = sub.add_parser("check")
     c.add_argument("--doc", required=True)
     c.add_argument("--prev")

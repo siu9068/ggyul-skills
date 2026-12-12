@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 316" width="1160" height="316"
+     role="img" aria-label="예약 등록과 중복 거절" font-family="sans-serif" font-size="16" fill="#20354a" text-anchor="middle">
+  <defs>
+    <marker id="booking-end" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#52697b"/>
+    </marker>
+  </defs>
+  <g stroke="#52697b" stroke-width="2" fill="none" marker-end="url(#booking-end)">
+    <path d="M192 90H270"/>
+    <path d="M450 90H546"/>
+    <path d="M734 90H894"/>
+    <path d="M640 150V250H894"/>
+  </g>
+  <g stroke-width="1.5">
+    <rect data-node="start" x="32" y="60" width="160" height="60" rx="30" stroke="#42677c" fill="#f0f5f8"/>
+    <rect data-node="input" x="270" y="60" width="180" height="60" rx="6" stroke="#42677c" fill="#fff"/>
+    <polygon data-node="available" points="640,30 734,90 640,150 546,90" stroke="#42677c" fill="#f0f5f8"/>
+    <rect data-node="saved" x="894" y="60" width="230" height="60" rx="30" stroke="#24766b" fill="#eaf6f3"/>
+    <rect data-node="taken" x="894" y="220" width="230" height="60" rx="30" stroke="#996227" fill="#fff5e6"/>
+  </g>
+  <text x="112" y="96">예약 시작</text>
+  <text x="360" y="96">회의실과 시각 선택</text>
+  <text x="640" y="96">빈 시간인가?</text>
+  <text x="814" y="76">예</text>
+  <text x="814" y="236">아니오</text>
+  <text x="1009" y="96">예약 등록</text>
+  <text x="1009" y="256">중복 예약 거절</text>
+</svg>

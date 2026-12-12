@@ -1,29 +1,25 @@
 ---
 name: project-docs-setup
 description: >-
-  project-docs로 만든 프로젝트 문서를 기능 개발, 수정, 버그 픽스 때마다 함께 갱신하도록 레포 CLAUDE.md에 규칙 절을 넣거나 뺀다. "문서 자동 갱신 켜줘".
-  켜면 동작, API, 데이터 모델, 화면, 설정이 바뀐 작업의 커밋 전에 project-docs-update를 부르고 갱신된 문서를 같은 커밋에 넣는다는 규칙이 들어간다.
-  끄면 그 절만 지운다. 쓰기 전에 넣을 문구를 보여 주고 확인을 받는다.
-  트리거: "/project-docs-setup", "코드 바꿀 때마다 문서도 같이 업데이트되게 세팅해줘", "문서 자동 갱신 꺼줘", "기능 수정하면 프로젝트 문서 갱신하도록 규칙 넣어줘".
-  문서를 만들거나 다시 쓰는 요청, 생성 범위(개발 문서만, CSV 포함)를 고르는 요청은 이 스킬이 아니라 project-docs다. 이 스킬은 문서를 한 장도 쓰지 않는다. Do NOT use for: 문서 내용 갱신 자체(project-docs-update), 문서 버전 나누기(project-docs-version), 결함 이력 기록(change-history),
-  CLAUDE.md 코드베이스 요약 작성(init), 에이전트 기억 체계 설치(project-memory-init), git hook이나 CI 설정.
-argument-hint: "[on|off]"
+  /project-docs setup on 또는 off로 프로젝트의 CLAUDE.md 또는 AGENTS.md에 문서 갱신 규칙을 넣거나 뺀다.
+  개발 작업을 마칠 때 기존 문서도 함께 갱신하도록 설정할 때 쓴다. 문서 자체의 갱신은 project-docs update가 맡는다.
+argument-hint: "[on|off] [--out 폴더]"
 allowed-tools:
   - Read
   - Edit
   - Write
   - Bash
+  - AskUserQuestion
 ---
 
 # Project Docs: Setup
 
-레포의 `CLAUDE.md`에 문서 자동 갱신 규칙 절 하나를 넣거나 뺀다. 이 스킬이 쓰는 파일은 `CLAUDE.md`와 문서 상태 파일 두 개뿐이다.
-규칙을 CLAUDE.md에 두는 이유는 에이전트가 세션마다 그 파일을 읽기 때문이다. 기능을 고치는 에이전트가 커밋 직전에 이 규칙을 보고 갱신을 부른다.
+이 규칙을 읽고 스킬을 쓸 수 있는 에이전트가 개발 작업을 마칠 때 갱신한다. 파일 감시기나 Git 훅을 설치하지 않는다.
 
-`ROOT`는 레포 루트의 절대경로다. `BASE`는 `../project-docs`(이 스킬 옆의 project-docs 디렉터리)의 절대경로다.
-`OUT`은 문서 출력 폴더의 절대경로다. 기본값은 `<ROOT>/docs/project-docs`이고, `<ROOT>/docs/*/docs-state.json`이 하나 있으면 그 폴더다.
-`DS`는 `python3 <BASE>/scripts/docs_state.py --root <ROOT> --out <OUT>`이다. 경로를 상대로 넘기면 스크립트가 다른 폴더를 찾는다.
-대상 파일은 `<ROOT>/CLAUDE.md` 하나다.
+`ROOT`는 레포 루트, `BASE`는 이 스킬 옆의 `../project-docs`다. `OUT`은 명시한 `--out` 또는 [상위 절차](../project-docs/SKILL.md)의 문서 폴더다.
+`DS`는 `python3 <BASE>/scripts/docs_state.py --root <ROOT> --out <OUT>`이다. 명령의 경로는 절대경로로 쓴다.
+규칙 파일은 사용자가 지정한 파일을 우선한다. 없으면 현재 에이전트의 루트 지침 파일을 쓴다. Claude는 `CLAUDE.md`, Codex는 `AGENTS.md`다.
+끄거나 갱신할 때는 해당 문서 폴더의 기존 절이 있는 파일을 먼저 찾는다. 다른 문서 폴더를 관리하는 절은 덮어쓰지 않는다. 양쪽에 있으면 두 파일을 함께 보여 주고 선택한 범위만 고친다.
 
 ## 1. 켜기와 끄기 정하기
 
@@ -31,13 +27,13 @@ allowed-tools:
 
 | 상황 | 할 일 |
 |---|---|
-| 켜기인데 `OUT/docs-state.json`이 없다 | `SETUP BLOCKED 문서 없음, /project-docs 먼저`. 갱신할 문서가 없는데 규칙만 넣으면 매 커밋마다 헛돈다 |
+| 켜기인데 `OUT/docs-state.json`이 없다 | `SETUP BLOCKED 문서 없음, /project-docs 먼저`. 갱신할 문서가 없는데 규칙만 넣으면 변경마다 헛돈다 |
 | 켜기인데 절이 이미 아래 문구와 같다 | `DS config --auto-update yes`만 하고 `SETUP NOOP 이미 켜져 있다` |
 | 끄기인데 절이 없다 | 상태 파일이 있으면 `DS config --auto-update no`만 하고 `SETUP NOOP 이미 꺼져 있다` |
 | 그 밖 | 2로 |
 
 절은 `## 프로젝트 문서 갱신 (project-docs)` 줄부터 다음 `# ` 또는 `## ` 제목 줄 직전까지다. 코드 블록 안의 줄은 제목으로 보지 않는다.
-절이 두 개 이상이면 첫 절을 남기고 나머지를 지우는 것까지 이번 변경에 넣는다.
+같은 문서 폴더의 절이 두 개 이상이면 하나로 합치는 변경을 보여 준다.
 
 ## 2. 확인 (stop-and-wait)
 
@@ -46,29 +42,20 @@ allowed-tools:
 ```markdown
 ## 프로젝트 문서 갱신 (project-docs)
 
-- 기능 추가, 수정, 버그 픽스로 동작, 화면, API, 데이터 모델, 설정, 배치 작업이 바뀌면 커밋 전에 project-docs-update 스킬로 <OUT 상대경로>의 문서를 갱신하고 같은 커밋에 넣는다.
-- 리팩터링, 테스트만 추가, 주석과 포맷만 바꾼 작업은 갱신하지 않는다.
-- change-history 스킬을 함께 쓰면 이력 기록을 먼저 하고 문서 갱신을 그다음에 한다.
-- <OUT 상대경로>의 md/와 html/은 파생물이라 직접 고치지 않는다.
+- 동작, 화면, API, 데이터 모델, 설정, 배치 또는 문서에 명시한 시험 절차가 바뀌면 구현과 검증을 마친 뒤 완료 보고 전에 `/project-docs update --out "<OUT 상대경로>"`를 실행한다. 커밋하지 않는 작업도 포함한다.
+- 같은 작업에서 여러 파일을 고쳤으면 한 번에 반영한다. 기존 문서에 영향이 없는 포맷 변경이나 문서 갱신 자체에는 다시 실행하지 않는다.
+- change-history를 쓰면 이력을 먼저 기록한다. <OUT 상대경로>의 project/가 원본이고 md/와 html/은 직접 고치지 않는다.
+- 갱신한 문서와 미완료 검사를 보고한다. 커밋 요청이 있으면 해당 작업의 문서 변경도 함께 포함한다.
 ```
 
-보여 줄 것과 질문은 경우마다 다르다.
-
-| 경우 | 보여 줄 것 | 질문 |
-|---|---|---|
-| 새로 넣기 | 넣을 절 | "이 절을 CLAUDE.md 끝에 넣을까요?" |
-| 바꾸기 | 지금 절과 새 절의 차이. 사람이 덧붙인 줄이 사라지면 그 줄 | "이 절을 새 문구로 바꿀까요?" |
-| 지우기 | 지울 절 | "이 절을 CLAUDE.md에서 지울까요?" |
-
-이번 턴의 답을 기다린다. project-docs가 불렀어도 같다. CLAUDE.md는 팀이 함께 쓰는 파일이라 사용자가 문구를 보고 정해야 한다.
-거절하면 `DS config --auto-update no`를 하고 `SETUP ABORTED 사용자 거절`. 상태 파일을 no로 두지 않으면 project-docs가 부를 때마다 같은 확인이 다시 뜬다.
-사용자에게 물을 수 없는 실행(서브에이전트, cron, headless)이면 쓰지 않고 `SETUP ABORTED 확인받을 수 없는 실행`으로 끝낸다.
+대상 파일명, 문서 경로, 추가하거나 지울 절의 차이를 보여 주고 적용 여부를 확인한다. 이미 같은 변경을 확인받았다면 다시 묻지 않는다.
+거절하면 파일과 설정을 그대로 두고 `SETUP ABORTED 사용자 거절`로 끝낸다. 확인할 수 없는 경우에도 그대로 두고 사유를 보고한다.
 
 ## 3. 쓰기
 
-1. 상태 파일을 먼저 바꾼다: 켜기는 `DS config --auto-update yes`, 끄기는 `no`. 실패하면 CLAUDE.md를 건드리지 않고 `SETUP BLOCKED <오류>`.
-2. CLAUDE.md를 고친다. 켜기는 절이 있으면 바꾸고 없으면 파일 끝에 빈 줄 하나를 두고 더한다. 파일이 없으면 만든다. 끄기는 절을 지우고 앞뒤 빈 줄을 하나로 줄인다.
-3. 다른 절은 한 글자도 바꾸지 않는다. 쓴 뒤 절 개수가 켜기면 1, 끄기면 0인지 확인한다. 아니면 상태 파일을 원래 값으로 되돌리고 `SETUP BLOCKED 절 개수 불일치`.
+1. 상태 파일이 있으면 동결 여부와 `DS config`의 이전 설정을 확인한다. 동결본은 변경하지 않는다. 해당 절의 원문을 보관한다.
+2. 켜기는 절을 바꾸거나 파일 끝에 추가한다. 파일이 없으면 만든다. 끄기는 해당 절만 지운다. 다른 절은 그대로 둔다.
+3. 요청한 절 수와 경로를 확인한 뒤 상태 파일이 있으면 규칙이 남아 있을 때 `DS config --auto-update yes`, 없으면 `DS config --auto-update no`를 실행한다. 실패하면 이번 변경만 되돌리고 `SETUP BLOCKED <이유>`로 보고한다.
 
 ## 출력
 

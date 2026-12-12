@@ -22,8 +22,10 @@ HEAD = {f"h{i}": i for i in range(1, 7)}
 class Extract(HTMLParser):
     """<x-dc> 안의 글자를 md 줄로. 표는 md 표로, 목록은 '- '로."""
 
-    def __init__(self):
+    def __init__(self, project_docs=False):
         super().__init__(convert_charrefs=True)
+        self.project_docs = project_docs
+        self.pre = None
         self.lines, self.buf = [], []
         self.skip = 0
         self.inside = False
@@ -50,18 +52,27 @@ class Extract(HTMLParser):
             return
         if self.skip:
             return
-        if tag == "table":
+        if self.project_docs and tag == "pre" and self.cell is None:
+            self.flush()
+            self.pre = []
+        elif self.pre is not None:
+            if tag == "br":
+                self.pre.append("\n")
+        elif tag == "table":
             self.flush()
             self.table = []
+            self.rowspans = {}
         elif tag == "tr" and self.table is not None:
             self.row = []
         elif tag in ("td", "th") and self.row is not None:
             self.cell = []
+            span = dict(attrs).get("rowspan") or ""
+            self.rowspan = int(span) if span.isdecimal() else 1
         elif tag == "br":
             (self.cell if self.cell is not None else self.buf).append(" ")
         elif tag in HEAD:
             self.flush()
-            self.prefix = "#" * min(HEAD[tag] + 2, 6) + " "
+            self.prefix = "#" * min(HEAD[tag] + (1 if self.project_docs else 2), 6) + " "
         elif tag == "li":
             self.flush()
             self.prefix = "- "
@@ -71,6 +82,14 @@ class Extract(HTMLParser):
             alt = dict(attrs).get("alt")
             if alt:
                 self.buf.append(f" [이미지: {alt}] ")
+
+    def fill_rowspans(self):
+        while len(self.row) in self.rowspans:
+            col = len(self.row)
+            remaining, value = self.rowspans.pop(col)
+            self.row.append(value)
+            if remaining > 1:
+                self.rowspans[col] = remaining - 1, value
 
     def handle_endtag(self, tag):
         if tag == "x-dc":
@@ -84,10 +103,26 @@ class Extract(HTMLParser):
             return
         if self.skip:
             return
+        if self.pre is not None:
+            if tag == "pre":
+                code = "".join(self.pre).strip("\n")
+                self.pre = None
+                language = ""
+                if code.lstrip().startswith(("{", "[")):
+                    language = "json"
+                elif re.match(r"\s*(?:[A-Z]+ /|HTTP/)", code):
+                    language = "http"
+                self.lines.extend(["", f"```{language}\n{code}\n```", ""])
+            return
         if tag in ("td", "th") and self.cell is not None and self.row is not None:
-            self.row.append(re.sub(r"\s+", " ", "".join(self.cell)).strip().replace("|", "\\|"))
+            self.fill_rowspans()
+            value = re.sub(r"\s+", " ", "".join(self.cell)).strip().replace("|", "\\|")
+            if self.rowspan > 1:
+                self.rowspans[len(self.row)] = self.rowspan - 1, value
+            self.row.append(value)
             self.cell = None
         elif tag == "tr" and self.row is not None and self.table is not None:
+            self.fill_rowspans()
             if any(self.row):
                 self.table.append(self.row)
             self.row = None
@@ -107,11 +142,14 @@ class Extract(HTMLParser):
     def handle_data(self, data):
         if not self.inside or self.skip:
             return
-        (self.cell if self.cell is not None else self.buf).append(data)
+        if self.pre is not None:
+            self.pre.append(data)
+        else:
+            (self.cell if self.cell is not None else self.buf).append(data)
 
 
-def extract(path):
-    p = Extract()
+def extract(path, project_docs=False):
+    p = Extract(project_docs)
     with open(path, encoding="utf-8") as f:
         p.feed(f.read())
     p.flush()
@@ -148,29 +186,48 @@ def main(d):
         if old.endswith(".md"):
             os.remove(os.path.join(md_dir, old))
     title = canvas.get("title", os.path.basename(os.path.abspath(d)))
-    index = [f"# {title}", "",
-             "`project/`가 원본이다. `md/`, `INDEX.md`는 `dc2md.py`가 다시 만든다. 직접 고치지 않는다.",
-             "열람: `html/`에서 `python3 -m http.server` 뒤 `<보드>.dc.html`을 연다. 아카이브: `pdf/<page>.pdf`.", ""]
+    project_docs = os.path.isfile(os.path.join(d, "docs-state.json"))
+    if project_docs:
+        guide = "[프로젝트 문서 열기](html/index.html)" if os.path.isfile(os.path.join(d, "html", "index.html")) else ""
+        index = [f"# {title}", "", guide, ""]
+    else:
+        guide = "열람: `html/`에서 `python3 -m http.server` 뒤 `<보드>.dc.html`을 연다. 아카이브: `pdf/<page>.pdf`."
+        index = [f"# {title}", "",
+                 "`project/`가 원본이다. `md/`, `INDEX.md`는 `dc2md.py`가 다시 만든다. 직접 고치지 않는다.",
+                 guide, ""]
     names = {p["id"]: p.get("name", p["id"]) for p in pages}
     missing = []
     for pid, blist in by_page.items():
         if not blist and not notes.get(pid):
             continue
         name = names.get(pid, pid)
-        body = [f"# {name}", "", f"캔버스 페이지 `{pid}`. 원본: `../project/`.", ""]
+        body = [f"# {name}", ""]
+        if project_docs:
+            index.append(f"- [{name}](md/{pid}.md)")
+        else:
+            body += [f"캔버스 페이지 `{pid}`. 원본: `../project/`.", ""]
+            index += [f"## {name} (`{pid}`)", "", f"md: [md/{pid}.md](md/{pid}.md)", "",
+                      "| 보드 | 파일 |", "|---|---|"]
         if notes.get(pid):
             body += ["## 캔버스 메모", ""] + [f"- {t}" for t in notes[pid]] + [""]
-        index += [f"## {name} (`{pid}`)", "", f"md: [md/{pid}.md](md/{pid}.md)", "",
-                  "| 보드 | 파일 |", "|---|---|"]
         for b in blist:
             bt = boards[b].get("title") or b
             src = os.path.join(project, b)
-            index.append(f"| {bt} | `project/{b}` |")
+            if not project_docs:
+                index.append(f"| {bt} | `project/{b}` |")
             if not os.path.exists(src):
                 missing.append(b)
                 continue
-            body += [f"## {bt}", "", f"`project/{b}`", "", extract(src), ""]
-        index.append("")
+            content = extract(src, project_docs)
+            if project_docs:
+                first_line, _, rest = content.partition("\n")
+                if first_line == f"## {bt}":
+                    content = rest.lstrip("\n")
+                body += [f"## {bt}", "", content, ""]
+            else:
+                body += [f"## {bt}", "", f"`project/{b}`", "", content, ""]
+        if not project_docs:
+            index.append("")
         with open(os.path.join(md_dir, f"{pid}.md"), "w", encoding="utf-8") as f:
             f.write("\n".join(body).rstrip() + "\n")
     with open(os.path.join(d, "INDEX.md"), "w", encoding="utf-8") as f:
