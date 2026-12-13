@@ -314,10 +314,10 @@ def layout(sp, side, top, warns):
             # sit beside the line (above a horizontal run, right of a vertical one) so a flow dot on the line stays
             # visible; runs outside the node band (loop-backs) keep the label centered on the line
             band = [boxes[n["id"]] for n in nodes]
-            top, bottom = min(b[1] for b in band), max(b[1] + b[3] for b in band)
+            band_top, bottom = min(b[1] for b in band), max(b[1] + b[3] for b in band)
             right = max(b[0] + b[2] for b in band)
             # the gap clears the pulse radius (r=7) plus a little air, or the label background hides half the dot
-            if seg[0][1] == seg[1][1] and top <= my <= bottom:
+            if seg[0][1] == seg[1][1] and band_top <= my <= bottom:
                 my -= th / 2 + 10
             elif seg[0][0] == seg[1][0] and mx < right:
                 mx += tw / 2 + 12
@@ -622,6 +622,12 @@ def selftest():
     svg, _ = build({"title": "t", "nodes": [{"id": "a", "label": "A", "pos": [0, 0]}, {"id": "b", "label": "B", "pos": [0, 1]}],
                     "edges": [{"from": "a", "to": "b"}]})
     assert 400 <= float(ET.fromstring(svg).get("height")) <= 520, ET.fromstring(svg).get("height")
+    # A labeled edge must not shift the grid origin when the first row is empty.
+    svg, _ = build({"title": "t", "nodes": [{"id": "a", "pos": [0, 1]}, {"id": "b", "pos": [1, 1]}],
+                    "edges": [{"from": "a", "to": "b", "label": "yes"}],
+                    "groups": [{"from": [0, 1], "to": [1, 1], "label": "group"}]})
+    tops = {r.get("class"): float(r.get("y")) for r in ET.fromstring(svg).iter("{http://www.w3.org/2000/svg}rect")}
+    assert tops["dg-group"] + GROUP_TOP == tops["dg-node"], tops
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Render a diagram JSON spec to an inline SVG snippet.")

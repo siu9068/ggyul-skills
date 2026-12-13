@@ -4,9 +4,10 @@
 # 크기는 대략 (덱 HTML + 영상 합계) x 1.35다.
 set -e
 cd "$(dirname "$0")"
-page='{{PAGE}}'
+page={{PAGE}}
 python3 - "$page" "${page%.html}-완성본.html" <<'PY'
 import base64, mimetypes, os, re, sys, urllib.parse
+from html import unescape
 
 page, out = sys.argv[1], sys.argv[2]
 with open(page, encoding='utf-8') as f:
@@ -16,19 +17,19 @@ count = 0
 
 def inline(m):
     global count
-    src = m.group(2)
+    src = m.group(3)
     if re.match(r'(https?|data|blob):', src):
         return m.group(0)
-    path = urllib.parse.unquote(src)
+    path = urllib.parse.unquote(unescape(src))
     if not os.path.isfile(path):
         sys.exit('영상 파일이 없습니다: %s' % path)
     with open(path, 'rb') as f:
         data = base64.b64encode(f.read()).decode('ascii')
     count += 1
-    return '%sdata:%s;base64,%s%s' % (m.group(1), mimetypes.guess_type(path)[0] or 'video/mp4', data, m.group(3))
+    return '%s"data:%s;base64,%s"' % (m.group(1), mimetypes.guess_type(path)[0] or 'video/mp4', data)
 
 
-html = re.sub(r'(<(?:video|audio|source)\b[^>]*?\ssrc=")([^"]+)(")', inline, html)
+html = re.sub(r"""(<(?:video|audio|source)\b[^>]*?\ssrc\s*=\s*)(["'])(.*?)\2""", inline, html, flags=re.I)
 with open(out, 'w', encoding='utf-8') as f:
     f.write(html)
 print('영상 %d개를 넣었습니다 -> %s (%.1f MB)' % (count, os.path.abspath(out), os.path.getsize(out) / 1e6))

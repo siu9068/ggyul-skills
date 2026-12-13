@@ -411,6 +411,8 @@ td > .icons, li > .icons { margin-block: 8px; }
 .presenter__save:not(:disabled) { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 textarea.presenter__notes { width: 100%; height: 100%; border: 2px solid var(--accent); font-family: inherit; resize: none; outline: none; }
 .check-banner { position: fixed; left: 16px; top: 16px; padding: 8px 14px; background: #111418; color: #F3F4F6; font: 16px/1.4 var(--font); }
+/* Measure final positions even when fonts load before the entrance animation ends. */
+.deck.is-checking * { animation-duration: 0s !important; animation-delay: 0s !important; }
 .is-overflow { outline: 3px solid #D92D20 !important; outline-offset: -3px; }
 
 /* print / PDF: one slide per page, final states, no motion */

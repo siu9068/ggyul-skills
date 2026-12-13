@@ -18,7 +18,8 @@ DECK_DIR:
 html/head/body wrapper (the artifact host adds its own) and the videos copied under DIR/videos/
 with plain ASCII names. It prints the files to pass along with the page.
 
-When the deck has videos it also writes complete.sh next to the deck: `sh complete.sh` writes <deck>-완성본.html with the videos inlined, one file to send.
+The default build with videos writes complete.sh: sh complete.sh creates <deck>-완성본.html
+with videos inlined. A separate --out preview leaves complete.sh untouched.
 
 Errors (exit 1) break the design system; warnings are taste and density problems
 to fix or consciously keep. Stdlib only, Python 3.9+.
@@ -28,11 +29,14 @@ import json
 import mimetypes
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
+from html import escape, unescape
 from html.parser import HTMLParser
+from urllib.parse import unquote
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.normpath(os.path.join(HERE, '..', 'assets'))
@@ -83,7 +87,7 @@ class SlideParser(HTMLParser):
         self.builds = []
         self.interactions = []
         self.text = []          # visible text outside svg and notes
-        self.all_text = []      # everything, for glyph checks
+        self.screen_text = []   # includes SVG labels, excludes notes
         self.notes_text = []
         self.list_items = 0
         self.title_text = None
@@ -155,12 +159,12 @@ class SlideParser(HTMLParser):
     def handle_data(self, data):
         if not data.strip():
             return
-        self.all_text.append(data)
         if self._in_title:
             self.title_text += data
         if self._inside(lambda t, c: 'notes' in c):
             self.notes_text.append(data)
             return
+        self.screen_text.append(data)
         if self._inside(lambda t, c: t == 'svg'):
             return
         self.text.append(data)
@@ -211,7 +215,7 @@ def lint_slide(name, html, classes, palette):
         if not re.fullmatch(r'[1-9]\d*', b or ''):
             errors.append('data-build must be a positive integer, got "%s"' % b)
 
-    text = ' '.join(p.all_text)
+    text = ' '.join(p.screen_text + p.notes_text)
     found = sorted({label + ' ' + ch for ch, label in BAD_GLYPHS.items() if ch in text})
     if found:
         warns.append('typographic glyphs that read as generated: %s' % ', '.join(found))
@@ -238,7 +242,12 @@ def lint_slide(name, html, classes, palette):
     if 'media--placeholder' in p.classes:
         warns.append('media--placeholder left in the deck; put the user\'s image in it or delete the figure')
     notes = ' '.join(p.notes_text)
-    info += PLACEHOLDER.findall(' '.join(x for x in p.all_text if x not in p.notes_text))
+    if notes and p.builds:
+        steps = len(set(p.builds))
+        cues = len(re.findall(r'^[ \t]*\(클릭\)[ \t]*$', notes, re.M))
+        if steps != cues:
+            warns.append('%d build steps but %d (클릭) lines in notes' % (steps, cues))
+    info += PLACEHOLDER.findall(' '.join(p.screen_text))
     info += ['notes:' + x for x in PLACEHOLDER.findall(notes)]
     moving = bool(p.motions or p.builds) or 'dg-pulse' in html
     return errors, warns, info, kind, moving
@@ -261,32 +270,33 @@ def expand_includes(html, deck_dir, errors, warns):
     return INCLUDE.sub(render, html)
 
 
+IMAGE_SRC = re.compile(r"""(<img\b[^>]*?\ssrc\s*=\s*)(["'])(.*?)\2""", re.I)
+MEDIA_SRC = re.compile(r"""(<(?:video|audio|source)\b[^>]*?\ssrc\s*=\s*)(["'])(.*?)\2""", re.I)
+EXTERNAL = ('http:', 'https:', 'data:', 'blob:')
+
+
 def inline_images(html, deck_dir, errors):
     def repl(m):
-        src = m.group(2)
-        if src.startswith(('data:', 'http:', 'https:')):
+        src = m.group(3)
+        if src.startswith(EXTERNAL):
             return m.group(0)
-        path = os.path.join(deck_dir, src)
+        path = os.path.join(deck_dir, unquote(unescape(src)))
         if not os.path.isfile(path):
             errors.append('missing image %s' % src)
             return m.group(0)
-        mime = mimetypes.guess_type(path)[0] or 'application/octet-stream'
-        with open(path, 'rb') as f:
-            data = base64.b64encode(f.read()).decode('ascii')
-        return '%sdata:%s;base64,%s%s' % (m.group(1), mime, data, m.group(3))
-    return re.sub(r'(<img\b[^>]*?\ssrc=")([^"]+)(")', repl, html)
-
-
-MEDIA_SRC = re.compile(r'<(?:video|source)\b[^>]*?\ssrc="([^"]+)"')
+        return '%s"%s"' % (m.group(1), data_uri(path))
+    return IMAGE_SRC.sub(repl, html)
 
 
 def check_media(html, deck_dir, errors, warns):
     """Videos stay files beside the deck, so a wrong path only shows up when the presenter clicks play."""
-    for src in MEDIA_SRC.findall(html):
-        if src.startswith(('http:', 'https:', 'data:')):
+    for _, _, src in MEDIA_SRC.findall(html):
+        if src.startswith('data:'):
+            continue
+        if src.startswith(EXTERNAL):
             warns.append('remote video %s will not play offline; save it under videos/' % src)
             continue
-        if not os.path.isfile(os.path.join(deck_dir, src)):
+        if not os.path.isfile(os.path.join(deck_dir, unquote(unescape(src)))):
             errors.append('missing video %s' % src)
         elif src.startswith(('../', '/')):
             warns.append('video %s lives outside the deck folder; copy it under videos/ so the folder travels as one piece' % src)
@@ -305,17 +315,18 @@ def export_artifact(page, deck_dir, out_dir, name):
     files, seen = [], {}
 
     def move(m):
-        src = m.group(2)
-        if src.startswith(('http:', 'https:', 'data:')):
+        src = m.group(3)
+        if src.startswith(EXTERNAL):
             return m.group(0)
+        src = unquote(unescape(src))
         if src not in seen:
             ext = os.path.splitext(src)[1].lower() or '.mp4'
             seen[src] = 'videos/video-%02d%s' % (len(seen) + 1, ext)
             shutil.copyfile(os.path.join(deck_dir, src), os.path.join(out_dir, seen[src]))
             files.append(seen[src])
-        return m.group(1) + seen[src] + m.group(3)
+        return '%s"%s"' % (m.group(1), seen[src])
 
-    page = re.sub(r'(<(?:video|source)\b[^>]*?\ssrc=")([^"]+)(")', move, page)
+    page = MEDIA_SRC.sub(move, page)
     for pat in (r'<!doctype html>\s*', r'<html\b[^>]*>\s*', r'</?head>\s*', r'<meta charset="[^"]*">\s*',
                 r'<meta name="viewport"[^>]*>\s*', r'</?body>\s*', r'</html>\s*'):
         page = re.sub(pat, '', page, flags=re.I)
@@ -345,11 +356,11 @@ def build(deck_dir, out=None, quiet=False, artifact=None):
         raise SystemExit('no slides in %s' % slide_dir)
 
     report = {'errors': [], 'warnings': [], 'placeholders': []}
-    foot_left = org
+    foot_left = escape(org or '')
     if meta.get('logo'):
         logo = os.path.join(deck_dir, meta['logo'])
         if os.path.isfile(logo):
-            alt = re.sub(r'[<>"&]', '', org or '') or 'logo'
+            alt = escape(org or 'logo')
             foot_left = '<img class="slide__logo" src="%s" alt="%s">' % (data_uri(logo), alt)
         else:
             report['errors'].append('deck.json: missing logo %s' % meta['logo'])
@@ -386,21 +397,36 @@ def build(deck_dir, out=None, quiet=False, artifact=None):
     if accents > 1:
         report['warnings'].append('deck: %d accent statement slides; one per deck keeps it meaningful' % accents)
 
-    page = (shell.replace('{{LANG}}', meta.get('lang', 'ko'))
-                 .replace('{{TITLE}}', title)
+    page = (shell.replace('{{LANG}}', escape(meta.get('lang', 'ko')))
+                 .replace('{{TITLE}}', escape(title))
                  .replace('{{CSS}}', css)
                  .replace('{{JS}}', js)
                  .replace('{{SLIDES}}', '\n'.join(built)))
-    out = out or os.path.join(deck_dir, os.path.basename(deck_dir.rstrip('/')) + '.html')
-    published = None
+    default = os.path.join(deck_dir, os.path.basename(deck_dir) + '.html')
+    out = out or default
+    out_dir = os.path.dirname(os.path.abspath(out))
+    if artifact and os.path.realpath(artifact) in (os.path.realpath(deck_dir), os.path.realpath(out_dir)):
+        report['errors'].append('--artifact must use a separate folder from the deck and output HTML')
+    published = standalone = None
     if not report['errors']:
+        preview = page
+        if os.path.realpath(out_dir) != os.path.realpath(deck_dir):
+            prefix = escape(os.path.relpath(deck_dir, out_dir)) + '/'
+
+            def rebase(m):
+                src = m.group(3)
+                if src.startswith(EXTERNAL) or os.path.isabs(src):
+                    return m.group(0)
+                return m.group(1) + m.group(2) + prefix + src + m.group(2)
+
+            preview = MEDIA_SRC.sub(rebase, page)
         with open(out, 'w', encoding='utf-8') as f:
-            f.write(page)
+            f.write(preview)
         if artifact:
             published = export_artifact(page, deck_dir, os.path.abspath(artifact), os.path.basename(out))
-        if re.search(r'<(?:video|audio|source)\b[^>]*?\ssrc="(?!https?:|data:)', page):
+        if os.path.abspath(out) == default and any(not src.startswith(EXTERNAL) for _, _, src in MEDIA_SRC.findall(page)):
             with open(os.path.join(ASSETS, 'complete.sh'), encoding='utf-8') as f:
-                script = f.read().replace('{{PAGE}}', os.path.basename(out))
+                script = f.read().replace('{{PAGE}}', shlex.quote(os.path.basename(out)))
             standalone = os.path.join(os.path.dirname(out), 'complete.sh')
             with open(standalone, 'w', encoding='utf-8') as f:
                 f.write(script)
@@ -418,8 +444,8 @@ def build(deck_dir, out=None, quiet=False, artifact=None):
             print('build failed: %d error(s), nothing written' % len(report['errors']))
         else:
             print('built %d slides -> %s (%d warning(s))' % (len(files), out, len(report['warnings'])))
-            if os.path.isfile(os.path.join(os.path.dirname(out), 'complete.sh')):
-                print('one-file copy with videos inlined: sh %s' % os.path.join(os.path.dirname(out), 'complete.sh'))
+            if standalone:
+                print('one-file copy with videos inlined: sh %s' % shlex.quote(standalone))
         if published:
             print('artifact page -> %s' % published[0])
             print('artifact files (root %s): %s' % (os.path.dirname(published[0]), ', '.join(published[1]) or 'none'))
@@ -446,12 +472,18 @@ def selftest():
                    'bounce', '<style>', 'arrow', 'emoji', 'empty media panel'):
         assert needle in joined, (needle, joined)
 
+    cues = ('<section class="slide"><h2 class="title">순서</h2><p data-build="1">가</p>'
+            '<p data-build="1">나</p><p data-build="2">다</p><aside class="notes">%s</aside></section>')
+    assert lint_slide('steps', cues % '(클릭)\n가, 나\n(클릭)\n다', classes, palette)[1] == []
+    assert lint_slide('steps', cues % '(클릭)\n가, 나\n(클릭) 다', classes, palette)[1] == [
+        '2 build steps but 1 (클릭) lines in notes']
+
     # logo footer, a demo video, stagger motion, the artifact copy, and the one-file copy
     deck = os.path.join(tmp, 'demo-deck')
     for d in ('slides', 'images', 'videos'):
         os.makedirs(os.path.join(deck, d))
     with open(os.path.join(deck, 'deck.json'), 'w', encoding='utf-8') as f:
-        json.dump({'title': 'demo', 'org': '오름페이', 'logo': 'images/logo.png'}, f)
+        json.dump({'title': 'A & B <demo>', 'org': 'R&D', 'logo': 'images/logo.png'}, f)
     with open(os.path.join(deck, 'images', 'logo.png'), 'wb') as f:
         f.write(base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='))
     with open(os.path.join(deck, 'videos', '시연.mp4'), 'wb') as f:
@@ -467,6 +499,7 @@ def selftest():
     with open(out, encoding='utf-8') as f:
         page = f.read()
     assert page.count('class="slide__logo" src="data:image/png;base64,') == 2
+    assert '<title>A &amp; B &lt;demo&gt;</title>' in page and 'alt="R&amp;D"' in page
     with open(os.path.join(tmp, 'publish', 'demo-deck.html'), encoding='utf-8') as f:
         pub = f.read()
     assert pub.lstrip().startswith('<title>') and '<html' not in pub and 'src="videos/video-01.mp4"' in pub
@@ -475,6 +508,33 @@ def selftest():
     with open(os.path.join(deck, 'demo-deck-완성본.html'), encoding='utf-8') as f:
         one = f.read()
     assert 'src="data:video/mp4;base64,' in one and 'src="videos/' not in one
+    # Preview builds must not change the deck's packaging script or an unrelated one.
+    preview = os.path.join(tmp, 'preview.html')
+    other_script = os.path.join(tmp, 'complete.sh')
+    with open(other_script, 'w', encoding='utf-8') as f:
+        f.write('unrelated')
+    report, _ = build(deck, preview, quiet=True)
+    assert not report['errors']
+    with open(other_script, encoding='utf-8') as f:
+        assert f.read() == 'unrelated'
+    with open(preview, encoding='utf-8') as f:
+        assert 'src="demo-deck/videos/시연.mp4"' in f.read()
+    report, _ = build(deck, quiet=True, artifact=deck)
+    assert report['errors']
+    with open(out, encoding='utf-8') as f:
+        assert f.read() == page
+
+    with open(os.path.join(deck, 'slides', '02-video.html'), 'w', encoding='utf-8') as f:
+        f.write(slide % ('[00]', """<img src='images/logo.png' alt="logo"><video src = 'videos/시연.mp4'></video>
+                              <aside class="notes">[00]</aside>"""))
+    report, _ = build(deck, quiet=True, artifact=os.path.join(tmp, 'publish'))
+    assert not report['errors'] and report['placeholders'] == ['02-video.html: [00], notes:[00]'], report
+    with open(os.path.join(tmp, 'publish', 'demo-deck.html'), encoding='utf-8') as f:
+        pub = f.read()
+    assert 'images/logo.png' not in pub and 'videos/video-01.mp4' in pub
+    subprocess.run(['sh', os.path.join(deck, 'complete.sh')], check=True, capture_output=True)
+    with open(os.path.join(deck, 'demo-deck-완성본.html'), encoding='utf-8') as f:
+        assert 'data:video/mp4;base64,' in f.read()
     os.remove(os.path.join(deck, 'videos', '시연.mp4'))
     report, _ = build(deck, quiet=True)
     assert any('missing video videos/시연.mp4' in x for x in report['errors']), report['errors']

@@ -11,8 +11,8 @@
   if (!deck) return;
   var slides = Array.prototype.slice.call(deck.querySelectorAll(':scope > .slide'));
   var presenter = /[?&]presenter\b/.test(location.search);
-  // the presenter window never shows the live slides, so count-ups jump straight to their final value
-  var reduce = presenter || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var checking = !presenter && /[?&]check\b/.test(location.search);
+  var reduce = presenter || checking || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var notesPanel = presenter ? null : document.querySelector('.notes-panel');
   var cur = 0;
   var step = 0;
@@ -272,14 +272,20 @@
 
   // notes editing in the presenter window. 저장 rewrites the notes of the changed slides in
   // slides/<data-file>, the built deck and its 완성본, so no rebuild or complete.sh is needed.
-  var NOTES = /(<aside\b[^>]*\bclass="(?:[^"]*\s)?notes(?:\s[^"]*)?"[^>]*>)([\s\S]*?)(<\/aside>)/;
+  // A template comment can contain an example aside. Leave it and the original attributes intact.
+  var NOTES = /<!--[\s\S]*?-->|(<aside\b[^>]*\sclass\s*=\s*(["'])(?:[^"']*\s)?notes(?:\s[^"']*)?\2[^>]*>)[\s\S]*?<\/aside>/g;
   var dirty = {};  // slide index -> notes changed in memory, not saved yet
   var dir = null;  // deck folder picked on the first save
 
   function setNotes(html, text) {
     var body = text.trim().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    if (NOTES.test(html)) return html.replace(NOTES, function (m, open, old, close) { return open + body + close; });
-    if (!body) return html;
+    var found = false;
+    html = html.replace(NOTES, function (m, open) {
+      if (!open || found) return m;
+      found = true;
+      return open + body + '</aside>';
+    });
+    if (found || !body) return html;
     var k = html.lastIndexOf('</section>');
     return html.slice(0, k) + '  <aside class="notes">' + body + '</aside>\n' + html.slice(k);
   }
@@ -304,52 +310,71 @@
   async function rewrite(handle, name, fn) {
     var fh = await handle.getFileHandle(name);
     var text = await (await fh.getFile()).text();
+    var updated = fn(text);
     var w = await fh.createWritable();
-    await w.write(fn(text));
+    await w.write(updated);
     await w.close();
   }
 
   // the built file: patch the notes of each changed section, never the inlined runtime after </main>
-  function patchBuilt(html) {
+  function patchBuilt(html, changes) {
     var end = html.indexOf('</main>');
     var parts = html.slice(0, end).split(/(?=<section\b[^>]*\bdata-file=")/);
-    if (parts.length - 1 !== slides.length) throw new Error('slide count changed');
-    Object.keys(dirty).forEach(function (i) { parts[+i + 1] = setNotes(parts[+i + 1], notesText(+i)); });
+    if (end < 0 || parts.length - 1 !== slides.length) throw new Error('slide count changed');
+    changes.forEach(function (c) {
+      var part = parts[c.index + 1];
+      var file = part.match(/^<section\b[^>]*\bdata-file="([^"]*)"/);
+      if (!file || file[1] !== c.file) throw new Error('slide file changed');
+      parts[c.index + 1] = setNotes(part, c.text);
+    });
     return parts.join('') + html.slice(end);
   }
 
   async function saveNotes() {
-    var changed = Object.keys(dirty).map(Number);
-    if (!changed.length) return say('바뀐 대본이 없습니다');
+    if (pv.saving) return;
+    // Use one snapshot for every file. Edits made while writes are pending stay unsaved.
+    var changes = Object.keys(dirty).map(function (i) {
+      return { index: +i, file: slides[i].getAttribute('data-file'), text: notesText(+i) };
+    });
+    if (!changes.length) return say('바뀐 대본이 없습니다');
     if (!window.showDirectoryPicker) return say('저장은 크롬이나 엣지에서만 됩니다');
+    pv.saving = true;
     try {
       if (!dir) {
         say('덱 폴더(이 파일과 slides 폴더가 있는 폴더)를 골라 주세요');
         dir = await window.showDirectoryPicker({ mode: 'readwrite' });
       }
       var src = await dir.getDirectoryHandle('slides');
-      for (var k = 0; k < changed.length; k++) {
-        var text = notesText(changed[k]);
-        await rewrite(src, slides[changed[k]].getAttribute('data-file'), function (t) { return setNotes(t, text); });
+      for (var c of changes) {
+        await rewrite(src, c.file, function (t) { return setNotes(t, c.text); });
       }
       // the deck and its 완성본 (complete.sh) get the same notes, whichever of the two is open.
       // NFC: a path opened from Finder can arrive decomposed, and the -완성본 match would miss it
       var page = decodeURIComponent(location.pathname.split('/').pop()).normalize('NFC');
       var base = page.replace(/-완성본\.html$/, '.html');
       var names = [page, base, base.replace(/\.html$/, '-완성본.html')].filter(function (x, i, a) { return a.indexOf(x) === i; });
-      var saved = [];
+      var saved = [], skipped = [];
       for (var j = 0; j < names.length; j++) {
-        try { await rewrite(dir, names[j], patchBuilt); saved.push(names[j]); } catch (err) {}  // missing, or from an older build
+        try {
+          await rewrite(dir, names[j], function (t) { return patchBuilt(t, changes); });
+          saved.push(names[j]);
+        } catch (err) {
+          if (err.name !== 'NotFoundError' || names[j] === page) skipped.push(names[j]);
+        }
       }
-      dirty = {};
+      changes.forEach(function (c) { if (notesText(c.index) === c.text) delete dirty[c.index]; });
+      var warning = skipped.length ? ' 다시 만들어야 할 파일: ' + skipped.join(', ') : '';
+      if (Object.keys(dirty).length) return say('저장 중 바뀐 대본이 있습니다. 다시 저장해 주세요.' + warning);
       pv.save.disabled = true;
       setEditing(false);
-      say(saved.length ? '저장했습니다: slides 폴더, ' + saved.join(', ') + '. 발표 창은 새로고침하면 반영됩니다'
-                       : '원본 슬라이드에만 저장했습니다. 다시 빌드하면 발표 파일에 반영됩니다');
+      say((saved.length ? '저장했습니다: slides 폴더, ' + saved.join(', ') + '. 발표 창은 새로고침하면 반영됩니다'
+                        : '원본 슬라이드에만 저장했습니다. 다시 빌드하면 발표 파일에 반영됩니다') + warning);
     } catch (err) {
       if (err.name === 'AbortError') return say('폴더를 고르지 않아 저장하지 않았습니다');
       if (err.name === 'NotFoundError') { dir = null; return say('고른 폴더에서 slides 폴더나 슬라이드 파일을 찾지 못했습니다. 덱 폴더를 다시 골라 주세요'); }
       say('저장하지 못했습니다: ' + err.message);
+    } finally {
+      pv.saving = false;
     }
   }
 
@@ -437,6 +462,7 @@
   });
 
   deck.classList.add('is-ready');
+  if (checking) deck.classList.add('is-checking');
   if (presenter) startPresenter(); else fit();
   var start = parseInt((location.hash || '').slice(1), 10);
   cur = start >= 1 && start <= slides.length ? start - 1 : 0;
@@ -445,7 +471,7 @@
   // a new or reloaded presenter window asks the deck where it is (slide and build step)
   if (presenter) send({ type: 'deck:hello' });
 
-  if (!presenter && /[?&]check\b/.test(location.search)) {
+  if (checking) {
     var run = function () { window.__deckCheck = checkLayout(); };
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(run); else run();
   }

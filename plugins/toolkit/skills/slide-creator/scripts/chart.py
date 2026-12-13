@@ -63,10 +63,13 @@ def fmt(v, d):
 
 
 def decimals_of(x):
-    for d in range(4):
-        if abs(x * 10 ** d - round(x * 10 ** d)) < 1e-6:
+    # Keep enough digits for small ticks, including steps such as 2.5e-5.
+    first = max(0, -math.floor(math.log10(abs(x)))) if x else 0
+    limit = max(3, first + 1)
+    for d in range(first, limit):
+        if abs(x - round(x, d)) < 1e-6 * 10 ** -d:
             return d
-    return 3
+    return limit
 
 
 def attrs(d):
@@ -93,7 +96,7 @@ def nice_scale(lo, hi, n, fixed_lo, fixed_hi):
     """(start, top, step) with at most n intervals of a {1, 2, 2.5, 5} x 10^k step."""
     if hi <= lo:
         hi = lo + 1
-    if fixed_hi:
+    if fixed_hi or (n == 1 and lo < 0 < hi):
         return lo, hi, (hi - lo) / n
     k = math.floor(math.log10((hi - lo) / n))
     while True:
@@ -182,14 +185,18 @@ def render(spec):
     tick_vals = [lo + i * step for i in range(int(round((top - lo) / step)) + 1)]
     tdec = max(decimals_of(step), decimals_of(lo))
     tick_lbls = [fmt(v, tdec) for v in tick_vals]
-    if dec is None:
-        dec = 0 if all(float(v).is_integer() for v in vals) else 1
     base = min(max(0, lo), top)
 
     lv = spec.get('valueLabels')
     show = lv is not False                      # bar/hbar: on unless false
     line_mode = 'all' if lv is True else 'none' if lv is False else 'last'
     any_lbl = show if kind != 'line' else line_mode != 'none'
+    if dec is None and any_lbl:
+        labeled = [s['values'][-1] for s in series] if kind == 'line' and line_mode == 'last' else vals
+        dec = next((d for d in range(5) if all(round(v, d) == v for v in labeled)), None)
+        if dec is None:
+            dec = 4
+            warn('value labels rounded to 4 decimal places; consider changing the unit')
 
     # Head: unit at the left, legend flowing right after it (a wider real font can't clip it).
     head, axes, marks, values = [], [], [], []
@@ -323,6 +330,8 @@ def render(spec):
 
 
 def selftest():
+    import contextlib
+    import io
     import xml.etree.ElementTree as ET
     q = '{%s}' % SVG_NS
     cats = ['1분기', '2분기', '3분기', '4분기']
@@ -374,6 +383,23 @@ def selftest():
             assert all('ch-bar--s1' in r.get('class') for r in bars[1::2])
     assert fmt(1200, 0) == '1,200' and fmt(-0.04, 1) == '0.0'
     assert nice_scale(0, 22, 4, False, False) == (0, 30, 10)
+    small = {'type': 'bar', 'title': '비율', 'categories': ['A', 'B'], 'series': [{'values': [0.0001, 0.0002]}]}
+
+    def labels(spec, cls='ch-value'):
+        root = ET.fromstring(render(spec))
+        return [e.text for e in root.iter(q + 'text') if e.get('class') == cls]
+
+    assert labels(small) == ['0.0001', '0.0002']
+    assert labels(small, 'ch-tick') == ['0.00000', '0.00005', '0.00010', '0.00015', '0.00020']
+    precise = dict(small, series=[{'values': [0.01234, 0.03456]}])
+    with contextlib.redirect_stderr(io.StringIO()) as err:
+        assert labels(precise) == ['0.0123', '0.0346']
+        assert 'rounded' in err.getvalue()
+    with contextlib.redirect_stderr(io.StringIO()) as err:
+        assert labels(dict(precise, decimals=2)) == ['0.01', '0.03']
+        assert labels(dict(precise, valueLabels=False)) == []
+        assert not err.getvalue()
+    assert labels(dict(small, ticks=1, series=[{'values': [-1, 1]}]), 'ch-tick') == ['-1', '1']
     assert len(wrap('아주 긴 카테고리 이름', 100)) == 2
     good = cases[0]
     for bad in (dict(good, type='pie'), dict(good, series=[{'values': [1, 2]}]),
