@@ -14,6 +14,7 @@ class PromptTest(unittest.TestCase):
             for mode in ("1차", "갱신", "2차"):
                 for role in ("write", "review"):
                     body = prompt.render(role, key, mode)
+                    self.assertIn("재위임하지 않는다", body)
                     self.assertIn(spec, body)
                     self.assertIn("실제 입력 비교", body)
                     self.assertEqual("### 다이어그램 규칙" in body, key in
@@ -23,6 +24,17 @@ class PromptTest(unittest.TestCase):
                         self.assertIn("불일치", body)
                         self.assertIn("모든 보드", body)
                         self.assertIn("시험 계획", body)
+
+    def test_short_reviews(self):
+        for mode in ("링크", "재검토"):
+            text = prompt.render("review", "V08", mode)
+            self.assertIn("재위임하지 않는다", text)
+            self.assertIn("검토", text)
+            self.assertLess(len(text), len(prompt.render("review", "V08", "2차")) // 3)
+        self.assertIn("REVIEW LINKS", prompt.render("review", "V08", "링크"))
+        self.assertIn("영향", prompt.render("review", "V08", "재검토"))
+        with self.assertRaises(ValueError):
+            prompt.render("write", "V08", "링크")
 
     def test_selective(self):
         api = prompt.render("write", "08", "1차")

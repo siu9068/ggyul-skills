@@ -51,8 +51,10 @@ class References(ds.Scan):
         self.refs.append((start, label.end(), owner, ref, label[1]))
 
 
-def run(out, doc=None):
+def run(out, doc=None, preview=False):
     state = ds.live(out) if doc else ds.load(out)
+    if doc and doc in ds.blocked_docs(state):
+        raise ds.Fail(f"{doc} 이번 실행에서 검토 중단")
     project = Path(ds.project_dir(out))
     index, targets, selected = {}, {}, {}
     ids, slugs, pages = Counter(), Counter(), Counter()
@@ -83,7 +85,11 @@ def run(out, doc=None):
     if not selected or any(slugs[slug(p.name)] != 1 for p in selected):
         raise ds.Fail(f"{doc} 보드가 없거나 중복됨")
 
-    changed, unresolved = [], {}
+    bodies = state.get("run", {}).get("bodies", {})
+    boards = state["docs"][doc]["boards"]
+    if doc in bodies and ds.body_digest(project, boards) != bodies[doc]:
+        raise ds.Fail(f"{doc} 등록 후 본문 변경, 작성 결과를 먼저 기록한다")
+    changed, unresolved = {}, {}
     for path, scan in selected.items():
         raw = scan.raw
         for start, end, owner, ref, label in reversed(scan.refs):
@@ -102,9 +108,15 @@ def run(out, doc=None):
         if scan.pending:
             unresolved[path.name] = scan.pending
         if raw != scan.raw:
-            path.write_bytes(raw.encode())
-            changed.append(path.name)
-    return {"doc": doc, "changed": changed, "unresolved": unresolved}
+            if not preview:
+                path.write_bytes(raw.encode())
+            changed[path.name] = raw
+    if preview:
+        return changed
+    if changed and doc in bodies:
+        bodies[doc] = ds.body_digest(project, boards)
+        ds.save(out, state)
+    return {"doc": doc, "changed": list(changed), "unresolved": unresolved}
 
 
 if __name__ == "__main__":

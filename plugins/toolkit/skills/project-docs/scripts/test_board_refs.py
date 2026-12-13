@@ -66,6 +66,18 @@ class BoardRefsTest(unittest.TestCase):
         board_refs.run(self.out, "03")
         self.assertEqual(ds.check_doc(args, ds.load(self.out), ds.scan, final=True), 0)
 
+    def test_preview(self):
+        preview = board_refs.run(self.out, "03", preview=True)
+        self.assertEqual(self.board.read_text(), self.span)
+        board_refs.run(self.out, "03")
+        self.assertEqual(preview, {self.board.name: self.board.read_text()})
+
+    def test_upstream_failed(self):
+        ds.save(self.out, {"docs": self.docs, "run": {"closed": ["02"]}})
+        with self.assertRaises(ds.Fail):
+            board_refs.run(self.out, "03")
+        self.assertEqual(self.board.read_text(), self.span)
+
     def test_frozen_and_unsafe(self):
         ds.save(self.out, {"docs": self.docs, "frozen": True})
         with self.assertRaises(ds.Fail):

@@ -26,12 +26,19 @@ def ownership(table, key):
 def render(role, key, mode, diagram=False):
     docs = sections("docs.md")
     prompts = sections("subagent-prompts.md")
+    if mode in ("링크", "재검토"):
+        if role != "review":
+            raise ValueError("링크와 재검토는 검토자 전용이다")
+        blocks = [prompts["배정"], prompts["검토 " + mode]]
+        if mode == "재검토":
+            blocks.append(prompts["검토 결과"])
+        return "\n\n".join(blocks)
     common, drawing = docs["공통 규칙"].split("### 다이어그램 규칙")
     if diagram or re.search("다이어그램|플로우차트", docs[key]):
         common += "### 다이어그램 규칙" + drawing
     else:
         common += "도식을 추가하거나 발견하면 <BASE>/references/docs.md의 '다이어그램 규칙' 절을 읽고 적용한다."
-    blocks = [f"## {key}\n{docs[key]}", common]
+    blocks = [prompts["배정"], f"## {key}\n{docs[key]}", common]
     if role == "write":
         blocks.extend([ownership(docs["ID 소유 규칙"], key), prompts["작성"], prompts["작성 " + mode]])
         if mode == "갱신" and key in ds.VERSION_DOCS:
@@ -55,7 +62,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("role", choices=("write", "review"))
     parser.add_argument("key", choices=ds.KEYS)
-    parser.add_argument("mode", choices=("1차", "갱신", "2차"))
+    parser.add_argument("mode", choices=("1차", "갱신", "2차", "링크", "재검토"))
     parser.add_argument("--diagram", action="store_true")
     args = parser.parse_args()
-    print(render(args.role, args.key, args.mode, args.diagram))
+    try:
+        print(render(args.role, args.key, args.mode, args.diagram))
+    except ValueError as e:
+        parser.error(str(e))

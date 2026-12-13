@@ -17,11 +17,13 @@
                                  --version을 주면 버전 관리를 켜고 since=HEAD
   config [--scope dev|all] [--auto-update yes|no] 값을 바꾸고 현재 값을 출력한다
   checkpoint [--version v2] [--at 커밋|태그]  현재 세트를 versions/<버전>/에 동결하고 새 버전으로 잇는다
+  begin  [--new]                 실행을 시작하거나 이어간다. 새 사용자 요청에서만 --new로 수정 횟수와 실패 잠금을 초기화한다
   plan   [--existing] [--only K,K | --all | --since SHA]  이번에 쓸 문서를 웨이브별로 낸다. 1차와 2차 목록, 문서별 이유, changed_files.
                                  scope가 dev면 V 문서를 뺀다. --since는 그 커밋 뒤 바뀐 경로를 근거로 쓰는 문서와 그 사용처를 낸다
   record --doc K --status S [--reviewed --evidence JSON] [--commit SHA] [--sources JSON배열|a,b] [--boards JSON] [--note T] [--page ID] [--version V]
                                  --boards current는 링크만 고쳐 기존 목록을 유지할 때 쓴다. --boards를 주면 written과 version을 함께 올린다
                                  --writer-result 파일은 --boards와 --sources를, --evidence-file 파일은 --evidence를 대신한다
+                                 수정 전에 --status "수정 중" --note 사유로 횟수를 예약한다. --same-facts는 근거 설명만 다를 때 쓴다
   canvas [--title T]             상태의 보드 목록으로 project/canvas.json의 페이지와 보드 자리를 맞춘다
   stamp                          00 문서 맵의 data-doc-status 칸에 작성 상태를, data-doc-base 칸에 그 문서를 쓴 기준(태그 또는 커밋 7자리)을,
                                  버전 관리 중이면 각 문서 보드의 data-doc-version 칸에 그 문서를 마지막으로 쓴 버전을 적는다
@@ -33,6 +35,7 @@
   lint                           project/의 형식: support.js 줄, x-dc, data-dc-script, canvas.json boards와 order, 파일 이름
 """
 import argparse
+import uuid
 from pathlib import Path
 import functools
 import hashlib
@@ -268,6 +271,18 @@ def affected(keys):
     return result
 
 
+def cmd_begin(args):
+    state = live(args.out)
+    if args.new or not state.get("run"):
+        state["run"] = {"id": uuid.uuid4().hex, "repairs": {}, "closed": []}
+        save(args.out, state)
+    print(json.dumps({k: state["run"][k] for k in ("id", "repairs", "closed")}, ensure_ascii=False))
+
+
+def blocked_docs(state):
+    return affected(state.get("run", {}).get("closed", []))
+
+
 def board_digest(proj, file):
     path = Path(proj) / file
     if not path.is_file():
@@ -277,6 +292,11 @@ def board_digest(proj, file):
     text = re.sub(r'<tr><th>문서 버전</th><td data-doc-version>[^<]*</td></tr>', '', text)
     text = re.sub(r'(<td\b[^>]*\bdata-doc-(?:version|status|base)\b[^>]*>)[^<]*(</td>)', r'\1\2', text)
     return hashlib.sha256(text.encode()).hexdigest()
+
+
+def body_digest(proj, boards):
+    fingerprints = [(b["file"], board_digest(proj, b["file"])) for b in boards]
+    return hashlib.sha256(json.dumps(fingerprints).encode()).hexdigest()
 
 
 def source_digest(root, source):
@@ -320,6 +340,15 @@ def review_record(root, proj, boards, raw):
         if origin == "":
             raise Fail(f"정확성 {file} 근거 파일 또는 Git 기준이 없다")
         entries[file]["origin"] = origin
+        if "inputs" in row:
+            inputs = row["inputs"]
+            if not isinstance(inputs, list) or any(not isinstance(x, str) or not x.strip()
+                                                   or SECRET_RE.search(x) for x in inputs):
+                raise Fail(f"정확성 {file} inputs는 추가 원본 위치의 배열이어야 한다")
+            extra = {x: source_digest(root, x) for x in inputs}
+            if "" in extra.values():
+                raise Fail(f"정확성 {file} 추가 원본이 없다")
+            entries[file]["extra"] = extra
     return entries
 
 
@@ -336,7 +365,10 @@ def pending_reviews(state, proj, root):
         elif any(not evidence.get(b["file"], {}).get("digest") or
                  evidence[b["file"]]["digest"] != board_digest(proj, b["file"]) for b in st["boards"]):
             pending[key] = "검토 후 보드 변경"
-        elif not state.get("frozen") and any(row.get("origin") != origin(root, row["source"]) for row in evidence.values()):
+        elif not state.get("frozen") and any(
+                row.get("origin") != origin(root, row["source"]) or
+                any(saved != origin(root, name) for name, saved in row.get("extra", {}).items())
+                for row in evidence.values()):
             pending[key] = "검토 후 원본 변경"
     return pending
 
@@ -369,12 +401,20 @@ def cmd_plan(args):
                 r = "버전 시작" + (", " + r if r else "")
             if r:
                 why[k] = r
+    blocked = blocked_docs(state)
+    why = {k: reason_ for k, reason_ in why.items() if k not in blocked}
+    run = state.get("run", {})
+    resume = [k for k in why if k in run.get("submitted", {})
+              and state["docs"][k].get("status") == "검토 중" and state["docs"][k].get("boards")]
     pending = pending_reviews(state, proj, args.root)
     recheck = affected(why if args.only else pending)
     second = set(why) | {k for k, _, _, _ in docs if k in recheck and state["docs"].get(k, {}).get("boards")}
     written = set(why) | {k for k, s in state["docs"].items() if s.get("boards")}  # 한 번도 안 쓴 문서는 2차에 넣지 않는다
     if why:
         second |= {"00"} & written  # ID 형식 예시와 작성 상태가 바뀐다
+    second -= blocked
+    for k in resume:
+        del why[k]
     waves = lambda keys: [[w, [k for k, _, ww, _ in DOCS if ww == w and k in keys]] for w in range(1, 14)]
     base = args.since or oldest(args.root, [s["commit"] for k, s in state["docs"].items() if s.get("commit") and in_scope(state, k)])
     outdir = os.path.relpath(args.out, args.root).replace(os.sep, "/") + "/"
@@ -384,8 +424,15 @@ def cmd_plan(args):
     out = {"target_commit": target, "target_tag": tag, "head": git(args.root, "rev-parse", "HEAD"), "scope": state.get("scope"),
            "version": ver, "since": state.get("since"), "since_tag": state.get("since_tag"),
            "pass1": [w for w in waves(why) if w[1]], "pass2": [w for w in waves(second) if w[1]], "why": why,
-           "needs": NEEDS in pending or needs_pending(state, proj) or ("00" in why and "00" not in state["docs"]),
+           "resume": resume, "blocked": sorted(blocked.intersection({d[0] for d in docs} | state["docs"].keys())),
+           "needs": not blocked and (NEEDS in pending or needs_pending(state, proj) or ("00" in why and "00" not in state["docs"])),
            "base_commit": base, "changed_files": files}
+    if args.files_out:
+        try:
+            Path(args.files_out).write_text(json.dumps(out.pop("changed_files"), ensure_ascii=False), encoding="utf-8")
+        except OSError as e:
+            raise Fail(f"변경 목록을 쓸 수 없다: {e}") from e
+        out["changed_count"] = len(files)
     print(json.dumps(out, ensure_ascii=False, indent=1))
     print(f"PLAN {len(why)} pass2={len(second)}")
 
@@ -420,6 +467,22 @@ def cmd_record(args):
     state = live(args.out)
     if args.doc not in KEYS + [NEEDS]:
         raise Fail(f"모르는 문서 키: {args.doc}")
+    run = state.get("run")
+    blocked = blocked_docs(state)
+    if args.doc in blocked or (blocked and args.doc == NEEDS):
+        raise Fail(f"{args.doc} 이번 실행에서 실패 또는 상위 문서 대기")
+    exhausted = False
+    if run and args.status == "수정 중":
+        if not args.note or not args.note.strip() or args.writer_result or args.boards or args.reviewed:
+            raise Fail("수정 전에 --note로 남은 지적을 기록한다")
+        count = run["repairs"].get(args.doc, 0)
+        if count >= 2:
+            args.status = "검토 실패"
+            exhausted = True
+        else:
+            run["repairs"][args.doc] = count + 1
+    if run and args.status in ("검토 실패", "작성 실패"):
+        run["closed"].append(args.doc)
     st = state["docs"].setdefault(args.doc, {"boards": [], "sources": []})
     if args.writer_result:
         result = read_result(args.writer_result)
@@ -442,7 +505,8 @@ def cmd_record(args):
             if not isinstance(result.get("sources"), list):
                 raise Fail("작성 결과에 sources 배열이 필요하다")
             args.sources = json.dumps(result["sources"])
-    if args.boards == "current":
+    current_list = args.boards == "current"
+    if current_list:
         if not st["boards"]:
             raise Fail("기존 보드 목록이 없다")
         args.boards = json.dumps(st["boards"])
@@ -479,6 +543,16 @@ def cmd_record(args):
         for b in new:
             if not re.match(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*\.dc\.html$", b["file"]):
                 raise Fail(f"보드 파일 이름 규칙 위반: {b['file']}")
+    if run and new and args.status not in ("수정 중", "검토 실패", "작성 실패"):
+        submitted = run.setdefault("submitted", {})
+        bodies = run.setdefault("bodies", {})
+        attempt = run["repairs"].get(args.doc, 0)
+        digest = body_digest(proj, new)
+        if (args.boards is not None and not current_list) or bodies.get(args.doc) != digest:
+            if submitted.get(args.doc) == attempt:
+                raise Fail(f"{args.doc} 결과가 이미 등록됐다. 재수정 전에 수정 중으로 기록한다")
+            submitted[args.doc] = attempt
+            bodies[args.doc] = digest
     evidence = None
     if args.reviewed:
         blocked = [k for k in pending_reviews(state, proj, args.root) if k != args.doc and args.doc in affected([k])]
@@ -486,8 +560,23 @@ def cmd_record(args):
             raise Fail("상위 문서부터 검토한다: " + ", ".join(blocked))
         evidence = review_record(args.root, proj, new, args.evidence)
     basis_changed = any(previous.get(k) != st.get(k) for k in ("commit", "worktree", "sources", "release_tag"))
+    prior = previous.get("evidence", {})
+    same_review = evidence == prior
+    if args.same_facts:
+        if not args.reviewed:
+            raise Fail("--same-facts는 독립 검토 후에만 쓴다")
+        # 추가 근거 목록이 없거나 외부 기록이면 문구 변경도 재검토한다.
+        same_review = same_review or (
+            not basis_changed and set(prior) == set(evidence) and
+            all("extra" in row and row["origin"] and all(row["extra"].values())
+                and dict(prior[file], checked=row["checked"]) == row for file, row in evidence.items()))
+    if (args.reviewed and previous.get("reviewed") and same_review and not basis_changed
+            and new == previous["boards"] and previous.get("page") == st["page"]
+            and (not args.commit or args.commit == previous.get("written"))
+            and (not cur_version(state) or previous.get("version") == cur_version(state))):
+        args.boards = None
     invalidate = args.boards is not None or args.status not in DONE or (basis_changed and not args.reviewed)
-    if invalidate or (args.reviewed and previous.get("evidence") != evidence):
+    if invalidate or (args.reviewed and not same_review):
         for k in affected([args.doc]) & state["docs"].keys():
             item = state["docs"][k]
             item["reviewed"] = False
@@ -514,6 +603,8 @@ def cmd_record(args):
     if args.version or (args.boards is not None and cur_version(state)):
         st["version"] = args.version or cur_version(state)
     save(args.out, state)
+    if exhausted:
+        raise Fail(f"{args.doc} 수정 2회 소진, 검토 실패로 종료")
     print(f"RECORD OK {args.doc} {args.status}")
 
 
@@ -975,7 +1066,8 @@ def check_doc(args, state, read, final):
         probs.extend(check_consistency.problems(args.out, current, key))
     for line in probs:
         print(line)
-    print(f"CHECK {'FAIL' if probs else 'PASS'} {key} problems={len(probs)}")
+    if probs or not final:
+        print(f"CHECK {'FAIL' if probs else 'PASS'} {key} problems={len(probs)}")
     return 1 if probs else 0
 
 
@@ -1248,7 +1340,9 @@ def main(argv=None):
         i.add_argument("--auto-update", choices=["yes", "no"])
         if name == "init":
             i.add_argument("--version")
+    sub.add_parser("begin").add_argument("--new", action="store_true")
     p = sub.add_parser("plan")
+    p.add_argument("--files-out")
     p.add_argument("--existing", action="store_true")
     g = p.add_mutually_exclusive_group()
     g.add_argument("--only")
@@ -1261,6 +1355,7 @@ def main(argv=None):
     r.add_argument("--evidence")
     r.add_argument("--evidence-file")
     r.add_argument("--writer-result")
+    r.add_argument("--same-facts", action="store_true")
     for opt in ("--commit", "--sources", "--boards", "--note", "--page", "--version"):
         r.add_argument(opt)
     sub.add_parser("canvas").add_argument("--title")
