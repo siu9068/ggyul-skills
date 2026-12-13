@@ -9,13 +9,9 @@
 
 When part of the wiring exists only in the process entry, such as file I/O in `main`, a single run
 of the binary is an integration test of that command (schema.md states the same rule for the plan).
-Keep the plan's level unless it was plainly wrong, in which case change it in `plan.json` and say
-so.
-
-Every stack gets at least one test that goes through the real entry point with its real startup and
-shutdown: the server started and one request made, the binary run once, the page opened in a
-browser. Calling a handler function directly skips routing, middleware and serialization, so it
-does not count as the integration test of an endpoint.
+If the plan names the wrong level, return the case to planning. Keep the selection unchanged.
+Use real startup for E2E cases. A direct handler call can test isolated logic, but cannot prove
+routing, middleware or serialization. For unit tests replace external I/O and skip service setup.
 
 ## Writing each kind of case
 
@@ -27,8 +23,7 @@ does not count as the integration test of an endpoint.
   duplicate, two requests at once where the code has a uniqueness or stock rule.
 - permission: each refused role gets the refusal the code defines, and an anonymous caller is
   distinguished from a forbidden one when the code distinguishes them.
-- state: one test per allowed transition, one for a refused transition, and one that walks the whole
-  path to an end state.
+- state: one test per allowed transition, one for a refused transition, and, for scenario or E2E, the whole path to an end state.
 
 ## The database
 

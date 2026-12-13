@@ -128,26 +128,6 @@
   "expect": "none"
  },
   {
-  "query": "코드베이스를 읽어서 프로젝트 문서 체계 32종을 Claude Design 캔버스에 문서마다 한 페이지씩 작성하고 게시해줘",
-  "expect": "artifact-sync-docs"
- },
-  {
-  "query": "이 레포 코드 기반으로 CSV 밸리데이션 문서 세트 만들어줘. URS, FRS, IQ OQ PQ, RTM까지 전부 캔버스에",
-  "expect": "artifact-sync-docs"
- },
-  {
-  "query": "코드 보고 서비스 기획서, 기능 정의서, 스토리보드, UI 시안, API 명세서, ERD까지 문서 전부 아티팩트에 페이지별로 정리해줘. 확인 묻지 말고 끝까지",
-  "expect": "artifact-sync-docs"
- },
-  {
-  "query": "릴리스 태그 새로 땄어. 코드 바뀐 부분 반영해서 프로젝트 문서 캔버스 문서들 갱신해줘",
-  "expect": "artifact-sync-docs"
- },
-  {
-  "query": "문서 캔버스에서 V08 OQP랑 V09 OQR만 코드 기준으로 다시 써줘",
-  "expect": "artifact-sync-docs"
- },
-  {
   "query": "신규 입사자가 이 레포 전체 구조 파악하게 온보딩 HTML 한 장 만들어줘. ERD랑 시퀀스 다이어그램 포함",
   "expect": "onboarding-atlas"
  },

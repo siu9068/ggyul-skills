@@ -1,8 +1,8 @@
 # Python
 
-Runner: pytest. Result file: `pytest tests/integration --junitxml=docs/test/runs/<stack>-<level>.xml`.
+Runner: pytest. Result file: `pytest tests/<level> --junitxml=<dir>/runs/<stack>-<level>.xml`.
 pytest runs every test by default, so no extra flag is needed to continue past a failure. Coverage:
-`pytest --cov=<package> --cov-report=term` with pytest-cov.
+`pytest tests/<level> --cov=<package> --cov-report=term` with pytest-cov.
 
 - Imports: make the package importable without installing it, with `pythonpath = ["."]` under
   `[tool.pytest.ini_options]`. An editable install leaves build files in the project.
@@ -28,7 +28,7 @@ pytest runs every test by default, so no extra flag is needed to continue past a
 - Parametrize boundary values with `pytest.mark.parametrize` only inside one case. Record
   `test_name` without the parameter id, and the case fails if any parameter fails.
 - Red proof runs: set `PYTHONDONTWRITEBYTECODE=1` and pass `-p no:cacheprovider`, and remove the
-  package's `__pycache__` first. Two edits of the same size within one second leave the file's
+  temporary copy's `__pycache__` first. Two edits of the same size within one second leave the file's
   size and time unchanged, so Python runs the bytecode of the earlier break and the red log is
   false.
 - `test_name` form: `test_function` or `TestClass::test_method`.

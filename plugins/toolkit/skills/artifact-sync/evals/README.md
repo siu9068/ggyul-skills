@@ -4,7 +4,6 @@
 
 ```bash
 python3 ../scripts/test_sync_state.py                       # sync_state.py, dc2md.py (14개)
-python3 ../../artifact-sync-docs/scripts/test_docs_state.py  # docs_state.py
 python3 ../../backlog-creator/scripts/test_check_backlog.py  # check_backlog.py (3개)
 ```
 
@@ -13,7 +12,7 @@ python3 ../../backlog-creator/scripts/test_check_backlog.py  # check_backlog.py 
 `build_sandbox.sh <빈 디렉터리>`는 다음을 갖춘 샌드박스를 만든다.
 
 - 이 세트 6개와 backlog-creator
-- 경쟁 스킬 9개(artifact-build 3개, jira-with-feature-builder, feature-builder, spec-creator, spec-implementer, slide-creator, skill-ops)
+- 경쟁 스킬 10개(artifact-build 3개, jira-with-feature-builder, feature-builder, spec-creator, spec-implementer, slide-creator, skill-ops, onboarding-atlas)
 - 연결된 캔버스 사본: 가짜 URL, 보드 3개
 
 `route_eval.py`는 첫 의미 있는 Skill 호출로 채점한다. artifact-sync와 init은 정상 동작으로 곧이어 워커를 부르기 때문이다.
@@ -83,7 +82,7 @@ pdf가 5/6이었던 이유는 마지막 `ds` 페이지의 일시 실패다. 고�
 감사에서 지어낸 정책은 없었다. 대신 예외 상태 4건이 누락됐다. 이를 막으려고 AC 7개 상한보다 원문 예외 상태를 앞세우는 규칙을 넣었다.
 보강 모드의 근거 변경 판정은 `--sources` 해시 블록으로 바꿨다. INDEX 상태 불일치는 검사에 추가했다.
 
-### artifact-sync-docs: `../../artifact-sync-docs/evals/build_fixture.sh` 픽스처, `--only 00,09,04`
+### 삭제 전 artifact-sync-docs 평가 기록, `--only 00,09,04`
 
 화면 2개, API 4개짜리 앱과 가짜 URL로 연결된 빈 캔버스다. Artifact 도구 없이 돌려서 게시는 하지 않았다.
 
@@ -124,8 +123,6 @@ r2의 04에 역할별 표시 차이를 지우는 결함을 넣고 4~6단계를 �
 | 최종 | `자체 승인`, 고친 횟수 2 |
 
 ## 아직 돌리지 않은 것
-- artifact-sync-docs: 실제 캔버스 생성과 게시(1절 새 캔버스, 7절), 32개 문서 전체 실행, 05 UI 디자인 시안, 보드 렌더링 확인, 고친 지시문으로 재실행
-
 - 쓰기 권한이 없는(공유받은) 캔버스에서의 push
 - 업로드 이미지(`/_blob`)를 새로 넣는 편집
 - backlog-creator의 고친 규칙으로 실제 md 전체 재생성. 비용 때문이다. 고친 검사기는 r1 산출물에 돌려 INDEX 상태 불일치를 잡았다.

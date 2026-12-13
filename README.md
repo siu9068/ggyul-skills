@@ -6,7 +6,7 @@
 
 새 프로젝트 세팅부터 API, 화면, 테스트, 문서, 배포, 영상, 마케팅까지
 
-[![Claude Code Plugin](https://img.shields.io/badge/Claude_Code-plugin_marketplace-D97757?style=flat-square)](https://docs.anthropic.com/en/docs/claude-code) [![Plugins](https://img.shields.io/badge/plugins-4-2ea44f?style=flat-square)](#플러그인) [![Skills](https://img.shields.io/badge/skills-79-0969da?style=flat-square)](#플러그인) [![Codex CLI](https://img.shields.io/badge/Codex_CLI-compatible-555?style=flat-square)](#codex-cli) [![License](https://img.shields.io/badge/license-PolyForm_Noncommercial-8250df?style=flat-square)](#라이선스)
+[![Claude Code Plugin](https://img.shields.io/badge/Claude_Code-plugin_marketplace-D97757?style=flat-square)](https://docs.anthropic.com/en/docs/claude-code) [![Plugins](https://img.shields.io/badge/plugins-4-2ea44f?style=flat-square)](#플러그인) [![Skills](https://img.shields.io/badge/skills-88-0969da?style=flat-square)](#플러그인) [![Codex CLI](https://img.shields.io/badge/Codex_CLI-compatible-555?style=flat-square)](#codex-cli) [![License](https://img.shields.io/badge/license-PolyForm_Noncommercial-8250df?style=flat-square)](#라이선스)
 
 [빠른 시작](#빠른-시작) · [플러그인](#플러그인) · [대표 흐름](#대표-흐름) · [레포 구조](#레포-구조) · [기여](#기여) · [라이선스](#라이선스)
 
@@ -56,7 +56,7 @@ codex plugin add backend@ggyul-skills
 | [`backend`](#backend) | NestJS, FastAPI, Rust axum 백엔드 스캐폴딩과 API 생성 | 11 |
 | [`frontend`](#frontend) | Next.js 스캐폴딩, 화면 생성, 디자인시스템, 모션 | 9 |
 | [`mobile`](#mobile) | Android, iOS, macOS 앱 스캐폴딩, 화면 생성, 스토어 배포 | 10 |
-| [`toolkit`](#toolkit) | 스택 무관: 기획, 구현, 테스트, 문서, 영상, 마케팅 | 53 |
+| [`toolkit`](#toolkit) | 스택 무관: 기획, 구현, 테스트, 문서, 영상, 마케팅 | 58 |
 
 ## 대표 흐름
 
@@ -174,7 +174,7 @@ Android(Kotlin, Compose), iOS(Swift, SwiftUI), macOS(SwiftUI) 네이티브 앱�
 </details>
 
 <details>
-<summary><b>디자인 링크로 앱 만들기</b> (10)</summary>
+<summary><b>디자인 링크로 앱 만들기</b> (14)</summary>
 
 | 스킬 | 하는 일 | 예시 요청 |
 |---|---|---|
@@ -187,7 +187,6 @@ Android(Kotlin, Compose), iOS(Swift, SwiftUI), macOS(SwiftUI) 네이티브 앱�
 | `artifact-sync-pull` | 캔버스에서 바뀐 보드만 받기 | `캔버스 변경 내려받아줘` |
 | `artifact-sync-push` | 로컬에서 고친 보드만 게시 | `로컬 수정 캔버스에 올려줘` |
 | `artifact-sync-export` | 캔버스를 HTML zip, 페이지별 PDF로 받기 | `캔버스 PDF 다시 뽑아줘` |
-| `artifact-sync-docs` | 코드베이스로 프로젝트 문서 32종을 캔버스에 페이지별로 작성 | `이 레포 문서 세트 캔버스에 만들어줘` |
 | `change-history` | 결함 수정과 동작 변경을 레포의 docs/history/changes.md에 한 건씩 기록 | `방금 고친 거 결함 이력에 남겨줘` |
 | `project-docs` | 개발 문서 26종과 CSV 밸리데이션 문서 17종을 전체 또는 일부 작성. `/project-docs update`로 변경 반영, `setup on`으로 자동 갱신, `version`으로 릴리스 보관 | `이 레포 프로젝트 문서 전부 만들어줘` |
 | `project-docs-update` | 기능 개발, 수정, 버그 픽스 뒤 영향받는 프로젝트 문서만 갱신 | `방금 고친 거 문서에도 반영해줘` |
@@ -204,14 +203,17 @@ Android(Kotlin, Compose), iOS(Swift, SwiftUI), macOS(SwiftUI) 네이티브 앱�
 
 | 스킬 | 하는 일 | 예시 요청 |
 |---|---|---|
-| `test-suite` | 프로젝트 전체 테스트를 계획, 작성, 실행하고 결과 보고서 작성 | `프로젝트 전체 테스트 만들어줘` |
-| `test-suite-plan` | 기능과 흐름을 세어 빠짐없는 테스트 계획 작성 | `테스트 계획 세워줘` |
-| `test-suite-write` | 계획대로 프로젝트 언어와 프레임워크에 맞춰 테스트 코드 작성 | `plan.json대로 테스트 작성해줘` |
-| `test-suite-run` | 테스트를 돌리고 실패 원인을 분류해 보고서 작성 | `테스트 돌리고 결과 보고서 써줘` |
+| `test-suite` | 전체, 단위, 통합, E2E, 시나리오 중 선택한 테스트를 계획, 작성, 실행하고 결과 보고서 작성 | `이 프로젝트에 단위와 통합 테스트만 붙여줘` |
+| `test-suite-plan` | 선택한 레벨에서 검증할 기능과 흐름을 조사해 계획 작성 | `E2E 테스트 계획만 세워줘` |
+| `test-suite-write` | 승인한 계획에 따라 프로젝트의 테스트 도구로 코드 작성 | `docs/test/unit/plan.json대로 테스트 작성해줘` |
+| `test-suite-run` | 기존 테스트 중 선택한 범위를 실행하고 실패 원인을 분류해 보고서 작성 | `기존 통합 테스트만 돌리고 보고서 써줘` |
 | `test-generator` | 유닛, 통합 테스트와 목데이터 생성 | `테스트 작성해줘` |
 | `e2e-generator` | 컨트롤러를 분석해 E2E 스토리 테스트 생성 | `E2E 테스트 만들어줘` |
 | `convention-audit` | 컨벤션 파일 기준 위반 검사, 승인 후 수정 | `컨벤션 검사해줘` |
 | `project-memory-init` | AGENTS.md, docs 구조, IMPACT_MAP, 훅 설치 | `프로젝트 기억 세팅해줘` |
+
+`test-suite`는 테스트 종류를 지정하지 않으면 계획을 세우기 전에 물어봅니다. 여러 종류를 함께 고를 수 있습니다.
+전체 결과는 `docs/test/`에, 일부만 선택한 결과는 `docs/test/unit/`, `docs/test/unit-integration/`처럼 별도 폴더에 남깁니다.
 
 </details>
 

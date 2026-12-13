@@ -40,8 +40,8 @@
     "expect": "change-history"
   },
   {
-    "query": "이 레포 문서 세트를 Claude Design 캔버스에 만들어서 올려줘 https://claude.ai/artifact/7fFq5hHEYihwBNkgt2JAsk",
-    "expect": "artifact-sync-docs"
+    "query": "코드를 기준으로 프로젝트 문서 중 V08 OQP와 V09 OQR만 docs/project-docs에 작성해줘",
+    "expect": "project-docs"
   },
   {
     "query": "신규 입사자가 이 레포 전체 구조를 한 번에 파악하게 온보딩 HTML 한 장으로 정리해줘",

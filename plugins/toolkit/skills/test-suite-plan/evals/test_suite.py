@@ -2,7 +2,7 @@
 
 게이트가 잡아야 하는 누락과 우회를 하나씩 만들어 넣고, 그때마다 실패하는지 본다. 깨끗한 계획은 세 단계를 모두 통과해야 한다.
 """
-import copy, json, os, subprocess, sys, tempfile
+import copy, itertools, json, os, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
@@ -72,6 +72,74 @@ with tempfile.TemporaryDirectory() as root:
 
     def case(x, i): return next(c for c in x["cases"] if c["id"] == i)
     def item(x, i): return next(c for c in x["inventory"] if c["id"] == i)
+    # 선택한 레벨만 조사하고, 실행 기록과 보고서까지 같은 범위로 제한한다.
+    for levels in (None, [], "unit", ["unit", "unit"], ["browser"], [[]]):
+        broken(d, root, lambda x: x.update(levels=levels), "levels", "plan")
+    for n in range(1, 5):
+        for levels in itertools.combinations(suite.LEVELS, n):
+            subset = copy.deepcopy(d)
+            subset["levels"] = list(levels)
+            subset["survey"] = {k: v for k, v in subset["survey"].items() if suite.NEEDS[k].intersection(levels)}
+            subset["inventory"] = [x for x in subset["inventory"] if x["kind"] in subset["survey"]]
+            if "flow" not in subset["survey"]:
+                subset["scenarios"] = []
+                if "endpoint" in subset["survey"]: item(subset, "EP-3").pop("standalone")
+            kinds = {x["id"]: x["kind"] for x in subset["inventory"]}
+            subset["cases"] = [c for c in subset["cases"] if c["covers"][0] in kinds]
+            for c in subset["cases"]:
+                if c["level"] not in levels:
+                    c["level"] = next(l for l in levels if l in suite.NEEDS[kinds[c["covers"][0]]])
+            stack = subset["project"]["stacks"][0]
+            stack["commands"] = {l: "pytest tests/" + l for l in levels}
+            subset["runs"] = []
+            for level in levels:
+                names = [suite.leaf(c["test_name"]) for c in subset["cases"] if c["level"] == level]
+                if not names: continue
+                log = f"docs/test/runs/{level}.xml"
+                open(os.path.join(root, log), "w").write(junit({name: "pass" for name in names}))
+                subset["runs"].append(dict(stack="api", level=level, command=stack["commands"][level], exit=0, log=log))
+            for stage in ("plan", "code", "results"):
+                assert not errs(subset, root, stage), (levels, errs(subset, root, stage))
+            if levels == ("unit",): unit = subset
+            if levels == ("unit", "integration"): pair = subset
+    broken(unit, root, lambda x: x["survey"].pop("module"), "survey.module", "plan")
+    broken(unit, root, lambda x: x["cases"][0].update(level="integration"), "outside", "plan")
+    broken(unit, root, lambda x: x["project"]["stacks"][0]["commands"].update(e2e="playwright test"), "outside", "plan")
+    broken(unit, root, lambda x: x["project"]["stacks"][0].update(tools={"e2e": {"install": True}}), "outside", "plan")
+    broken(unit, root, lambda x: x["runs"][0].update(level="integration"), "outside")
+    broken(unit, root, lambda x: (x["cases"].clear(), item(x, "RU-1").update(exclude="all excluded")), "no live case", "plan")
+    broken(pair, root, lambda x: x["runs"][0].update(log=x["runs"][1]["log"]), "distinct log")
+    broken(pair, root, lambda x: (x["runs"][0].update(exit=1),
+           case(x, "TC-5").update(result="fail", failure={"class": "env", "note": "no service"})), "runner result")
+    broken(pair, root, lambda x: x["runs"][0].update(level="integration"), "no result for")
+    broken(pair, root, lambda x: case(x, "TC-5")["covers"].append("EP-1"), "cannot cover", "plan")
+    # 다른 레벨의 동명 결과는 반영하지 않고, 수집되지 않은 과거 통과 결과도 지운다.
+    mixed = copy.deepcopy(pair)
+    alien = "docs/test/runs/other.xml"
+    open(os.path.join(root, alien), "w").write(junit({"test_fee": "fail"}))
+    mixed["runs"].append(dict(mixed["runs"][1], log=alien))
+    logs = [os.path.join(root, r["log"]) for r in mixed["runs"]]
+    assert suite.ingest(mixed, logs, root)[1] == 4
+    assert case(mixed, "TC-5")["result"] == "pass" and mixed["unmapped"]["count"] == 1
+    mixed["runs"].pop(0)
+    assert suite.ingest(mixed, logs[1:], root)[1] == 3
+    assert "result" not in case(mixed, "TC-5")
+    try: suite.ingest(mixed, logs, root); raise AssertionError("과거 실행 로그를 받아들였다")
+    except ValueError as e: assert "runs" in str(e)
+    block = suite.report(unit)[0]
+    assert "unit" in block and all(l not in block for l in ("integration", "e2e", "scenario"))
+    # --plan이 가리키는 폴더 안의 문서만 인정한다.
+    folder = os.path.join(root, "docs/test/unit")
+    os.makedirs(folder)
+    scoped = ["--root", root, "--plan", "docs/test/unit/plan.json"]
+    json.dump(unit, open(os.path.join(folder, "plan.json"), "w"))
+    assert suite.main(["check", "--stage", "results", *scoped]) == 1
+    open(os.path.join(folder, "plan.md"), "w").write("# unit")
+    assert suite.main(["ingest", *scoped, unit["runs"][0]["log"]]) == 0
+    assert suite.main(["report", *scoped]) == 0
+    assert suite.main(["check", "--stage", "results", *scoped]) == 0
+    assert os.path.isfile(os.path.join(folder, "report.md"))
+
     # 계획 단계: 빠진 항목
     broken(d, root, lambda x: x["inventory"].pop(), "survey.rule", "plan")                          # 센 것과 적은 것이 다르다
     broken(d, root, lambda x: item(x, "EP-3").pop("no_failure"), "only happy", "plan")              # 사유 없이 성공 경로만

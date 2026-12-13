@@ -1,8 +1,7 @@
 # What a feature needs beyond its kind
 
-The gate asks each item for a happy case and one other. That is not enough for most features. After
-the cases the kind requires, go down this list and add the cases for every row the item matches.
-Put each at the lowest level that can show it.
+After the cases required by [schema.md](schema.md), check the rows that apply to the selected
+levels. Use the lowest selected level that can demonstrate each behaviour.
 
 | The item | Cases it needs |
 |---|---|

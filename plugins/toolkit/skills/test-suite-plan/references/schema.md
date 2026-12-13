@@ -4,13 +4,14 @@ One file for all three stages. The plan stage writes everything down to `cases` 
 `status: "planned"`, except for tests that already exist, which it registers as `written` with
 their `path` and `test_name`. The write stage fills `path`, `test_name` and
 `project.stacks[].commands`. The run stage fills `result`, `failure`, `runs`, `unmapped` and
-`coverage`. No stage types in a `result`: `suite.py ingest` writes it from the runner's files, and
+`coverage`. Except for a level that could not start, `suite.py ingest` writes `result` from the runner's files, and
 the results gate reads those files again and refuses a plan that disagrees with them.
 
 ```json
 {
   "version": 1,
   "lang": "ko",
+  "levels": ["unit", "integration", "e2e", "scenario"],
   "project": {"name": "library", "stacks": []},
   "survey": {"endpoint": {"count": 21, "how": "..."}},
   "inventory": [],
@@ -22,7 +23,12 @@ the results gate reads those files again and refuses a plan that disagrees with 
 }
 ```
 
-`lang` is the language of plan.md and report.md, `ko` or `en`. `survey` has an entry for all 13 kinds.
+`lang` is the language of plan.md and report.md, `ko` or `en`.
+`levels` is a nonempty array of distinct test levels. See [scope.md](scope.md) for the order,
+legacy plans and output paths. Each case, run, command and level-specific tool must belong to
+the selection. A plan needs at least one live case. List a `survey` entry for each applicable
+kind in the gate table, even if its count is zero. Omit kinds no selected level can prove.
+
 Stacks and items are described in survey.md, scenarios in scenarios.md.
 
 ## A case
@@ -43,7 +49,7 @@ Stacks and items are described in survey.md, scenarios in scenarios.md.
 | `scenario` | The scenario id, for `e2e` and `scenario` cases that run one |
 | `status` | `planned`, `written`, `skipped` (with `skip_reason`) |
 | `path`, `test_name` | The file and the test's name in it, as the runner reports it. Names are matched whole, one test answers for one case, and a name used in two places is refused, so give every test in the project its own name |
-| `red` | `{"log": "docs/test/runs/red/api-EP-012.xml", "break": "what was broken in the product"}`, set by the write stage. `log` is a runner result file from a run with the product broken, in which this case's test failed and at least one other test passed |
+| `red` | `{"log": "<dir>/runs/red/api-EP-012.xml", "break": "what was broken in the product"}`, set by the write stage. `log` is a runner result file from a run with the product broken, in which this case's test failed and at least one other test passed |
 | `characterization` | `true` on a case that records what the code does now because nothing states what it should do. The report lists these apart. An item covered only by such cases must be named by id in `open_questions` |
 | `turned`, `fix` | `ingest` sets `turned` to the old failure message when a case that failed now passes. The run stage answers with `fix: {"what", "source"}` |
 | `result` | `pass`, `fail`, `skip`, set by `suite.py ingest` |
@@ -51,11 +57,12 @@ Stacks and items are described in survey.md, scenarios in scenarios.md.
 
 ## A run
 
-One row per command the run stage executed, replaced on each rerun:
+Use one row and a separate output file per command. Replace the rows on each rerun.
+For plans with `levels`, only results from the same stack and level count toward a case.
 
 ```json
 {"at": "2026-12-10T14:02+09:00", "stack": "api", "level": "integration", "command": "pytest ...", "exit": 1,
- "log": "docs/test/runs/api-integration.xml", "console": "docs/test/runs/api-integration.log"}
+ "log": "<dir>/runs/api-integration.xml", "console": "<dir>/runs/api-integration.log"}
 ```
 
 `log` is the runner's result file, JUnit XML or `cargo test` output, which the gate parses. `console`
@@ -69,7 +76,7 @@ is the console output and is optional when the result file already is the consol
 | endpoint, command | integration, e2e, scenario | happy and one other, unless `no_failure` |
 | screen, job, event | integration, e2e, scenario | any |
 | module | unit | any |
-| rule | any | one that is not happy, unless `no_failure`. Use the lowest level that can see the rule |
+| rule | any | one that is not happy, unless `no_failure`. Use the lowest selected level that can see the rule |
 | state | any | happy and one other, unless `no_failure` |
 | role | integration, e2e, scenario | permission |
 | flow | e2e, scenario | happy and one other unless `no_failure`, and it appears in a scenario |
@@ -81,10 +88,10 @@ A high risk endpoint, screen or command also needs a permission case when the pr
 unless `public`.
 
 The gate also requires: every survey count equals the number of inventory items of that kind, every
-`source` is a file in the project, a project with two or more entry points has a flow, every
-scenario has a case that runs it to the end and one where it goes wrong, every endpoint, screen and
-command is in a scenario unless `standalone`, an item with no live case carries `exclude`, and every
-exemption is a reason in words. At the code stage it also requires a recorded command for every
+`source` is a file in the project, an item with no live case carries `exclude`, and every exemption has a reason in words.
+When E2E or scenario is selected, two or more connected entry points require a flow.
+Each scenario needs a completed and an interrupted path. Link entry points to flows or explain
+why they stand alone. At the code stage it also requires a recorded command for every
 level that has cases, that every test body holds an assertion that can fail, and that every live
 case has a red proof. At the results stage it also requires that plan.md and report.md exist.
 
@@ -101,13 +108,12 @@ covered.
 ## How many cases
 
 Enough that a change which breaks the behaviour fails a test. Skip cases that only restate the
-framework, such as a getter returning what was set. Put most cases at the lowest level that can prove
+framework, such as a getter returning what was set. Put most cases at the lowest selected level that can prove
 the behaviour, and keep e2e for what only the running system shows. A level with nothing only it can
 show may have no cases. Say why in plan.md.
 
-Two fixed points settle most questions about levels. Every stack gets at least one case that goes
-through the real entry point with its real startup: the server started and one request made, the
-binary run once, the page opened. And for a CLI, calling the command function in process is
+When E2E is selected and the stack has a runnable artifact, test its real startup at least once: the server started and one request made, the
+binary run once, the page opened. For a CLI, calling the command function in process is
 `integration` when that reaches all of its wiring. When part of the wiring, such as reading files
 or the environment, exists only in the process entry, one run of the binary is the `integration`
 case of that command, and `e2e` is kept for what concerns the artifact itself.

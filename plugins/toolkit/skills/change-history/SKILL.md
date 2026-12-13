@@ -3,10 +3,10 @@ name: change-history
 description: >-
   결함을 고치거나 동작을 바꿀 때마다 그 기록을 프로젝트 레포의 docs/history/changes.md에 한 건씩 쌓는다. "이번 수정 변경 이력에 남겨줘".
   증상, 원인, 조치, 영향 기능과 화면을 업무 말로 적고, 기록 파일을 수정과 같은 커밋에 넣어 반영 커밋을 git으로 찾게 한다.
-  결함 및 변경 이력 문서(artifact-sync-docs의 10)는 이 파일을 첫 근거로 만든다.
+  결함 및 변경 이력 문서(project-docs의 10)는 이 파일을 첫 근거로 만든다.
   트리거: "/change-history", "결함 이력 남겨줘", "변경 이력 기록해줘", "방금 고친 거 이력에 쌓아", "이번 PR 변경 내역 프로젝트에 기록",
   버그 수정이나 기능 변경을 마치고 커밋하기 직전, 프로젝트 지침이 수정마다 이력을 남기라고 할 때.
-  Do NOT use for: 커밋 메시지만 쓰기, 릴리스 노트나 CHANGELOG 배포 문구 작성, 캔버스 문서 작성(artifact-sync-docs), Jira 티켓 갱신(jira-with-feature-builder),
+  Do NOT use for: 커밋 메시지만 쓰기, 릴리스 노트나 CHANGELOG 배포 문구 작성, 프로젝트 문서 작성(project-docs), Jira 티켓 갱신(jira-with-feature-builder),
   리팩터링, 문서만 고친 커밋, 테스트만 더한 커밋처럼 동작이 바뀌지 않은 작업.
 argument-hint: "[커밋 범위 또는 설명]"
 allowed-tools:

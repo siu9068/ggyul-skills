@@ -7,7 +7,7 @@ description: >-
   트리거: "/project-docs-update", "기능 바꿨으니 프로젝트 문서 갱신해줘", "이번 버그 픽스 문서에 반영", "코드 변경분만 문서 업데이트",
   CLAUDE.md 또는 AGENTS.md의 문서 갱신 규칙에 따른 개발 완료 시점.
   문서가 아직 없거나 전체 재작성이면 project-docs 경유. Do NOT use for: 자동 갱신 규칙 켜고 끄기(project-docs-setup), 문서 버전 나누기(project-docs-version), 결함 이력 한 건 기록(change-history),
-  Claude Design 캔버스 문서 갱신(artifact-sync-docs), README나 CHANGELOG 작성.
+  기존 Claude Design 캔버스 수정(artifact-sync), README나 CHANGELOG 작성.
 argument-hint: "[--since <커밋>] [--only 키,키] [--out 폴더]"
 allowed-tools:
   - Read

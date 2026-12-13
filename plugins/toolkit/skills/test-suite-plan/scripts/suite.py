@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Gate for the test-suite skills. One file, docs/test/plan.json, carries the plan, the code map and the results.
+"""Gate for the test-suite skills. Pass --plan <dir>/plan.json for the selected levels.
+plan.md, report.md and stamp.json live beside the plan. Log paths are relative to the project root.
 
   suite.py check --stage plan      every surveyed item is covered, before any test code exists
   suite.py check --stage code      every planned case points at a test that exists, asserts, and was seen failing
   suite.py check --stage results   every written case has a result that came from a run
   suite.py ingest <files...>       read results from JUnit XML or `cargo test` output into plan.json
-  suite.py report                  write the tables of docs/test/report.md from plan.json
-  suite.py stamp                   remember every file's content after a finished run, in docs/test/stamp.json
+  suite.py report                  write the tables of report.md from plan.json
+  suite.py stamp                   remember every file's content after a finished run, in stamp.json
   suite.py changed                 list what changed since the stamp, and drop the red proof of the cases it touches
 
 Options: --plan <path> (default docs/test/plan.json), --root <dir> (default the current directory).
@@ -56,8 +57,33 @@ def reason(x, field):  # an exemption counts only when it says why
     return isinstance(x.get(field), str) and len(x[field].strip()) >= 3
 
 
-def check(d, stage, root):
-    errs = []
+def scope_errors(d):
+    levels = d.get("levels", LEVELS)
+    if (not isinstance(levels, list) or not levels or any(l not in LEVELS for l in levels)
+            or len(set(levels)) != len(levels)):
+        return [f"levels must be a nonempty list of distinct values from {LEVELS}"]
+    errors = []
+    for field in ("cases", "runs"):
+        for row in d.get(field, []):
+            if row.get("level") not in levels:
+                errors.append(f"{field} {row.get('id', row.get('stack'))}: level {row.get('level')!r} outside selected levels {levels}")
+    if "levels" in d:
+        for stack in d.get("project", {}).get("stacks", []):
+            for field in ("commands", "tools"):
+                extra = set(stack.get(field) or {}) - set(levels)
+                if field == "tools": extra.discard("coverage")
+                for level in sorted(extra):
+                    errors.append(f"{stack.get('id')}: {field}.{level} outside selected levels {levels}")
+        logs = [os.path.normpath(r["log"]) for r in d.get("runs", []) if r.get("log")]
+        if len(set(logs)) != len(logs): errors.append("runs must use distinct log files")
+    return errors
+
+
+def check(d, stage, root, docs=None):
+    errs = scope_errors(d)
+    if errs: return errs
+    levels = set(d.get("levels", LEVELS))
+    flows = bool(levels & NEEDS["flow"])
     E = errs.append
     stack_rows = d.get("project", {}).get("stacks", [])
     stacks = {s.get("id") for s in stack_rows}
@@ -66,6 +92,7 @@ def check(d, stage, root):
         for f in ("id", "language", "path"):
             if not s.get(f): E(f"project.stacks: a stack has no {f}")
     inv, cases, scen = d.get("inventory", []), d.get("cases", []), d.get("scenarios", [])
+    if not any(map(live, cases)): E("no live case for the selected levels")
     if not inv: E("inventory is empty: a project that does nothing has nothing to test, so survey again")
     for name, rows in (("inventory", inv), ("cases", cases), ("scenarios", scen)):
         for i, n in Counter(r.get("id") for r in rows).items():
@@ -76,6 +103,9 @@ def check(d, stage, root):
     survey = d.get("survey", {})
     counted = Counter(x.get("kind") for x in inv)
     for k in KINDS:
+        if not levels & NEEDS[k]:
+            if counted[k]: E(f"{k}: outside selected levels, omit from this inventory")
+            if k not in survey: continue
         s = survey.get(k)
         if not isinstance(s, dict) or not isinstance(s.get("count"), int) or not reason(s, "how"):
             E(f"survey.{k}: needs {{count, how}}; count 0 is fine but say how you looked")
@@ -90,19 +120,20 @@ def check(d, stage, root):
         for f in REASONS:
             if x.get(f) and not reason(x, f): E(f"{i}: {f} must be the reason, in words")
     joined = [x for x in inv if x.get("kind") in ENTRY and not x.get("exclude") and not x.get("standalone")]
-    if len(joined) >= 2 and not counted["flow"]:
+    if flows and len(joined) >= 2 and not counted["flow"]:
         E("inventory has entry points but no flow: trace the journeys a user makes across them (references/scenarios.md)")
 
     by_item = {}
     for c in cases:
         i = c.get("id")
-        if c.get("level") not in LEVELS: E(f"{i}: level must be one of {LEVELS}")
         if c.get("intent") not in INTENTS: E(f"{i}: intent must be one of {sorted(INTENTS)}")
         if c.get("stack") not in stacks: E(f"{i}: stack {c.get('stack')!r} is not in project.stacks")
         if not c.get("title"): E(f"{i}: title is required")
         if not c.get("covers"): E(f"{i}: covers is empty; a case that covers nothing has no reason to exist")
         for t in c.get("covers", []):
             if t not in ids: E(f"{i}: covers unknown inventory id {t}")
+            elif c["level"] not in NEEDS.get(ids[t].get("kind"), set()):
+                E(f"{i}: {c['level']} cannot cover {t} ({ids[t].get('kind')})")
             elif live(c): by_item.setdefault(t, []).append(c)
         if c.get("status") == "skipped" and not reason(c, "skip_reason"): E(f"{i}: skipped without skip_reason")
         if c.get("scenario") and c["scenario"] not in {s.get("id") for s in scen}: E(f"{i}: unknown scenario {c['scenario']}")
@@ -110,9 +141,9 @@ def check(d, stage, root):
     for x in inv:
         i, k = x.get("id"), x.get("kind")
         if x.get("exclude"): continue
-        got = [c for c in by_item.get(i, []) if c.get("level") in NEEDS.get(k, set())]
+        got = by_item.get(i, [])
         if not got:
-            E(f"{i} ({k} {x.get('name')!r}): no live case at level {sorted(NEEDS.get(k, []))}; add one or set exclude with the reason")
+            E(f"{i} ({k} {x.get('name')!r}): no live case at level {sorted(levels & NEEDS.get(k, set()))}; add one or set exclude with the reason")
             continue
         named = re.compile(r"(?<![\w-])" + re.escape(str(i)) + r"(?![\w-])")
         if all(c.get("characterization") for c in got) and not any(named.search(str(q)) for q in d.get("open_questions", [])):
@@ -183,16 +214,17 @@ def check(d, stage, root):
                 if not (s.get("commands") or {}).get(lvl): E(f"project.stacks {s.get('id')}: no command recorded for level {lvl}")
     if stage == "results":
         for name in ("plan.md", "report.md"):
-            if not os.path.isfile(os.path.join(root, "docs/test", name)): E(f"docs/test/{name} is missing")
-        runs, found = d.get("runs", []), []
+            path = os.path.join(docs if docs is not None else os.path.join(root, "docs/test"), name)
+            if not os.path.isfile(path): E(f"{path} is missing")
+        runs, found = d.get("runs", []), {}
         if not runs: E("runs is empty: record each command you ran with its exit code and result file")
         for r in runs:
             log = os.path.join(root, r.get("log") or "")
-            if not r.get("command") or not isinstance(r.get("exit"), int) or r.get("stack") not in stacks or r.get("level") not in LEVELS:
+            if not r.get("command") or not isinstance(r.get("exit"), int) or r.get("stack") not in stacks:
                 E(f"runs: {r.get('command')!r} needs stack, level, command and a numeric exit")
             elif not os.path.isfile(log): E(f"runs: {r.get('command')!r} needs a result file that exists (got {r.get('log')!r})")
             else:
-                try: found += read_results(log)
+                try: found.setdefault(run_key(d, r), []).extend(read_results(log))
                 except ValueError as e:  # a level that could not start leaves console output, not results
                     if not r["exit"]: E(f"runs: {e}")
         could_not_start = {(r.get("stack"), r.get("level")) for r in runs if r.get("exit")}
@@ -200,12 +232,14 @@ def check(d, stage, root):
             i, r, f = c.get("id"), c.get("result"), c.get("failure") or {}
             if c.get("turned") and not (reason(c.get("fix") or {}, "what") and reason(c.get("fix") or {}, "source")):
                 E(f"{i}: it failed ({c['turned'][:80]}) and now passes; record fix {{what, source}}: what was changed, and what states the new expectation")
+            state, _, problem = measure(c, found.get(run_key(d, c), []))
             if r == "fail" and f.get("class") == "env":  # the level never started, so no result file can name this case
-                if (c.get("stack"), c.get("level")) not in could_not_start:
+                if "levels" in d and state:
+                    E(f"{i}: a runner result exists; env is only for tests that could not start")
+                elif (c.get("stack"), c.get("level")) not in could_not_start:
                     E(f"{i}: class env needs a run of {c.get('stack')} {c.get('level')} that exited non-zero")
                 elif not f.get("note"): E(f"{i}: failure.note is required: what is missing to run it")
                 continue
-            state, _, problem = measure(c, found)
             if problem: E(f"{i}: {problem}")
             elif state != r: E(f"{i}: plan.json says {r!r} but the result files say {state!r}; run ingest, results are never typed in")
             elif r == "skip": E(f"{i}: the runner skipped it; set status skipped with skip_reason, or make it run")
@@ -214,6 +248,11 @@ def check(d, stage, root):
                     E(f"{i}: failing with class {f.get('class')!r}; fix a test_bug or flaky test, only product_bug and env may remain")
                 elif not f.get("note"): E(f"{i}: failure.note is required: what was expected and what happened")
     return errs
+
+
+def run_key(d, row):
+    # Legacy plans may have a single runner output for several levels.
+    return (row.get("stack"), row.get("level")) if "levels" in d else None
 
 
 def leaf(name):  # "tests/test_x.py::TestA::test_b" or "mod::tests::name" or "Suite > case" -> the last part
@@ -265,29 +304,40 @@ def measure(c, found):
     return state, next((r[3] for r in hits if r[2] == "fail"), ""), ""
 
 
-def ingest(d, files):
-    found = [r for f in files for r in read_results(f)]
+def ingest(d, files, root="."):
+    logs = {os.path.abspath(os.path.join(root, r["log"])): run_key(d, r) for r in d.get("runs", []) if r.get("log")}
+    groups = {}
+    for path in files:
+        path = os.path.abspath(os.path.join(root, path)) if "levels" in d else path
+        if "levels" in d and path not in logs:
+            raise ValueError(f"{path} is not in the current runs")
+        groups.setdefault(logs.get(path), []).extend(read_results(path))
     matched, problems, claimed = 0, [], set()
     for c in filter(live, d.get("cases", [])):
         if not c.get("test_name"): continue
+        key = run_key(d, c)
+        found = groups.get(key, [])
         state, msg, problem = measure(c, found)
         if problem:
+            if "levels" in d and (c.get("failure") or {}).get("class") != "env":
+                c.pop("result", None)
+                c.pop("failure", None)
             if "places" in problem: problems.append(f"{c.get('id')}: {problem}")
             continue
         matched += 1
         old = c.get("failure") or {}
         if state == "pass" and c.get("result") == "fail" and old.get("class") != "env":  # red to green needs an account
             c["turned"] = old.get("message") or "failed"
-        claimed.update(r for r in found if same(r[0], leaf(c["test_name"])))
+        claimed.update((key, r) for r in found if same(r[0], leaf(c["test_name"])))
         c["result"] = state
         if state == "fail":  # class and note from an earlier triage stay; a pass clears them
             f = c.setdefault("failure", {})
             if msg or "message" not in f: f["message"] = msg
         else:
             c.pop("failure", None)
-    rest = [r for r in found if r not in claimed]  # tests the runner ran that no case answers for
+    rest = [r for key, rows in groups.items() for r in rows if (key, r) not in claimed]  # tests the runner ran that no case answers for
     d["unmapped"] = {"count": len(rest), "failing": sorted({(r[1] + " " + r[0]).strip() for r in rest if r[2] == "fail"})}
-    return len(found), matched, problems
+    return sum(map(len, groups.values())), matched, problems
 
 
 L = {
@@ -315,6 +365,7 @@ def table(head, rows, none):
 def report(d):
     t = L.get(d.get("lang"), L["en"])
     cases, inv = d.get("cases", []), d.get("inventory", [])
+    levels = d.get("levels", LEVELS)
     lv = [c for c in cases if live(c)]
     out = [f"## {t['by_level']}\n", table(
         [t["level"], t["total"], "pass", "fail", "env"],
@@ -322,7 +373,7 @@ def report(d):
             lambda c: True, lambda c: c.get("result") == "pass",
             lambda c: c.get("result") == "fail" and (c.get("failure") or {}).get("class") != "env",
             lambda c: (c.get("failure") or {}).get("class") == "env")]
-         for name, rows in [(l, [c for c in lv if c.get("level") == l]) for l in LEVELS] + [(t["total"], lv)]], t["none"])]
+         for name, rows in [(l, [c for c in lv if c.get("level") == l]) for l in levels] + [(t["total"], lv)]], t["none"])]
     hit = {x for c in lv for x in c.get("covers", [])}
     red = {x for c in lv if c.get("result") != "pass" for x in c.get("covers", [])}
     out += [f"## {t['cov']}\n", table(
@@ -400,6 +451,10 @@ def main(argv=None):
     a = ap.parse_intermixed_args(argv)
     path = a.plan if os.path.isabs(a.plan) else os.path.join(a.root, a.plan)
     d = json.load(open(path, encoding="utf-8"))
+    if a.cmd != "check":
+        errors = scope_errors(d)
+        for e in errors: print("FAIL " + e)
+        if errors: return 1
     if a.cmd in ("stamp", "changed"):
         stamp, now = os.path.join(os.path.dirname(path), "stamp.json"), listing(a.root)
         if now is None:
@@ -416,18 +471,19 @@ def main(argv=None):
         print(f"changed: {len(lines)} of {len(now)} files differ from the stamp")
         return 0
     if a.cmd == "check":
-        errs = check(d, a.stage, a.root)
+        errs = check(d, a.stage, a.root, os.path.dirname(path))
         for e in errs: print("FAIL " + e)
         kinds = Counter(x.get("kind") for x in d.get("inventory", []))
         levels = Counter(c.get("level") for c in d.get("cases", []) if live(c))
         print(f"{a.stage}: {len(errs)} problem(s) in {path}")
+        print("levels", d.get("levels", LEVELS))
         print("items " + str(sum(kinds.values())) + " (" + ", ".join(f"{k} {kinds[k]}" for k in KINDS if kinds[k]) + ")")
         print("cases " + str(sum(levels.values())) + " (" + ", ".join(f"{l} {levels[l]}" for l in LEVELS if levels[l]) + ")")
         return 1 if errs else 0
     if a.cmd == "ingest":
         if not a.files: ap.error("ingest needs at least one result file")
-        try: n, m, problems = ingest(d, a.files)
-        except ValueError as e:
+        try: n, m, problems = ingest(d, a.files, a.root)
+        except (ValueError, OSError) as e:
             print(f"FAIL {e}"); return 1
         json.dump(d, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
         for e in problems: print("FAIL " + e)

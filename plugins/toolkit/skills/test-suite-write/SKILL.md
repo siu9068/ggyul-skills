@@ -1,22 +1,16 @@
 ---
 name: test-suite-write
 description: >-
-  Writes test code for every case in docs/test/plan.json in the project's own framework. Runs inside
-  test-suite, after test-suite-plan.
-  Implements a test-suite plan as real test code: unit, integration, E2E and scenario tests for Python,
-  Node/TypeScript, Rust, Go, JVM or whatever the project uses, following its existing test conventions,
-  installing a test tool only when a level has none, and recording each test's file and name back into
-  plan.json. Each test is run once as it is written, and product code is never changed. Use only when
-  docs/test/plan.json exists and its cases are to be implemented: "plan.json대로 테스트 코드 작성해줘",
-  "테스트 계획에 있는 케이스 구현해줘", "implement the test plan". For the whole job from plan to report use
-  test-suite, which calls this skill. Do not use it alone without a plan: for tests of one file or
-  function use test-generator, for one E2E story use e2e-generator.
+  Use when a saved test-suite plan exists and the user wants its cases implemented in the
+  project's test framework. "plan.json대로 테스트 코드 작성해줘", "단위 테스트 계획의 planned 케이스 구현해줘",
+  "implement the approved test plan". Use test-suite for a project without a plan, test-suite-run
+  for existing tests, test-generator for a single file and e2e-generator for one controller story.
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash, Agent
 ---
 
 # test-suite-write
 
-Turns `docs/test/plan.json` into test code. Each case in the plan becomes one test, in the stack the
+Turns `<dir>/plan.json` into test code. Each case in the plan becomes one test, in the stack the
 case names, at the level it names, and the case gets the `path` and `test_name` of that test.
 
 The plan decides what is tested. You decide how, and the measure is simple: if someone breaks the
@@ -24,14 +18,16 @@ behaviour in the case's title, this test fails, and if nobody breaks it, the tes
 
 ## Before you start
 
-1. `docs/test/plan.json` must exist and pass
-   `python3 <this skill>/../test-suite-plan/scripts/suite.py check --stage plan`. If it is missing or
+1. Follow [the scope rules](../test-suite-plan/references/scope.md). Use the supplied plan
+   and levels. If the requested selection differs, return `WRITE BLOCKED` and name the plan
+   needed. `<dir>/plan.json` must exist and pass
+   `python3 <this skill>/../test-suite-plan/scripts/suite.py check --plan <dir>/plan.json --stage plan`. If it is missing or
    fails, stop and say so: `WRITE BLOCKED: no valid plan`. Run test-suite-plan first.
 2. This skill adds test files, may install dev dependencies, and edits test configuration and the
    dev dependency section of the manifest. Show the user
-   what will be installed and where tests will go, and wait for a yes in this turn. When test-suite
-   called you after the user approved the plan, that approval covers this.
-3. Check where the tests would connect. Read the test configuration and environment files. Tests
+   what will be installed and where tests will go, and wait for approval. If the user already approved
+   this exact plan, proceed without asking again, including on direct invocation.
+3. Check where the selected tests would connect. Read the test configuration and environment files. Tests
    create and delete data, so they may only reach an instance you can show is disposable: an
    in-memory store, a container the tests start, or a local database named for testing. A URL that
    points elsewhere, or a localhost port you cannot account for (it may be a tunnel to a shared
@@ -54,17 +50,19 @@ Read the reference for each stack in the plan, and [references/levels.md](refere
 
 ### 2. Set up what is missing
 
-Install the tools marked `"install": true` in `project.stacks` as dev dependencies, with the
+Install only approved tools for the selected cases marked `"install": true` in `project.stacks` as dev dependencies, with the
 project's package manager, and record them in the manifest's dev section so the next person gets
 them too. Install no tool the plan did not list. The project's own dependencies are not tools:
-when it has no environment yet, create one and install them. If a level turns out to need a tool
-the plan lacks, add it to the plan and tell the user before installing.
+when it has no environment yet, create one and install them. If another tool is needed, update the plan and get approval before installing it.
 
-Add the smallest configuration that runs them. Then record one command per level in
+Use the smallest configuration that runs the selected tests. Verify each command's collected
+tests against the target and level using paths, markers or runner filters. A shared command like
+`npm test` may collect other levels. If isolation is impossible, return `WRITE BLOCKED` before
+running it. Apply the same filters to proofs and smoke runs. Record one command per active level in
 `project.stacks[].commands`, written in full so the run stage can execute it from the project root
-as is: it changes into the stack's directory when needed, runs every test of that level, does not
+as is: it changes into the stack's directory when needed, runs only that level in scope, does not
 stop at the first failure, and writes the runner's machine readable result to
-`docs/test/runs/<stack>-<level>.xml` (`.txt` for `cargo test`). Create `docs/test/runs` now. The
+`<dir>/runs/<stack>-<level>.xml` (`.txt` for `cargo test`). Create `<dir>/runs` now. The
 stack reference gives the flags. A level may have a list of commands when one cannot cover it, each
 with its own result file (`<stack>-<level>-2.xml`). Write shared fixtures once: the app under test, a clean database per test, a logged in
 client per role, data factories.
@@ -76,8 +74,7 @@ no `red`. The code gate names both. A `planned` case that already has a `path` a
 retitled: rewrite that test in place for the new title. Tests that are written and proven stay as
 they are.
 
-Order: by level from unit up to scenario, so the shared fixtures exist before the scenarios need
-them, and within a level the high risk items first. For each case:
+Write shared fixtures first, then the selected levels, high risk cases first. For each case:
 
 1. Read the code the case covers. The assertion comes from what the code is supposed to do: the
    case title, the plan, the spec, a validation schema, an error mapping. When the code and the
@@ -108,23 +105,20 @@ A test that passes whatever the product does looks the same in a green run as a 
 test is seen failing once, with the product broken, before it counts. This covers every live case:
 the ones you wrote, the existing tests the plan registered, and characterization cases.
 
-Work item by item, one break at a time in a working tree. A subagent that does this in parallel
-needs a copy of the project of its own.
+Work one break at a time in an isolated temporary copy outside the project. Include current
+uncommitted code, new tests and their configuration. Verify the runner loads this copy and uses
+disposable services. Keep the original working tree intact.
 
-1. Copy the product file to a temporary directory outside the project. Then break the one behaviour
-   the case titles describe, with the smallest change that removes it: flip the condition, change
-   the constant, drop the guard, return early. Do not break what the program needs to load or start.
-   A break that fails every test proves nothing, and the gate refuses it.
-2. Run the stack's tests with the result file at `docs/test/runs/red/<stack>-<item id>-<n>.xml`
-   (`.txt` for `cargo test`), where `<n>` counts the breaks of that item from 1. Run every level in
-   the one run when the suite is fast, since one break often turns cases of several levels red.
-   Otherwise run the tests of the item together with tests that should stay green. Make sure the
-   run uses the broken file and not a cached build of the old one: the stack reference says how.
-3. Put the file back from the copy and compare the two byte for byte before the next break. Do not
-   rely on `git diff` here: in a language that keeps tests in the source file, it also shows the
-   test module you appended.
+1. In the copy, make the smallest change that removes the behaviour in the title, such as flipping
+   a condition or dropping a guard. Keep startup working.
+2. Run the affected tests with at least one independent test in the same selection that should
+   stay green. If no control exists, add a meaningful boundary case within scope or report
+   `WRITE PARTIAL`. Check the failing assertion against the intended break. Save the runner output
+   under `<dir>/runs/red/<stack>-<item id>-<n>.xml` (`.txt` for cargo).
+3. Bring only the proof log back to the project. Discard the break before the next proof and
+   clean up the temporary copy even on failure.
 4. On each case whose test failed in that file, set
-   `"red": {"log": "docs/test/runs/red/api-EP-012.xml", "break": "loans.service.ts:58 중복 대출 검사를 뺐다"}`.
+   `"red": {"log": "<dir>/runs/red/api-EP-012.xml", "break": "loans.service.ts:58 중복 대출 검사를 뺐다"}`.
 
 A test that stayed green under the break does not test the behaviour: rewrite it and repeat. One
 break serves every case it turns red. A case on another branch of the item needs a break of its own.
@@ -133,12 +127,12 @@ and others pass, as `<stack>-bug-<n>.xml`, and say in `break` that the product i
 there.
 
 A red log is never overwritten while a case still points at it: a new break gets the next `<n>`.
-When you finish, delete the files under `docs/test/runs/red` that no case's `red.log` names.
+When you finish, remove only unused proof logs created in this pass.
 
 ### 5. Gate
 
 ```bash
-python3 <this skill>/../test-suite-plan/scripts/suite.py check --stage code
+python3 <this skill>/../test-suite-plan/scripts/suite.py check --plan <dir>/plan.json --stage code
 ```
 
 Fix every `FAIL` line. Then run each recorded command once to see that it works as written and
@@ -162,10 +156,8 @@ reason when you did not start.
 
 ## Rules
 
-- Never change product code, including to make it testable. Record what would be needed. Two
-  exceptions. In a language whose unit tests live in the source file, such as Rust, you may append a
-  test module to the end of a product file and touch nothing above it. And step 4 breaks one file
-  at a time and puts it back before anything else happens.
+- Never change product code, including to make it testable. Record what would be needed. In a language
+  whose unit tests live in the source file, such as Rust, you may append a test module to the end of a product file and touch nothing above it. Run step 4 only in the temporary copy.
 - Every test holds an assertion in its own body, or calls a helper whose name starts with `assert`
   or `expect`. The gate refuses a body with no assertion, or with only ones that cannot fail
   (`assert True`, `expect(1).toBe(1)`), and a test with no red proof.

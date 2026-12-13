@@ -1,7 +1,7 @@
 # Survey: counting what exists
 
 Each kind below is something a user or another system can observe, so each one can break. For every
-kind, run a search that fits the stack, count the hits, and write both into `survey`. The search
+kind in scope, run a search that fits the stack, count the hits, and write both into `survey`. The search
 finds candidates and reading settles the number: several hits can be one item (two calls to one
 file store are one `external`), and an item can have no hit (the anonymous visitor is a `role`).
 `how` gives the search and what reading changed:
@@ -93,6 +93,7 @@ A stack in `project.stacks`:
 at least one of them is not in the project yet. A framework's test client often needs a package of
 its own, such as httpx for FastAPI's `TestClient`: list it.
 
-`tools.coverage` names the coverage tool so the report can state line coverage. When it is a
+`tools.coverage` names the coverage tool so the report can state line coverage. For a full suite, when it is a
 package the stack lacks (pytest-cov, @vitest/coverage-v8), add it with `"install": true`. When it
 is built into the runner (`node --test`, `go test`), name the flag and install nothing.
+For a subset, use existing coverage tools with the same test filters. Leave coverage unmeasured if that is impossible.

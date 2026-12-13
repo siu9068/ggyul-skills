@@ -1,7 +1,7 @@
 {
   "skill_set": ["test-suite", "test-suite-plan", "test-suite-write", "test-suite-run"],
   "method": "side-by-side routing eval: the four test-suite skills and their neighbours installed in a throwaway sandbox, `claude -p --output-format stream-json --max-turns 6 --model opus`, record the first non-meta Skill call. Run with `bash evals/run.sh`, which calls fastapi-bootstrap/evals/run.sh with this file.",
-  "result": "20/20 on 2026-12-10, 0 errored. The mock data row is NONE because test-generator does not fire on it reliably; the row only checks that no test-suite skill takes it.",
+  "previous_result": "Original 20 cases: 20/20 on 2026-12-10, 0 errored. The mock data row is NONE because test-generator does not fire on it reliably; the row only checks that no test-suite skill takes it.",
   "competitors": ["test-generator", "e2e-generator", "convention-audit", "spec-review"],
   "sandbox_rule": "every row runs in an existing project (`nest`, `next`, `python`), because all four skills presume code to test",
   "evals": [
@@ -24,6 +24,12 @@
     {"query": "LoginScreen 컴포넌트 테스트 하나만 추가해줘", "expect": "NONE", "sandbox": "next"},
     {"query": "방금 바꾼 파일들이 우리 코드 컨벤션 지키는지 검사해줘", "expect": "NONE", "sandbox": "nest"},
     {"query": "pytest가 conftest를 못 찾는다고 에러 나는데 왜 그런지 봐줘", "expect": "NONE", "sandbox": "python"},
-    {"query": "GitHub Actions에서 테스트 돌아가게 CI 워크플로우 추가해줘", "expect": "NONE", "sandbox": "nest"}
+    {"query": "GitHub Actions에서 테스트 돌아가게 CI 워크플로우 추가해줘", "expect": "NONE", "sandbox": "nest"},
+    {"query": "이 레포 전체에 단위 테스트만 작성해서 돌리고 결과도 정리해줘", "expect": "test-suite", "sandbox": "python"},
+    {"query": "프로젝트에 통합이랑 E2E만 추가해줘. 계획부터 결과 보고서까지 부탁해", "expect": "test-suite", "sandbox": "next"},
+    {"query": "이 프로젝트에 테스트 좀 붙여줘", "expect": "test-suite", "sandbox": "nest"},
+    {"query": "이 서비스는 통합 테스트 계획만 작성해줘. 코드는 아직 건드리지 마", "expect": "test-suite-plan", "sandbox": "python"},
+    {"query": "이미 승인한 docs/test/unit/plan.json에 남은 단위 테스트를 구현해줘", "expect": "test-suite-write", "sandbox": "nest"},
+    {"query": "기존 테스트 중 통합 테스트만 다시 실행하고 실패 원인을 보고서로 남겨줘", "expect": "test-suite-run", "sandbox": "python"}
   ]
 }

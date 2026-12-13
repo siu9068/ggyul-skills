@@ -14,9 +14,9 @@ either is missing.
 
 Above the tables:
 
-1. Verdict, in two or three sentences: how many cases ran, how many passed, how many product bugs
-   were found, and whether anything was left untested. This is the paragraph someone reads when they
-   read nothing else.
+1. Name the target and selected levels. State what was left out and limit coverage claims to
+   that selection. Count executed cases as passes plus product failures. Report environment
+   failures and skips separately. State the number of distinct product bugs.
 2. Product bugs. One entry per bug, most severe first. Several failing cases with one cause are one
    bug.
 

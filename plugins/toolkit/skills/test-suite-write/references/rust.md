@@ -1,10 +1,9 @@
 # Rust
 
-Red proof runs: `cargo test --no-fail-fast` over all targets into one `.txt` is one log. Check the
-restored file against your copy, which already holds the appended test module.
+Red proof runs use the same target filters as the selected level in the temporary copy.
 
 Runner: `cargo test`. Result file: save the text output,
-`cargo test --no-fail-fast --test integration_commands > docs/test/runs/<stack>-<level>.txt 2>&1`,
+`cargo test --no-fail-fast <target-flags> > <dir>/runs/<stack>-<level>.txt 2>&1`,
 which `suite.py ingest` reads, failure messages included. Redirect instead of piping to `tee`, which
 would replace cargo's exit code. One command per level: `--lib --bins` for unit tests in source
 files, and `--test a --test b` naming every file under `tests/` that belongs to the level. A failing
@@ -18,8 +17,7 @@ not install cargo subcommands without asking.
 - integration and scenario: files under `tests/`, one per area, with shared helpers in
   `tests/common/mod.rs`. Each file is its own crate and sees only the public API, so the app needs a
   `lib.rs` that exposes the router or the command entry. If it has only `main.rs`, test it from
-  outside by running the built binary or the started server, and put unit tests in a test module
-  inside `main.rs`.
+  outside by running the built binary or the started server, and, when selected, put unit tests inside `main.rs`.
 - Axum: build the router as production does and call it with `tower::ServiceExt::oneshot`, reading
   the body with `http_body_util::BodyExt`. For flows that need cookies or several calls, bind
   `TcpListener` to port 0, spawn the server and use `reqwest`.
