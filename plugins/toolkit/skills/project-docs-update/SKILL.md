@@ -49,16 +49,11 @@ DS plan --only 08,18           # 사용자가 문서를 지목했을 때
 
 `pass1`의 웨이브를 번호 순서로 돈다. 같은 웨이브의 문서는 한 메시지에서 서브에이전트를 함께 띄운다.
 `pass1`에 든 문서는 하나도 빼지 않는다. 일부만 갱신하면 같은 변경이 어떤 문서에는 있고 어떤 문서에는 없어서, 갱신하지 않은 쪽보다 더 헷갈린다. 바뀐 내용이 없는 문서는 작성 서브에이전트가 `unchanged`로 돌려준다.
-지시문은 [../project-docs/references/subagent-prompts.md](../project-docs/references/subagent-prompts.md)의 "작성 서브에이전트"이고 실행 모드는 `갱신`이다.
-[../project-docs/references/docs.md](../project-docs/references/docs.md)의 그 문서 절, 공통 규칙, ID 소유 규칙을 글자 그대로 넣는다. 바뀐 파일 목록과 기준 커밋도 넣는다.
+[작업 배정과 1차 실행](../project-docs/references/run.md#작업-배정)을 갱신 모드로 따른다. 작성자와 독립 검토자가 각각 `prompt.py write <키> 갱신`, `prompt.py review <키> 갱신`으로 지시를 읽는다.
 
-문서마다 [작성 실행 절차](../project-docs/references/run.md)의 1차를 갱신 모드로 실행한다.
-
-1. 직전 ID 목록을 남긴다. `grep -oh 'id="[^"]*"' <그 문서의 보드들> > TMP/ids-<키>.txt`
-2. 09의 기준 커밋은 `plan`의 `target_commit`이고 나머지는 `head`다. 돌아온 JSON으로 `DS record --doc <키> --status "검토 중" --commit <기준 커밋> --sources '<sources JSON 배열>' --boards '<배열>'`. `unchanged`는 `--boards` 없이 3, 4를 수행한다. 검토자가 영향 없음을 확인하면 2차에 `--commit`과 `--reviewed --evidence`를 함께 기록한다. 마지막 작성 기준과 문서 버전은 유지한다.
-3. `DS check --doc <키> --prev TMP/ids-<키>.txt`. `CHECK FAIL`이면 FAIL 줄을 같은 작성 서브에이전트에게 SendMessage로 돌려보낸다.
-4. 검토 서브에이전트를 따로 띄운다. 지시문은 "[갱신 검토]"이고 문서 전체와 `changed` 또는 `unchanged`, 바뀐 원본과 상위 지적을 함께 넘긴다. `REVIEW FAIL`이면 지적을 작성자에게 돌려보낸다.
-5. 고치는 기회는 3과 4를 합쳐 두 번이다. 통과하면 `DS record --doc <키> --status "자체 승인"`, 못 하면 `--status "검토 실패" --note "<남은 지적>"`.
+1. 직전 ID를 보관한다. 바뀐 파일, 근거 문서의 변경과 기준 커밋을 전달한다. 작성 결과는 `--writer-result <W>`로 기록한다. 09의 기준은 plan의 target_commit, 나머지는 head다.
+2. unchanged는 작성 결과를 기록하지 않는다. 변경 여부와 관계없이 문서 전체를 기계 검사하고 검토자에게 변경 원본, 상위 지적과 changed 또는 unchanged를 전달한다. 작성자의 영향 판단을 독립 대조한다.
+3. 검사 실패, 재검토와 승인 처리는 1차 실행과 같다. 수정 기회 두 번은 2차까지 합산한다. unchanged의 기준 커밋은 2차 독립 검토가 끝나면 `--commit`과 `--reviewed --evidence-file <E>`로 함께 기록한다. 그대로인 문서의 작성 기준과 버전은 유지한다.
 
 상위 오류가 있으면 그 사용처의 승인을 보류한다. 상위 오류를 고친 뒤 `DS plan --existing`에서 간접 사용처까지 다시 확인한다. 본문이 같아도 검토 대기 중인 문서는 건너뛰지 않는다.
 

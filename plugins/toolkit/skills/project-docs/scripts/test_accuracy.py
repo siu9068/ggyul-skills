@@ -55,7 +55,24 @@ def test():
                             evidence(file, source="기록:"), evidence(file, source="git:missing-tag")):
                     record(key, "--reviewed", "--evidence", bad, ok=False)
             approve(key)
-        record("15", "--reviewed", "--evidence", evidence(files["15"], source="git:" + head))
+        result = Path(root) / "writer.json"
+        proof = Path(root) / "review.json"
+        data = {"doc": "15", "boards": [{"file": files["15"], "title": "15"}],
+                "sources": ["git log (a..b, v1.2.0)"]}
+        for bad in (dict(data, doc="02"), dict(data, boards=[]), dict(data, boards=[{"file": "x.dc.html"}]),
+                    dict(data, boards=data["boards"] + [{"file": files["02"], "title": "02"}]),
+                    dict(data, sources="wrong"), dict(data, unchanged=True)):
+            result.write_text(json.dumps(bad))
+            record("15", "--writer-result", str(result), ok=False)
+            assert (out / "project" / files["15"]).is_file()
+        result.write_text(json.dumps(data))
+        record("15", "--writer-result", str(result), "--commit", head)
+        assert ds.load(out)["docs"]["15"]["sources"] == data["sources"]
+        proof.write_text("{}")
+        record("15", "--reviewed", "--evidence-file", str(proof), ok=False)
+        proof.write_text(evidence(files["15"], source="git:" + head))
+        record("15", "--reviewed", "--evidence-file", str(proof), "--boards", "current", "--commit", head)
+        assert ds.load(out)["docs"]["15"]["boards"] == data["boards"]
         run("verify")
         assert not pending()
         assert pending("--only", "02") == {"02", "03", "V04", "V05-DS"}

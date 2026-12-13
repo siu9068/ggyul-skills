@@ -20,7 +20,8 @@
   plan   [--existing] [--only K,K | --all | --since SHA]  이번에 쓸 문서를 웨이브별로 낸다. 1차와 2차 목록, 문서별 이유, changed_files.
                                  scope가 dev면 V 문서를 뺀다. --since는 그 커밋 뒤 바뀐 경로를 근거로 쓰는 문서와 그 사용처를 낸다
   record --doc K --status S [--reviewed --evidence JSON] [--commit SHA] [--sources JSON배열|a,b] [--boards JSON] [--note T] [--page ID] [--version V]
-                                 --boards를 주면 내용을 쓴 것으로 보고 written과 version을 함께 올린다
+                                 --boards current는 링크만 고쳐 기존 목록을 유지할 때 쓴다. --boards를 주면 written과 version을 함께 올린다
+                                 --writer-result 파일은 --boards와 --sources를, --evidence-file 파일은 --evidence를 대신한다
   canvas [--title T]             상태의 보드 목록으로 project/canvas.json의 페이지와 보드 자리를 맞춘다
   stamp                          00 문서 맵의 data-doc-status 칸에 작성 상태를, data-doc-base 칸에 그 문서를 쓴 기준(태그 또는 커밋 7자리)을,
                                  버전 관리 중이면 각 문서 보드의 data-doc-version 칸에 그 문서를 마지막으로 쓴 버전을 적는다
@@ -405,11 +406,50 @@ def oldest(root, commits):
     return max(dist, key=dist.get) if dist else None
 
 
+def read_result(path):
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise Fail(f"결과 파일을 읽을 수 없다: {e}") from e
+    if not isinstance(data, dict):
+        raise Fail("결과는 JSON 객체여야 한다")
+    return data
+
+
 def cmd_record(args):
     state = live(args.out)
     if args.doc not in KEYS + [NEEDS]:
         raise Fail(f"모르는 문서 키: {args.doc}")
     st = state["docs"].setdefault(args.doc, {"boards": [], "sources": []})
+    if args.writer_result:
+        result = read_result(args.writer_result)
+        if (args.boards is not None or args.sources is not None or result.get("doc") != args.doc
+                or result.get("error") or result.get("unchanged")):
+            raise Fail("작성 결과의 문서 번호, 상태와 중복 인자를 확인한다")
+        boards = result.get("boards")
+        if not isinstance(boards, list) or not boards or any(
+                not isinstance(b, dict) or not isinstance(b.get("file"), str) or not b.get("title") for b in boards):
+            raise Fail("작성 결과에 전체 보드와 제목이 필요하다")
+        names = {b["file"] for b in boards}
+        if len(names) != len(boards) or any(b["file"] not in names for b in st["boards"]):
+            raise Fail("중복 또는 빠진 보드가 있다. 의도한 삭제는 목록 확인 후 --boards로 기록한다")
+        if any(b["file"] in names for k, d in state["docs"].items() if k != args.doc for b in d["boards"]):
+            raise Fail("다른 문서의 보드를 등록할 수 없다")
+        if any(not (Path(project_dir(args.out)) / name).is_file() for name in names):
+            raise Fail("작성 결과의 보드 파일이 없다")
+        args.boards = json.dumps(boards)
+        if args.doc != NEEDS:
+            if not isinstance(result.get("sources"), list):
+                raise Fail("작성 결과에 sources 배열이 필요하다")
+            args.sources = json.dumps(result["sources"])
+    if args.boards == "current":
+        if not st["boards"]:
+            raise Fail("기존 보드 목록이 없다")
+        args.boards = json.dumps(st["boards"])
+    if args.evidence_file:
+        if args.evidence is not None:
+            raise Fail("--evidence와 --evidence-file은 함께 쓸 수 없다")
+        args.evidence = json.dumps(read_result(args.evidence_file))
     previous = st.copy()
     proj = project_dir(args.out)
     was_adopted = st.get("status") == "기존"
@@ -644,6 +684,7 @@ class Scan(HTMLParser):
         self.ids, self.links, self.texts, self.n, self.desc, self.screens = [], [], [], [], [], set()
         self.link, self.skip = None, 0
         self.unowned = set()
+        self.unlinked = set()
         self.titles, self.heading = [], None
         self.json_examples, self.example = [], None
         self.diagrams = []
@@ -663,6 +704,8 @@ class Scan(HTMLParser):
             self.stack.append(node)
         if a.get("id") and tag != "marker":  # 화살촉 ID는 아래에서 같은 SVG 안의 참조와만 대조한다
             self.ids.append(a["id"])
+        if tag == "span" and a.get("data-unowned") and a.get("data-ref") and not self.skip:
+            self.unlinked.add((a["data-unowned"], a["data-ref"]))
         if tag == "code" and "data-json" in a:
             self.example = []
         if tag == "h1":
@@ -839,6 +882,9 @@ def check_doc(args, state, read, final):
                     bad("제목", b["file"], f"보드 제목과 h1이 다르다. 기준 {title}")
                 if number[0] != f"{position}/{len(st['boards'])}":
                     bad("순서", b["file"], f"보드 순서와 제목 번호가 다르다. {number[0]}")
+            for owner, ref in sorted(sc.unlinked):
+                if (ref == "page" and state["docs"].get(owner, {}).get("boards")) or ref in where:
+                    bad("링크", b["file"], f"{owner}의 {ref} 참조를 소유 문서와 대조해 연결한다")
             for text in sorted(sc.unowned.difference(where)):
                 print(f"REVIEW 미연결 {b['file']} {text}")
             for ident in sorted(sc.unowned.intersection(where)):
@@ -1213,6 +1259,8 @@ def main(argv=None):
     r.add_argument("--status", required=True)
     r.add_argument("--reviewed", action="store_true")
     r.add_argument("--evidence")
+    r.add_argument("--evidence-file")
+    r.add_argument("--writer-result")
     for opt in ("--commit", "--sources", "--boards", "--note", "--page", "--version"):
         r.add_argument(opt)
     sub.add_parser("canvas").add_argument("--title")

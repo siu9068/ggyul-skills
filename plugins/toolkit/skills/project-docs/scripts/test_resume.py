@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import board_refs
 import docs_state as ds
 from test_accuracy import evidence
 
@@ -55,8 +56,15 @@ with TemporaryDirectory() as root:
     record("08", '<span data-unowned="02">FN-001</span>')
     approve("08")
     assert "FN-001" in run("verify", ok=False)
-    (project / "d08-01.dc.html").write_text('<a href="#artboard-d02-01">FN-001</a>')
-    approve("08")
+    assert board_refs.run(project.parent, "08")["changed"] == ["d08-01.dc.html"]
+    assert (project / "d08-01.dc.html").read_text() == '<a href="#artboard-d02-01">FN-001</a>'
+    assert "검토 후 보드 변경" in run("verify", ok=False)
+    proof = Path(root) / "review.json"
+    proof.write_text(evidence("d08-01.dc.html"))
+    run("record", "--doc", "08", "--status", "자체 승인", "--boards", "current", "--commit", head,
+        "--reviewed", "--evidence-file", str(proof))
+    assert not board_refs.run(project.parent, "08")["changed"]
+    assert not plan("--existing")["pass2"]
     run("verify")
 
     source = Path(root) / "예약.py"
@@ -85,8 +93,12 @@ with TemporaryDirectory() as root:
             approve(k)
     assert not plan()["pass2"] and plan()["needs"]
     assert "needs" in run("verify", ok=False)
-    record("needs", "<h1>필요한 정보</h1>")
-    approve("needs")
+    (project / "needs-01.dc.html").write_text("<h1>필요한 정보</h1>")
+    result = Path(root) / "needs.json"
+    result.write_text(json.dumps({"doc": "needs", "boards": [{"file": "needs-01.dc.html", "title": "needs"}]}))
+    proof.write_text(evidence("needs-01.dc.html"))
+    run("record", "--doc", "needs", "--status", "자체 승인", "--writer-result", str(result),
+        "--commit", head, "--reviewed", "--evidence-file", str(proof))
     assert "관계표" in run("verify", "--complete", ok=False)
     lines = run("deps").splitlines()
     assert len(lines) == 28 and "V01" not in "".join(lines)
