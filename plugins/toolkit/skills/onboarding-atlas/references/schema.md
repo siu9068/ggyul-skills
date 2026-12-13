@@ -24,8 +24,8 @@ Contents: [shared fields](#shared-fields) · [meta, takeaways, coverage](#meta-t
 
 | Field | Where | Meaning |
 |---|---|---|
-| `evidence` | nodes, flow steps, process items, `roles.gate`, flowchart boxes (optional), screens, role actions, tables, transitions, api items, pitfalls, deploy stages; optional on columns | List of repo-relative paths: `path`, `path:12` or `path:12-30`. The build fails if the path or line does not exist. |
-| `inferred` | the same items, plus columns, `purpose` itself, users, story panels, takeaways, relations, env vars, glossary terms | `true` when it is a guess. Dashed outline and a guess badge. Every item in the row above except columns needs `evidence` or `inferred`. Both together means a guess that points at the code it rests on, and it counts as a guess. Where a field has no `inferred` (roles, states, a screen's parent), say "추정" in its text. |
+| `evidence` | takeaways, nodes, flow steps, process items, `roles.gate`, flowchart boxes (optional), screens, role actions, tables, transitions, api items, pitfalls, deploy stages; optional on columns | List of repo-relative paths: `path`, `path:12` or `path:12-30`. The build fails if the path or line does not exist. |
+| `inferred` | the same items, plus columns, `purpose` itself, users, story panels, takeaways, relations, env vars, glossary terms | `true` when it is a guess. Dashed outline and a guess badge. Use `evidence` or `inferred` for required claims. Pitfalls always require evidence. Both together means a guess that points at the code it rests on, and it counts as a guess. Where a field has no `inferred` (roles, states, a screen's parent), say "추정" in its text. |
 | `key` on an item | nodes, screens, tables, columns, files | `true` highlights it as must-know. About one item in five per list. |
 | `key` on a section | section object | One sentence, shown under the title with a thin rule beside it. **Required** for purpose, system, flows, screens, roles, data, states, codemap, runbook. Optional on the others. |
 | `points` | any section object, process items, `roles.gate` | 2 to 3 short bullets shown under the title, before the picture: what the reader sees in it, in plain words, about 15 to 30 Korean characters each (1 to 4 allowed). They add facts the `key` sentence does not, rather than restating it. The build warns when a section has none. |
@@ -43,12 +43,11 @@ glossary and quiz must each be present, as content or as `skip`.
 "meta": {"project": "", "oneLiner": "what it does for whom, under 90 chars", "lang": "ko",
          "repo": "", "commit": "", "generatedAt": "YYYY-MM-DD", "stack": ["", ""]},
 "takeaways": [{"title": "", "body": "", "section": "states"}],
-"coverage": {"found": {"tables": 0, "endpoints": 0, "screens": 0, "roles": 0, "stateMachines": 0,
+"coverage": {"found": {"tables": ["loans", "typeorm_migrations"], "endpoints": ["POST /loans"],
+                       "screens": ["/loans"], "roles": ["EMPLOYEE"], "stateMachines": ["loans.status"],
                        "mechanisms": ["validation", "error-mapping"]},
-             "how": "what you searched for to get each count",
-             "omitted": [{"kind": "tables", "what": "typeorm_migrations", "why": "framework bookkeeping"},
-                         {"kind": "tables", "what": "audit_* history tables", "why": "", "count": 3}],
-             "audit": {"by": "subagents", "rounds": [], "ledger": {}}}
+             "how": "what you searched to collect each list",
+             "omitted": [{"kind": "tables", "what": "typeorm_migrations", "why": "framework bookkeeping"}]}
 ```
 
 `project` and `oneLiner` are **required**. `lang` is `ko` or `en` and sets the fixed interface text.
@@ -57,13 +56,25 @@ the title. `takeaways` holds 3 to 7 items (**required**); `section` is the id of
 item, that explains it. The page shows each takeaway as a card with only its `title`; `body` opens in a
 drawer. So the title states the fact on its own ("관리자 API는 지금 아무나 부를 수 있다").
 
-`coverage.found` (**required**) holds the counts from the survey. Leave out a kind the project does not
-have and say in `how` what you searched to conclude that. `how` is shown at the end of the page. If the
-atlas shows fewer of a kind than found, the build fails unless shown plus omitted reaches the count. An
-omitted entry stands for one item; give `count` when it stands for several. The check compares counts,
-not identities: it catches forgetting, and it is on you that the items shown are the items found.
+Collect `coverage.found` from the repository **before writing the page**. Record each search in
+`coverage.how`. The final build requires all six lists. Use `[]` for an empty category.
 
-`audit` is written by `scripts/audit.py tally`, not by hand (references/audit.md): `by`, `rounds` (one
+| List | Identity |
+| --- | --- |
+| `tables` | Table `name` |
+| `endpoints` | `method` and full `path` joined by a space, including any global prefix |
+| `screens` | Screen path or CLI invocation, falling back to `id` if pathless. Exclude grouping nodes. |
+| `roles` | Role `id` |
+| `stateMachines` | Field `entity`, falling back to the machine `id` |
+| `mechanisms` | The chart or panel `id` |
+
+For identical routes on different servers, set `server` on each API or screen row and prefix its
+identity with that name and a space, for example `admin GET /users`. Each surveyed identity must occur
+exactly once, either on the page or in `omitted` with the exact `what` and a reason. Adding an item
+requires checking the survey too. A draft can still open legacy counts. The comparison cannot detect
+an omission from both the survey and the page.
+
+`audit` includes the source fingerprint and is written by `scripts/audit.py tally`, not by hand (references/audit.md): `by`, `rounds` (one
 line per round: units, findings by grade and severity, blocking, rejected, passed) and `ledger` (each unit's
 hash when it passed). The page shows the rounds at the end with `how`. `build.py --final` refuses to write
 the page while a unit's current hash is not in the ledger; without `--final` it warns.
@@ -239,7 +250,7 @@ carry the step: write what happens in plain words, with the surprising part said
 no parentheses ("검색 조건 없이 전부 조회", "대기 상태로 저장"). The method and path go in `detail`;
 the build warns on a label that starts with an HTTP method.
 
-Pick 3 to 6 flows, each showing a mechanism the others do not: login and token refresh, a write that
+Pick up to 6 flows, one example per distinct mechanism. Consider login and token refresh, a write that
 waits for another role, a background job, a webhook, a signed download. A plain list or detail read is
 an api row, not a flow. The build warns past 6.
 
@@ -250,7 +261,7 @@ an api row, not a flow. The build warns past 6.
   "roles": ["LIBRARIAN"], "desc": "", "blocks": ["검색창", "책 카드 목록"], "evidence": []}]}
 ```
 
-`desc` is **required**. Omit `roles` when anyone can open it. `blocks` are the parts of the screen from
+`desc` is **required**. Set `public: true` for a confirmed public screen. Otherwise list allowed roles. Missing access information is unknown. `blocks` are the parts of the screen from
 top to bottom, usually 3 to 6; they become the layout preview.
 
 A node that only groups others (a menu, the program name, a subcommand group) takes `"group": true`:
@@ -278,10 +289,8 @@ nothing it does not. A repo with no login code has no "logged in?" box; a guard 
 through when it has no role annotation gets that branch. Put `evidence` on the item. The page shows it above the matrix,
 so the reader gets the rule as a picture first and the per-action detail second.
 
-In `allow`, `true` is allowed, `false` or missing is not allowed, and a string is allowed under that
-condition. The matrix shows a condition as △, with the text on hover and in the row's drawer. Conditions are where the real rules are, so look for them in guards and services. An action
-may carry a `note`, shown with the evidence when the row is clicked. The matrix records what the code
-intends; a check that does not actually take effect is a pitfall, and the `note` can point at it.
+In `allow`, `true` grants access, `false` denies access, and a string states a condition. Missing values appear as unknown. The matrix shows a condition as △, with the text on hover and in the row's drawer. Conditions are where the real rules are, so look for them in guards and services. An action
+may carry a `note`, shown with the evidence when the row is clicked. Record effective access. Document differences from intended policy in `pitfalls`.
 
 ## data
 
@@ -341,11 +350,11 @@ flag that is set once and never set back.
 
 All endpoints, including webhooks and admin routes, with the path as a client calls it (include a global
 prefix). `desc` is **required**, one line. The page groups rows under the first path segment after the
-prefix (`/api/loans/:id` goes under `loans`); set `group` on an item to override it. Groups become tabs
+prefix (`/api/v1/loans/:id` goes under `loans`); set `group` on an item to override it. For many nested routes, use stable resource names in `group`, such as `teams/members` for `/teams/:id/members`. Groups become tabs
 with a count each; past 6 they become a side list, and groups sharing a first word (`tenants/users`,
 `tenants/studies`) fold under that word. A reader uses the groups to see what exists, so name them by
-what they cover, and when two servers share paths, prefix the group with the server ("백오피스 auth"). Evidence opens when
-the path is clicked. An endpoint guarded by something other than a role (a signature, an API
+what they cover, and when two servers share paths, set `server` on each row. The renderer adds it to the group. Evidence opens when
+the path is clicked. Specify public access explicitly in `access`. Missing role and access information stays unknown. An endpoint guarded by something other than a role (a signature, an API
 key) takes `"access": "HMAC 서명"`, shown in place of the roles. For a library, list the public functions, set `title`, and name the
 first two columns with `"headers": ["종류", "함수"]`. A CLI's commands live in `screens`; skip `api`
 unless something else is callable.
@@ -358,7 +367,7 @@ unless something else is callable.
 ```
 
 `title`, `what` and evidence are **required**. `checked` is `reproduced` (you made it happen) or `read`
-(you read it in the code, the default); the page shows which. `inferred: true` is for one you are not
+(you read it in the code). Both the check type and evidence are required. `inferred: true` is for one you are not
 sure of. Keep `what` under 220 characters and `impact` under 160, list the most important first, and
 mark the top two or three `key: true`. The page shows `title` and `impact`; `what` and the evidence open
 when the card is clicked. So `impact` is one plain sentence about who gets hurt and how. If you looked and found none, skip the section and say what you
@@ -380,12 +389,12 @@ files in it you want to point out.
 ## runbook
 
 ```json
-{"key": "", "local": [{"cmd": "", "desc": "", "status": "ran", "note": ""}],
+{"key": "", "local": [{"cmd": "", "desc": "", "status": "unverified"}],
  "env": [{"name": "DATABASE_URL", "desc": "", "required": true}],
  "deploy": [{"stage": "", "desc": "", "evidence": []}]}
 ```
 
-`status` is `ran` (you ran it and it worked), `failed` (you ran it and it did not; say why and the
+`status` is `ran` (the exact command succeeded and its outcome is in `note`), `failed` (you ran it and it did not; say why and the
 workaround in `note`) or `unverified` (the default). A workaround command that is not in the README may
 be listed too; say so in its `desc`. `note` folds under the step behind a 결과 toggle. Names only for
 `env`, never values. `required` is `true`, or a short badge string for a condition or a doubt, such as
@@ -404,8 +413,7 @@ rest of the atlas: the first mention of a `term` or `aka` in each prose block ge
 opens its meaning in a dialog, and inline code that is exactly a term or aka is linked the same way. Labels
 in diagrams stay plain, so the terms in a box's label show as chips when its details open. So write a
 term in prose with the same spelling as `term`, separate several names in `term` or `aka` with commas, and
-leave out terms that are everyday words used in other senses on the page. Quiz: 8 to 20 questions
-(**required**; as many as there are real questions, not a target) across at least 5 sections, each with
+leave out terms that are everyday words used in other senses on the page. Write 1 to 20 genuine quiz questions or skip the section with a reason. Each needs
 `why`; `answer` is the index of the right choice. Questions and choices are about the domain and use no
 code names: the build warns on backticks, snake_case, `a.b`, camelCase, ENUM_VALUES, HTTP 4xx and 5xx,
 and URL paths, except a glossary term. `unknowns` is **required** and may be empty.

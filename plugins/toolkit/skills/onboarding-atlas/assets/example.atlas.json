@@ -1,7 +1,7 @@
 {
   "meta": {
     "project": "북루프",
-    "oneLiner": "사내 책장을 **빌리고 돌려받는 일**을 대신 챙겨 주는 도서 대출 서비스",
+    "oneLiner": "직원이 사내 책을 빌리고 사서가 반납을 처리하는 도서 대출 서비스",
     "lang": "ko",
     "repo": "acme/bookloop",
     "commit": "a1b2c3d",
@@ -16,24 +16,35 @@
   },
   "takeaways": [
     {
-      "title": "대출은 **상태 5개**로 움직인다",
-      "body": "신청, 대출 중, 연체, 반납, 분실. 화면과 알림이 전부 이 상태를 보고 동작한다.",
-      "section": "states"
+      "title": "대출 기록을 저장하면 **대출 중**이 된다",
+      "body": "반납일이 지나 배치가 연체로 바꾼 뒤에도 사서가 반납을 처리할 수 있다.",
+      "section": "states",
+      "evidence": [
+        "apps/api/src/loan/loan.service.ts:41",
+        "apps/api/src/loan/overdue.cron.ts:14",
+        "apps/api/src/loan/loan.controller.ts:22"
+      ]
     },
     {
       "title": "연체 판정은 **매일 09시 배치**가 한다",
       "body": "사용자가 화면을 열 때 계산하지 않는다. 배치가 멈추면 연체 알림도 멈춘다.",
-      "section": "pitfalls"
+      "section": "pitfalls",
+      "evidence": [
+        "apps/api/src/loan/overdue.cron.ts:8"
+      ]
     },
     {
-      "title": "사서만 책을 등록하고 분실 처리한다",
-      "body": "일반 직원은 빌리고 반납만 한다. 권한은 JWT 안의 role 값 하나로 갈린다.",
-      "section": "roles"
+      "title": "반납 처리는 사서만 할 수 있다",
+      "body": "직원은 책을 돌려주고, 사서가 대출 기록에 반납을 표시한다.",
+      "section": "roles",
+      "evidence": [
+        "apps/api/src/loan/loan.controller.ts:22"
+      ]
     }
   ],
   "purpose": {
-    "key": "누가 어떤 책을 갖고 있는지 **엑셀 대신 시스템이 기억**하게 만든 서비스다.",
-    "problem": "사내 책장에서 책을 빌려 가면 누가 갖고 있는지 아무도 몰랐다. 사서가 엑셀로 적었지만 반납일을 놓치는 일이 잦았다. 북루프는 대출 기록과 **반납 알림**을 자동으로 처리한다.",
+    "key": "직원은 **반납일**을 확인하고 사서는 돌려받은 책을 기록한다.",
+    "problem": "누가 어떤 책을 빌렸는지 기록하고 반납일을 놓치지 않도록 알린다.",
     "users": [
       {
         "name": "직원",
@@ -41,7 +52,7 @@
       },
       {
         "name": "사서",
-        "goal": "책을 등록하고, 연체와 분실을 처리한다."
+        "goal": "돌아온 책을 반납 처리하고 연체 기록을 확인한다."
       }
     ],
     "story": [
@@ -52,23 +63,22 @@
       },
       {
         "who": "배치",
-        "does": "14일이 지난 아침 09시에 반납 안 된 대출을 찾는다.",
-        "result": "상태가 연체로 바뀌고 슬랙 DM이 간다."
+        "does": "반납일이 지난 다음 날 09시에 미반납 대출을 찾는다.",
+        "result": "상태가 연체로 바뀌고, 알림 설정이 있으면 슬랙 DM이 간다."
       },
       {
         "who": "사서 오민재",
-        "does": "돌려받은 책의 바코드를 찍는다.",
-        "result": "상태가 반납으로 바뀌고 책이 다시 검색에 뜬다."
+        "does": "돌려받은 책을 반납 처리한다.",
+        "result": "기록은 남고 상태가 반납으로 바뀐다."
       }
     ],
-    "inferred": true,
     "points": [
-      "사내 책장 대출을 엑셀 대신 시스템이 기록",
-      "직원은 빌리고 반납, 사서는 등록과 분실 처리"
+      "직원은 동시에 3권까지 대출",
+      "대출 기간은 14일"
     ]
   },
   "system": {
-    "key": "브라우저는 **API 서버 하나**하고만 말한다. DB, 캐시, 슬랙은 전부 API 뒤에 있다.",
+    "key": "웹 화면은 **API 서버**에 대출을 요청하고, 연체 배치는 DB를 조회해 슬랙으로 알린다.",
     "lead": "왼쪽에서 오른쪽으로 요청이 흐른다. 선에 글자가 없으면 상자 이름 그대로의 연결이다.",
     "lanes": [
       "사용자",
@@ -142,7 +152,7 @@
         "lane": "데이터와 외부",
         "label": "슬랙",
         "tech": "DM 알림",
-        "desc": "반납 3일 전과 연체 시점에 DM을 보낸다.",
+        "desc": "알림을 설정하면 반납일 3일 전과 연체 시점에 DM을 보낸다.",
         "evidence": [
           "apps/api/src/loan/overdue.cron.ts:20"
         ]
@@ -178,26 +188,24 @@
       }
     ],
     "points": [
-      "브라우저는 API 서버만 호출",
+      "대출 잠금은 Redis에 10초간 유지",
       "연체 판정은 매일 09시 배치 한 곳"
     ]
   },
   "flows": {
-    "key": "쓰기 요청은 항상 **잠금, 검사, 저장** 순서로 지나간다.",
+    "key": "대출 신청을 받으면 **책을 잠근 뒤** 대출 조건을 확인하고 기록을 저장한다.",
     "items": [
       {
         "id": "borrow",
         "title": "책 빌리기",
-        "example": "한지우 님이 '클린 코드'(book 42)를 빌린다",
+        "example": "한지우 님이 12월 2일에 '클린 코드'를 빌린다. 책 번호는 42다.",
         "steps": [
           {
             "from": "EMPLOYEE",
             "to": "web",
             "label": "대출 버튼 클릭",
             "detail": "책 상세 화면에서 버튼을 누른다.",
-            "evidence": [
-              "apps/web/package.json"
-            ]
+            "inferred": true
           },
           {
             "from": "web",
@@ -259,7 +267,7 @@
       {
         "id": "overdue",
         "title": "연체 알림",
-        "example": "12월 16일까지 반납 안 된 대출을 17일 09시 배치가 처리한다",
+        "example": "알림을 설정한 경우, 12월 16일까지 반납하지 않은 책을 17일 09시 배치가 처리한다.",
         "steps": [
           {
             "from": "batch",
@@ -273,7 +281,7 @@
           {
             "from": "batch",
             "to": "db",
-            "label": "OVERDUE로 변경",
+            "label": "연체로 변경",
             "detail": "찾은 대출의 상태를 한 번에 바꾼다.",
             "evidence": [
               "apps/api/src/loan/overdue.cron.ts:14"
@@ -293,12 +301,12 @@
       }
     ],
     "points": [
-      "쓰기 요청은 잠금, 검사, 저장",
-      "알림은 배치가 슬랙 DM으로"
+      "직원 정보는 토큰에서 확인",
+      "연체 알림은 배치가 슬랙으로 발송"
     ]
   },
   "screens": {
-    "key": "화면은 **직원용 3개, 사서용 2개**가 전부다.",
+    "key": "사서가 반납을 처리하는 화면은 **대출 관리**다.",
     "items": [
       {
         "id": "home",
@@ -310,9 +318,8 @@
           "표지, 제목, 대출 가능 여부가 담긴 책 카드 목록"
         ],
         "key": true,
-        "evidence": [
-          "apps/web/package.json"
-        ]
+        "public": true,
+        "inferred": true
       },
       {
         "id": "book",
@@ -325,7 +332,8 @@
           "대출 버튼",
           "이전 대출자 후기"
         ],
-        "inferred": true
+        "inferred": true,
+        "public": true
       },
       {
         "id": "my",
@@ -337,7 +345,11 @@
           "대출 중인 책 목록",
           "지난 대출"
         ],
-        "inferred": true
+        "inferred": true,
+        "roles": [
+          "EMPLOYEE",
+          "LIBRARIAN"
+        ]
       },
       {
         "id": "admin",
@@ -361,19 +373,20 @@
         "roles": [
           "LIBRARIAN"
         ],
-        "desc": "반납 처리와 분실 처리를 한다.",
+        "desc": "돌려받은 책의 반납을 기록한다.",
         "blocks": [
           "상태 필터",
           "대출 표",
-          "반납 / 분실 버튼"
+          "반납 버튼"
         ],
         "inferred": true
       }
     ],
     "points": [
-      "직원 화면 3개, 사서 화면 2개",
-      "사서 메뉴는 `/admin` 아래"
-    ]
+      "책 검색과 상세 화면은 공개",
+      "내 대출은 로그인 후 확인"
+    ],
+    "inferred": true
   },
   "process": {
     "key": "대출 신청은 **잠금을 잡은 뒤에만** 검사와 저장으로 넘어간다.",
@@ -381,7 +394,7 @@
       {
         "id": "borrow",
         "title": "대출 신청",
-        "example": "한지우 님이 '클린 코드'(book 42)를 빌린다",
+        "example": "한지우 님이 12월 2일에 '클린 코드'를 빌린다. 책 번호는 42다.",
         "entry": {
           "kind": "http",
           "at": "POST /loans",
@@ -398,13 +411,6 @@
             "where": "JWT 가드",
             "evidence": [
               "apps/api/src/loan/loan.controller.ts:14"
-            ]
-          },
-          {
-            "result": "403",
-            "where": "사서 역할 가드",
-            "evidence": [
-              "apps/api/src/loan/loan.controller.ts:22"
             ]
           },
           {
@@ -522,8 +528,8 @@
         "id": "overdue",
         "title": "연체와 알림",
         "points": [
-          "사람이 아니라 배치가 시작",
-          "배치가 멈추면 연체도 알림도 멈춤"
+          "매일 09시에 반납일 확인",
+          "슬랙 알림을 설정한 경우의 흐름"
         ],
         "entry": {
           "kind": "job",
@@ -537,12 +543,12 @@
             "result": "연체 DM",
             "where": "반납일 지남",
             "evidence": [
-              "apps/api/src/loan/overdue.cron.ts:14"
+              "apps/api/src/loan/overdue.cron.ts:20"
             ]
           },
           {
             "result": "반납 예고 DM",
-            "where": "반납일 하루 전",
+            "where": "반납일 3일 전",
             "evidence": [
               "apps/api/src/loan/overdue.cron.ts:20"
             ]
@@ -647,12 +653,12 @@
       {
         "id": "EMPLOYEE",
         "label": "직원",
-        "desc": "책을 빌리고 반납한다."
+        "desc": "책을 빌리고 사서에게 돌려준다."
       },
       {
         "id": "LIBRARIAN",
         "label": "사서",
-        "desc": "책을 등록하고 대출을 관리한다."
+        "desc": "돌려받은 책의 반납을 기록한다."
       }
     ],
     "actions": [
@@ -693,7 +699,7 @@
       "dir": "TD",
       "evidence": [
         "apps/api/src/loan/loan.controller.ts:14",
-        "apps/api/src/loan/loan.service.ts:30"
+        "apps/api/src/loan/loan.controller.ts:22"
       ],
       "nodes": [
         {
@@ -706,13 +712,15 @@
           "kind": "decision",
           "label": "JWT 유효?",
           "desc": "헤더의 토큰을 검증한다. 만료되었거나 서명이 틀리면 바로 401이다.",
-          "inferred": true
+          "evidence": [
+            "apps/api/src/loan/loan.controller.ts:14"
+          ]
         },
         {
           "id": "lib",
           "kind": "decision",
           "label": "사서 전용 기능?",
-          "desc": "반납 처리, 분실 처리, 책 등록이 사서 전용이다.",
+          "desc": "반납 처리는 사서 전용이다. 대출 신청은 두 역할 모두 가능하다.",
           "evidence": [
             "apps/api/src/loan/loan.controller.ts:22"
           ]
@@ -779,8 +787,8 @@
       ]
     },
     "points": [
-      "역할은 직원, 사서 둘",
-      "판단은 JWT 안의 `role` 값 하나"
+      "대출 요청에는 유효한 토큰 필요",
+      "반납 처리는 사서만 가능"
     ]
   },
   "data": {
@@ -821,7 +829,7 @@
               {
                 "name": "status",
                 "type": "varchar",
-                "desc": "대출 상태. 값은 상태 변화 섹션의 5개 중 하나",
+                "desc": "현재 대출 상태. 처음 저장할 때는 대출 중",
                 "key": true
               },
               {
@@ -841,7 +849,7 @@
               {
                 "name": "ext_cnt",
                 "type": "int",
-                "desc": "연장 횟수. 코드에서 1 이상이면 연장 버튼을 막는다",
+                "desc": "대출 연장 횟수로 추정한다.",
                 "inferred": true
               }
             ],
@@ -960,19 +968,14 @@
     ]
   },
   "states": {
-    "key": "**반납(RETURNED)과 분실(LOST)이 끝 상태**다. 연체에서도 반납할 수 있다.",
+    "key": "**연체 후에도 반납할 수 있다.** 분실로 바뀌는 조건은 추정이다.",
     "items": [
       {
         "id": "loan",
         "entity": "loans.status",
         "title": "대출 상태",
-        "initial": "REQUESTED",
+        "initial": "BORROWED",
         "states": [
-          {
-            "id": "REQUESTED",
-            "label": "신청",
-            "desc": "대출 버튼을 눌렀고 사서가 책을 건네기 전이다."
-          },
           {
             "id": "BORROWED",
             "label": "대출 중",
@@ -981,7 +984,7 @@
           {
             "id": "OVERDUE",
             "label": "연체",
-            "desc": "반납일이 지났다. 새 대출이 막힌다."
+            "desc": "반납일이 지난 대출을 배치가 연체로 바꿨다."
           },
           {
             "id": "RETURNED",
@@ -992,20 +995,11 @@
           {
             "id": "LOST",
             "label": "분실",
-            "desc": "책을 찾지 못해 사서가 분실로 처리했다.",
+            "desc": "분실로 분류된 대출이다. 누가 언제 처리하는지는 확인되지 않았다.",
             "terminal": true
           }
         ],
         "transitions": [
-          {
-            "from": "REQUESTED",
-            "to": "BORROWED",
-            "trigger": "책 전달",
-            "actor": "사서",
-            "evidence": [
-              "apps/api/src/loan/loan.service.ts:41"
-            ]
-          },
           {
             "from": "BORROWED",
             "to": "OVERDUE",
@@ -1038,15 +1032,15 @@
             "to": "LOST",
             "trigger": "분실 처리",
             "actor": "사서",
-            "note": "연체 30일이 넘으면 사서 화면에 버튼이 나타난다.",
+            "note": "연체 뒤 사서가 분실로 처리한다는 가정이다. 처리 조건은 확인되지 않았다.",
             "inferred": true
           }
         ]
       }
     ],
     "points": [
-      "끝 상태는 반납과 분실",
-      "연체에서도 반납 가능"
+      "처음 저장한 상태는 대출 중",
+      "끝 상태는 반납과 분실"
     ]
   },
   "api": {
@@ -1057,7 +1051,8 @@
         "desc": "책 검색",
         "evidence": [
           "apps/api/src/loan/loan.controller.ts"
-        ]
+        ],
+        "access": "누구나"
       },
       {
         "method": "POST",
@@ -1065,6 +1060,10 @@
         "desc": "책 빌리기",
         "evidence": [
           "apps/api/src/loan/loan.controller.ts:14"
+        ],
+        "roles": [
+          "EMPLOYEE",
+          "LIBRARIAN"
         ]
       },
       {
@@ -1126,7 +1125,7 @@
     ]
   },
   "runbook": {
-    "key": "**docker compose up** 한 번이면 DB와 Redis가 뜨고, 그다음 pnpm dev다.",
+    "key": "DB와 Redis를 먼저 띄우고 **의존성을 설치한 뒤** 개발 서버를 실행한다.",
     "local": [
       {
         "cmd": "docker compose up -d",
@@ -1134,10 +1133,15 @@
         "status": "unverified"
       },
       {
-        "cmd": "pnpm install && pnpm dev",
-        "desc": "API는 3000번, 웹은 3001번 포트로 뜬다.",
+        "cmd": "pnpm install",
+        "desc": "의존성을 설치한다.",
         "status": "ran",
-        "note": "`pnpm dev` 대신 `pnpm test`로 설치가 되는지만 확인했다."
+        "note": "설치 후 pnpm test로 확인했다."
+      },
+      {
+        "cmd": "pnpm dev",
+        "desc": "API와 웹 개발 서버를 시작한다.",
+        "status": "unverified"
       }
     ],
     "env": [
@@ -1170,7 +1174,8 @@
       }
     ],
     "points": [
-      "`docker compose up` 후 `pnpm dev`"
+      "API는 3000번 포트",
+      "웹은 3001번 포트"
     ]
   },
   "glossary": {
@@ -1241,7 +1246,7 @@
         "section": "roles"
       },
       {
-        "q": "같은 책을 두 사람이 동시에 빌리려 하면?",
+        "q": "같은 책에 잠금이 걸린 동안 다른 사람이 대출을 신청하면?",
         "choices": [
           "둘 다 빌려진다",
           "먼저 온 한 사람만 진행되고, 다른 사람은 잠시 뒤 다시 해야 한다",
@@ -1270,11 +1275,11 @@
           "연체"
         ],
         "answer": 2,
-        "why": "연체에서는 반납이나 분실로 더 갈 수 있다. 반납과 분실은 끝 상태다.",
+        "why": "연체 뒤에도 반납할 수 있다. 반납과 분실은 끝 상태다.",
         "section": "states"
       },
       {
-        "q": "분실 처리는 누가 하나?",
+        "q": "돌아온 책의 반납 처리는 누가 하나?",
         "choices": [
           "사서",
           "직원",
@@ -1292,11 +1297,11 @@
           "슬랙"
         ],
         "answer": 0,
-        "why": "데이터베이스와 슬랙은 API 서버 뒤에 있다.",
+        "why": "웹 화면은 API 서버로 대출을 요청한다.",
         "section": "system"
       },
       {
-        "q": "책을 늦게 돌려준 직원은 그 사실을 어떻게 알게 되나?",
+        "q": "슬랙 알림을 설정한 경우 직원은 반납일이 지난 사실을 어떻게 알게 되나?",
         "choices": [
           "화면에 빨간 표시만 뜬다",
           "슬랙 DM이 온다",
@@ -1324,25 +1329,43 @@
       "q": "분실한 책의 변상 규칙이 있는가?",
       "why": "코드에는 상태만 있고 금액 처리가 없다.",
       "ask": "사서 또는 총무팀"
+    },
+    {
+      "q": "분실 처리는 누가 언제 할 수 있나?",
+      "why": "연체에서 분실로 바뀌는 경로를 확인하지 못했다.",
+      "ask": "사서 또는 대출 기능 담당자"
     }
   ],
   "coverage": {
     "found": {
-      "tables": 3,
-      "endpoints": 3,
-      "screens": 5,
-      "roles": 2,
-      "stateMachines": 1,
+      "tables": [
+        "loans",
+        "books",
+        "members"
+      ],
+      "endpoints": [
+        "GET /books",
+        "POST /loans",
+        "PATCH /loans/:id/return"
+      ],
+      "screens": [
+        "/",
+        "/books/[id]",
+        "/my",
+        "/admin",
+        "/admin/loans"
+      ],
+      "roles": [
+        "EMPLOYEE",
+        "LIBRARIAN"
+      ],
+      "stateMachines": [
+        "loans.status"
+      ],
       "mechanisms": []
     },
     "how": "엔티티 파일의 @Entity 3개, 컨트롤러 데코레이터 3개, app 폴더의 page 5개, Role enum 값 2개, status enum 1개를 셌다. 전역 pipe, filter, interceptor와 validator, 공통 모듈을 찾았으나 컨트롤러마다 직접 처리해 따로 설명할 공통 메커니즘은 없었다.",
-    "omitted": [],
-    "audit": {
-      "by": "서브에이전트",
-      "checked": "process 2, flows 2, gate",
-      "fixed": "409 경로 누락 1건",
-      "open": []
-    }
+    "omitted": []
   },
   "pitfalls": {
     "key": "**연체 배치가 멈추면 아무도 모른다.** 알림도 로그 경보도 없다.",

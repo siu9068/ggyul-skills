@@ -69,10 +69,11 @@ and the request does not say which.
 Read [references/survey.md](references/survey.md) first. It says where each kind of fact lives per stack,
 how to count, what to try running, and how to brief subagents.
 
-The survey produces facts with a code path for each, and **counts**: how many tables, endpoints, screens,
-roles and state machines exist, plus the list of cross-cutting mechanisms. The counts go into `coverage.found` and the build compares them with what
-the atlas shows. Count with a search over the code before you write the atlas, and write down what you
-searched for in `coverage.how`. The page shows it, so a reader can check your counting.
+Record the current revision and collect the identities of tables, endpoints, screens, roles, state
+fields and shared mechanisms directly from the code. Keep the lists in `coverage.found` and the searches
+in `coverage.how` before drafting. Include the server when routes overlap. When two role systems reuse
+a name, qualify each role id with its scope. The build compares the lists with the page. An independent
+reader checks the survey itself.
 
 A repo under about 50 source files: read every file, inline. Beyond roughly 150: survey facets in
 parallel with subagents (data model, API and flows, screens and navigation, auth and roles,
@@ -94,7 +95,7 @@ Two kinds of claim exist, and the reader must be able to tell them apart:
   `evidence` too when the guess rests on specific code. The page draws it with a dashed outline and a
   "추정" badge.
 
-Guessing is wanted here. A column named `st_cd` or `sent_yn` still needs a meaning. What the code does
+A column named `st_cd` or `sent_yn` still needs a meaning. What the code does
 is confirmed: `row_cnt = len(parsed)` confirms that the column holds the number of parsed rows, and a
 comment naming the values confirms them. What a name stands for, or why something exists, is a guess
 unless something says so: state the most likely meaning and mark it. When part of a description is
@@ -118,12 +119,27 @@ happen, `"read"` when you read it in the code. Reading is enough for a pitfall t
 that matter most first with `key: true`, and keep each to a few sentences. Things that are merely absent
 or undecided belong in `unknowns`.
 
+For a rule people act on, keep the exact predicate with its source in your survey notes. Reuse it
+wherever the rule appears. Test a boundary at equality and on either side. Distinguish a deadline
+from the later event that changes state. For a counter, name what increments it even if its identifier suggests a narrower cause. For a
+claim about privacy, follow the value through other fields and outputs. Keep short labels true on
+their own. If a condition will not fit, name the decision and put the rule in the drawer.
+
+Stop at the last observable effect. A thrown exception alone cannot confirm a specific HTTP response
+when handlers are missing. A failed call may leave the external outcome unknown. Never invent recovery
+steps, manual writes or retries. Where the procedure is missing, name the open question in `unknowns`.
+Describe a shared rule fully once. Elsewhere keep the relevant condition or link to its explanation.
+
+Mark a command as run only when that exact command ran. Record the outcome in `note`.
+Keep untried steps separate. A substitute test has its own row. Carry the same permissions, status,
+timing and uncertainty into every summary, diagram and example. Leave unverified access unknown.
+
 Never copy a secret value. Environment variables are listed by name and purpose only.
 
 ### 4. Build and look
 
 ```bash
-python3 <this skill>/scripts/build.py <scratch>/atlas.json --repo . --out <output path from step 1> --shots <scratch>/shots
+python3 <this skill>/scripts/build.py <scratch>/atlas.json --repo . --out <scratch>/preview.html --shots <scratch>/shots
 ```
 
 - `ERROR` lines block the build. Fix the atlas and rerun. An error about coverage means something the
@@ -133,46 +149,31 @@ python3 <this skill>/scripts/build.py <scratch>/atlas.json --repo . --out <outpu
   loud.
 - Open the PNGs in `--shots` with Read: the top of the page, then one per section and one per tab, each
   at full height. You are checking what the script cannot: a diagram with so many lines it cannot be
-  followed, a label sitting on a crossing, a section that reads as a wall of text. After a fix, look
-  again only at the sections you changed. The build prints what the screenshots do not cover.
+  followed, a label sitting on a crossing, a section that reads as a wall of text. After a fix, append
+  `--sections process states` with the changed section ids to recapture only those sections. The build prints what the screenshots do not cover.
 - A crowded diagram is fixed in the data: see "Keeping diagrams readable" below. Two rebuilds for
   layout is normal, six means the diagram has too much on it.
 - If the output says the render check was skipped because Chrome is missing, say so in the report.
 
-### 5. Full audit
+### 5. Independent audit and cold read
 
-Read [references/audit.md](references/audit.md). The page must ship with **no claim the code
-contradicts and no high or medium finding open**, so every claim is audited, not a sample. `scripts/audit.py`
-splits the atlas into units (each chart, state machine, flow, API row, table, term, pitfall, section
-sentence), packs the ones not yet passed into slices, and keeps a ledger of the hash each unit had when it
-passed. Each round: fresh auditors check every slice in parallel against the code (as many subagents as
-the session allows, or Codex CLI), fresh verifiers confirm or reject every blocking finding (any WRONG,
-any high or medium), the tally records the units that passed, fixers rewrite the units with confirmed
-findings, and the next round audits only what changed or failed. When one cause recurs, fix it across the
-whole atlas before the next round. Stop when a round has nothing left to audit. You cannot do this step
-yourself: the author sees the path they read.
+Follow [references/audit.md](references/audit.md). Audit every slice against the code. In parallel,
+give a fresh reader only the preview HTML. Ask them who uses the product, how the main flow and its
+failure work, who can act, what runs automatically, how the main state changes, and where to change
+one behaviour. Ask for conflicting answers across sections, especially at a boundary or in the quiz.
+This checks comprehension. Screenshots check layout.
 
-### 6. Cold read
+Collect both sets of feedback before editing. Check the reader's objections against code. Fix errors
+together, then recheck changed or failed units only. One cold read is enough. If the source changes,
+refresh the survey. Without independent readers, reread the summaries yourself and report an unaudited
+draft. Never record self-review as independent.
 
-Before reporting, test the page against its purpose once. Give a fresh subagent the built HTML file only,
-no repo access (it will read the data embedded in the file, so this tests content, not layout). Ask it
-to: say what the product does and for whom, trace the main flow step by step, say who may do what (or,
-with no roles, what runs without a person), explain the lifecycle of the main entity, name the files it
-would open to change one stated behaviour, and list what was unclear, contradictory or missing.
+### 6. Report
 
-Fix what is wrong, contradictory or missing on the page, then rebuild. Gaps that are the repo's own
-(files that do not exist, behaviour nobody defined) are not page defects: they go in `unknowns` or
-`pitfalls`. The cold reader is best at catching one thing you cannot see yourself: the same fact
-stated differently in two sections (a count, an example's values, fact here and guess there). Fix those
-everywhere they appear. One round is enough. Without subagents, reread your own `takeaways` and `key`
-sentences against the code.
-
-### 7. Report
-
-Build once more with `--final`: it refuses to write the page while any unit has not passed the audit at
-its current content, so a page that builds this way has been checked whole. Tell the user the output path,
-the counts shown, the share of guessed claims, the audit rounds (units, findings by grade and severity,
-how many verifiers rejected, what was fixed), the top pitfalls and unknowns, and anything not verified. Do not commit the file or leave scratch files in the repo.
+Build with `--final` in scratch. Only after success, copy the HTML to the step 1 destination. Keep
+an existing page intact on failure. If independent review is unavailable, identify the draft as unaudited.
+Report the path, counts, inferred items among items marked with evidence or inference, audit results,
+fixes, pitfalls, unknowns and anything unverified. Keep scratch files outside the repo. Do not commit.
 
 ## Writing the content
 
@@ -204,7 +205,8 @@ how many verifiers rejected, what was fixed), the top pitfalls and unknowns, and
   the handler. A decision's edges answer its question; a yes/no box with a third edge is a failure from
   another step drawn in the wrong place, and the build fails it. Checks the framework runs side by side
   (Nest resolves each route parameter's pipes with `Promise.all`) have no order between them: draw them
-  as one box. Draw a failure a request can reach. A defensive branch that only fires when something
+  as one box. Draw distinct application outcomes. Keep shared error handling in one place. Include
+  a dependency failure when it changes a decision or leaves a different state. A defensive branch that only fires when something
   impossible happened, such as re-reading in the same transaction a row the step just wrote, is one
   sentence in the box's `desc`, the same way in every chart.
 - Trace every chart from where execution starts, never from the service method you read first. For an
@@ -260,10 +262,9 @@ how many verifiers rejected, what was fixed), the top pitfalls and unknowns, and
 - A flow is a sequence diagram the reader takes in without clicking, so the arrow labels tell the
   story: plain verbs, the surprising part said in the label itself ("대기 상태로 저장"), the HTTP
   method and path in `detail`. Mark answers with `reply: true`. Let people be participants (a `roles` id) when a
-  hand-off between roles is the point. Pick 3 to 6 flows that each show a different mechanism: the
-  main write path, login, the background jobs and webhooks (jobs that work the same way can share one
-  flow), since those are what a newcomer never finds by clicking through the app. A plain list read is
-  not one of them. Put an example payload on the steps where data changes shape.
+  hand-off between roles is the point. Pick up to 6 distinct examples. One is enough for a single mechanism.
+  Consider writes, login, background jobs and webhooks. Trace the participants, order and data
+  for that case. Keep other outcomes in `process`. Put an example payload on the steps where data changes shape.
 - State machines come from any field whose value changes over time, whether or not it is an enum or has
   status in its name, plus the code that changes it. Record who triggers each transition: a role, a
   webhook, a scheduled job. A yes or no flag that is only ever set once is a column description, not a
@@ -275,8 +276,10 @@ how many verifiers rejected, what was fixed), the top pitfalls and unknowns, and
   지표 숫자를 고쳤다. 바로 일어나는 일은?" with "PM이 승인할 때까지 숫자는 그대로다" is right; the same choice as
   "ChangeRequest가 PENDING으로 생긴다" is not. Glossary terms are fine, since the page explains them. Test the
   `takeaways`, the `key` sentences, the flows, roles, states and pitfalls, with wrong choices that a
-  half-informed reader would actually pick, and the right answer in varying positions. Write as many as
-  the domain gives real questions for, at most 20: a small project with 10 good questions stops at 10.
+  half-informed reader would actually pick. Give all assumptions needed for exactly one correct choice.
+  Try changing an unstated input. If that changes the answer, state it or replace the question. The
+  explanation must preserve the same conditions. Refer to choices by their meaning, since display order
+  varies. Stop once the distinct decisions are covered, at most 20.
 - Reuse one running example across flows, samples and the story, with the same ids and values. A reader
   who meets reservation r-1001 cancelled in one tab and paid out in another stops trusting the page.
 - Something the fixed sections cannot hold, such as a pricing formula or a timeline of scheduled jobs,
@@ -284,12 +287,12 @@ how many verifiers rejected, what was fixed), the top pitfalls and unknowns, and
 
 ### Projects without a web UI or roles
 
-The fixed sections still apply; fill them with what the project has.
+Use `skip` for sections that do not apply. Size the quiz, glossary and code tasks to what a reader needs.
 
 - `screens` is the surface a person touches. For a CLI it is the command tree: set `title`, `unit` (the
   word for the counter at the top, such as "명령") and `frame: "terminal"`, give each command its
   invocation as `path` and its arguments, options and effect as `blocks`. Mark a node that only groups
-  others with `group: true`. Count commands for `coverage.found.screens`.
+  others with `group: true`. List each invocation in `coverage.found.screens`.
 - `api` is what other programs call: HTTP routes, a library's public functions. A CLI with no such
   surface skips it; do not list the same commands twice.
 - `roles` with no login or permission checks is `{"skip": "..."}`. The page then drops its role filters

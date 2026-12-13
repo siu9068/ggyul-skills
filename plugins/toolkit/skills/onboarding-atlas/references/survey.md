@@ -1,6 +1,6 @@
 # Surveying a repository
 
-The goal is a set of facts, each with a path, plus counts. Read in this order: it moves from cheap and
+Collect facts with source paths and a separate inventory of identities. Read in this order: it moves from cheap and
 broad to expensive and specific. For a repo under about 50 source files, skip the ordering and read
 every file; the tables below then serve as a checklist of what to write down.
 
@@ -21,7 +21,7 @@ every file; the tables below then serve as a checklist of what to write down.
 
 ## 2. Facets
 
-Count each facet with a search over the code, write the number down, then read.
+List identities for each facet directly from the code before drafting. Use full paths and methods. Include prefixes, versions, route exceptions, generated join tables and role scopes where they apply.
 
 | Facet | Where it lives | Count by |
 |---|---|---|
@@ -71,13 +71,14 @@ picture, and so are the exits buried in helpers. Before drawing a path, write a 
 1. **Entry.** The route registration with its method, the consumer, the scheduled job, or the CLI
    command. Note its decorators and the DTO or schema its body binds to.
 2. **Before the handler.** From the request pipeline list: which guards, pipes, validation and
-   middleware apply to this route, and what each returns on failure. A route with a body has a
-   validation layer even when no code in the feature mentions it.
+   middleware apply to this route, and what each returns on failure. Check global validation and the actual binding for each route with a body.
 3. **The handler and every call it makes.** Follow each call that can throw, return early or write:
    `assert*` and `check*` helpers, loaders that throw not-found, lock and version checks, calls into
    other modules. List each `throw` with the status its error handler maps it to.
 4. **Side effects.** Rows written, audit records, cache keys, events, outside calls, and which of them
-   share the transaction.
+   share the transaction. For a count based on an affected row or a return code, check the other
+   causes of that same result, including constraints, ignored errors and missing input. Keep the
+   observed signal distinct from the reason you think caused it.
 5. **After.** Interceptors and serializers that change the answer, and what happens on rollback.
 
 The sheet becomes `entry`, `via` and `exits` on the chart, and the boxes come from steps 3 and 4. Shared
@@ -133,7 +134,7 @@ Keep every effect inside a temporary copy:
 - Do not start long-running services, install system packages, send anything over the network beyond
   fetching dependencies, or run anything that needs credentials.
 
-What you did not try stays `unverified`.
+Keep commands you did not try `unverified`. Record the exact command and a short, redacted outcome for each run. If you used a substitute command, give it a separate row.
 
 ## 6. Subagents for a large repo
 
@@ -141,7 +142,7 @@ One subagent per facet group, in parallel, each with a narrow brief. Give each:
 
 - the repo path and which folders belong to it,
 - the facet and the search patterns from the table above,
-- the return format: a count, then a flat list of facts, each with `path:line`, each marked confirmed
+- the return format: the collected identities, then a flat list of facts, each with `path:line`, each marked confirmed
   or guessed, and a list of what it could not determine,
 - the instruction to report every item it finds, including ones that look minor.
 

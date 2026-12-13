@@ -35,12 +35,19 @@ def check_evidence(where, o, repo):
     evs = o.get("evidence") or []
     if not evs and not o.get("inferred"):
         E(f"{where}: needs `evidence` (a repo path) or `inferred: true`")
+    if not isinstance(evs, list) or not all(isinstance(e, str) for e in evs):
+        E(f"{where}: evidence must be a list of paths")
+        return
+    root = os.path.realpath(repo)
     for e in evs:
-        path, _, line = str(e).partition(":")
-        full = os.path.join(repo, path)
-        if not path or not os.path.exists(full):
+        path, sep, line = str(e).partition(":")
+        full = os.path.realpath(os.path.join(root, path))
+        if (not path or os.path.isabs(path) or os.path.commonpath([root, full]) != root
+                or not os.path.exists(full)):
             E(f"{where}: evidence path not in repo: {path!r}")
-        elif line and os.path.isfile(full):
+        elif sep and (not os.path.isfile(full) or not re.fullmatch(r"\d+(-\d+)?", line)):
+            E(f"{where}: invalid line reference {e!r}")
+        elif line:
             nums = [int(x) for x in line.split("-") if x.isdigit()]
             with open(full, "rb") as f:
                 n = sum(1 for _ in f)
@@ -216,6 +223,9 @@ def route_shown(repo, e, method):
     """Does the cited line, give or take 3, carry the HTTP method? Works for decorators (@Patch, @PatchMapping),
     router calls (router.patch) and route tables (methods=["PATCH"])."""
     path, _, line = e.partition(":")
+    root = os.path.realpath(repo)
+    if os.path.commonpath([root, os.path.realpath(os.path.join(root, path))]) != root:
+        return False
     nums = [int(n) for n in line.split("-") if n.isdigit()]
     try:
         with open(os.path.join(repo, path), encoding="utf-8", errors="ignore") as fh:
@@ -425,6 +435,76 @@ def check_parens(d):
     if len(prose) > 6: W(f"{len(prose)} descriptions carry parenthetical asides, e.g. {', '.join(prose[:5])}. Rewrite each as its own short sentence, or cut it")
 
 
+def check_coverage(d, repo):
+    """Compare independent survey identities with displayed rows and explicit omissions."""
+    cov = d.get("coverage")
+    if not isinstance(cov, dict) or not isinstance(cov.get("found"), dict):
+        E("coverage.found is required: list the identities found in the survey")
+        return
+    found = cov["found"]
+    if not isinstance(cov.get("how"), str) or not cov["how"].strip():
+        (E if FINAL else W)("coverage.how: say how you searched the repository")
+
+    def rows(section, key="items"):
+        return (on(d, section) or {}).get(key, [])
+
+    def scoped(row, name):
+        return f"{row['server']} {name}" if row.get("server") else name
+
+    # A mechanism requires its own chart or panel. Other charts are ordinary business flows.
+    mechs = found.get("mechanisms") or []
+    mechanisms = [p["id"] for p in rows("process") if p.get("id") in mechs]
+    for panel in d.get("extra", []):
+        if panel.get("id") in mechs:
+            mechanisms.append(panel["id"])
+            check_evidence(f"extra {panel['id']!r}", panel, repo)
+    actual = {
+        "tables": [t.get("name") for c in rows("data", "clusters") for t in c.get("tables", [])],
+        "screens": [scoped(s, s.get("path") or s.get("id")) for s in rows("screens") if not s.get("group")],
+        "endpoints": [scoped(a, f"{a['method']} {a['path']}") if a.get("method") and a.get("path") else None
+                      for a in rows("api")],
+        "roles": [r.get("id") for r in rows("roles", "roles")],
+        "stateMachines": [m.get("entity") or m.get("id") for m in rows("states")],
+        "mechanisms": mechanisms,
+    }
+    for kind in found.keys() - actual.keys(): E(f"coverage.found: unknown kind {kind!r}")
+    omitted = {kind: [] for kind in actual}
+    for o in cov.get("omitted", []):
+        k = o.get("kind")
+        if k not in actual or not all(isinstance(o.get(f), str) and o[f].strip() for f in ("what", "why")):
+            E("coverage.omitted items need a known kind, the exact identity in what, and why")
+            continue
+        if o.get("count", 1) != 1 and isinstance(found.get(k), list):
+            E(f"coverage.omitted: name each omitted {k} item separately")
+        omitted[k].append(o)
+
+    for kind, displayed in actual.items():
+        expected = found.get(kind)
+        where = f"coverage.found.{kind}"
+        if not FINAL and kind != "mechanisms":
+            if kind not in found: continue
+            if type(expected) is int and expected >= 0:  # legacy drafts
+                if len(displayed) + sum(o.get("count", 1) for o in omitted[kind]) < expected:
+                    E(f"{where}: survey found {expected}, only {len(displayed)} shown")
+                W(f"{where}: replace the count with the surveyed identities before --final")
+                continue
+        if not isinstance(expected, list):
+            E(f"{where}: list the surveyed identities, [] if none")
+            continue
+        accounted = displayed + [o["what"] for o in omitted[kind]]
+        if not all(isinstance(v, str) and v.strip() for v in expected + accounted):
+            E(f"{where}: each identity must be a nonempty string")
+            continue
+        for source, values in (("survey", expected), ("shown or omitted", accounted)):
+            seen = set()
+            for v in values:
+                if v in seen: E(f"{where}: duplicate {source} identity {v!r}")
+                seen.add(v)
+        missing, extra = set(expected) - set(accounted), set(accounted) - set(expected)
+        if missing: E(f"{where}: {len(missing)} missing from the atlas: {sorted(missing)[:8]}")
+        if extra: E(f"{where}: {len(extra)} absent from the survey: {sorted(extra)[:8]}")
+
+
 def validate(d, repo):
     m = d.get("meta") or {}
     for k in ("project", "oneLiner"):
@@ -465,7 +545,7 @@ def validate(d, repo):
             check_evidence(w, a, repo)
             extra = set((a.get("allow") or {})) - role_ids
             if extra: E(f"{w}: unknown role ids {sorted(extra)}")
-            if role_ids - set(a.get("allow") or {}): W(f"{w}: no value for roles {sorted(role_ids - set(a.get('allow') or {}))} (shown as not allowed)")
+            if role_ids - set(a.get("allow") or {}): W(f"{w}: no value for roles {sorted(role_ids - set(a.get('allow') or {}))} (shown as unknown)")
 
     x = on(d, "roles")
     if x:
@@ -528,7 +608,6 @@ def validate(d, repo):
         if not node_ids: E("flows needs system.nodes: every step moves between two system nodes")
         items = x.get("items") or []
         if not items: E("flows.items: at least one flow")
-        if len(items) < 2: W("flows: one flow rarely covers a project; add the other main paths (write path, background job, login)")
         if len(items) > 6: W(f"flows: {len(items)} flows stacked on one screen. Keep the 3 to 6 that each show a different mechanism; a plain read or CRUD call belongs in api")
         for f in items:
             w = f"flows {f.get('id') or f.get('title')!r}"
@@ -559,6 +638,7 @@ def validate(d, repo):
             bad = set(s.get("roles") or []) - role_ids
             if bad: E(f"{w}: unknown role ids {sorted(bad)}")
             if s.get("group"): continue  # a grouping node needs only a label
+            if s.get("public") and s.get("roles"): E(f"{w}: specify public access or restricted roles, not both")
             if not s.get("desc"): E(f"{w}: desc is required")
             if not s.get("blocks"): W(f"{w}: add `blocks` (the parts of the screen, top to bottom) so the preview shows a layout")
             check_evidence(w, s, repo)
@@ -635,7 +715,6 @@ def validate(d, repo):
         for tk in x.get("tasks", []):
             for p in tk.get("open", []):
                 if not p or not os.path.exists(os.path.join(repo, p)): E(f"codemap.tasks {tk.get('want')!r}: path not in repo: {p!r}")
-        if len(x.get("tasks", [])) < 3: W("codemap.tasks: give 3+ 'when you want to do X, open Y' recipes")
 
     x = on(d, "pitfalls")
     if x:
@@ -644,15 +723,18 @@ def validate(d, repo):
         for i, pt in enumerate(x.get("items", [])):
             w = f"pitfalls[{i}] {pt.get('title')!r}"
             if not pt.get("title") or not pt.get("what"): E(f"{w}: title and what are required")
-            if pt.get("checked") not in (None, "reproduced", "read"): E(f"{w}: checked must be reproduced or read")
+            if pt.get("checked") not in ("reproduced", "read"): E(f"{w}: checked must be reproduced or read")
             too_long(w + ".what", pt.get("what"), 220)
             too_long(w + ".impact", pt.get("impact"), 160)
+            if pt.get("inferred") and not pt.get("evidence"): E(f"{w}: even a suspected pitfall needs evidence")
             check_evidence(w, pt, repo)
 
     x = on(d, "runbook")
     if x:
         for c in x.get("local", []):
             if c.get("status") not in (None, "ran", "failed", "unverified"): E(f"runbook.local {c.get('cmd')!r}: status must be ran, failed or unverified")
+            if c.get("status") in ("ran", "failed") and not (c.get("note") or "").strip():
+                E(f"runbook.local {c.get('cmd')!r}: record the outcome of this command in note or mark it unverified")
         for st in x.get("deploy", []):
             check_evidence(f"runbook.deploy {st.get('stage')!r}", st, repo)
         for e in x.get("env", []):
@@ -660,13 +742,10 @@ def validate(d, repo):
         if x.get("local") and not any(c.get("status") in ("ran", "failed") for c in x["local"]):
             W("runbook.local: no command was actually tried. Run the cheap, side-effect-free ones (help, tests) and record status, or the page hands a newcomer unverified instructions")
 
-    x = on(d, "glossary")
-    if x and len(x.get("items", [])) < 8: W(f"glossary: {len(x.get('items', []))} terms; a newcomer usually needs 8+ (domain words, abbreviations, internal names)")
-
     x = on(d, "quiz")
-    if x:
+    if x is not None:
         qs = x.get("items", [])
-        if len(qs) < 8: E(f"quiz: {len(qs)} questions; write at least 8 so the reader can check the 90% themselves")
+        if not qs: E("quiz: give a real question or skip the section")
         if len(qs) > 20: E(f"quiz: {len(qs)} questions; keep it to 20 or fewer")
         names = {w.strip() for g in (d.get("glossary") or {}).get("items", []) for w in str(g.get("term", "")).split(",")}
         for i, q in enumerate(qs):
@@ -675,46 +754,17 @@ def validate(d, repo):
         known = set(SECTIONS) | {e.get("id") for e in d.get("extra", [])}
         for i, q in enumerate(qs):
             ch = q.get("choices") or []
-            if not isinstance(q.get("answer"), int) or not 0 <= q["answer"] < len(ch): E(f"quiz[{i}]: answer must be an index into choices")
+            if type(q.get("answer")) is not int or not 0 <= q["answer"] < len(ch): E(f"quiz[{i}]: answer must be an index into choices")
             if len(ch) < 3: W(f"quiz[{i}]: give 3 or 4 choices")
             if not q.get("why"): E(f"quiz[{i}]: why is required")
             if q.get("section") and q["section"] not in known: E(f"quiz[{i}]: unknown section {q['section']!r}")
-        if len({q.get("section") for q in qs}) < 5: W("quiz: questions should span 5+ sections")
-        if len(qs) > 3 and len({q.get("answer") for q in qs}) == 1: W("quiz: every right answer is in the same position; shuffle them")
 
     for i, tk in enumerate(t if isinstance(t, list) else []):
+        if tk.get("evidence"): check_evidence(f"takeaways[{i}]", tk, repo)
         if tk.get("section") and tk["section"] not in set(SECTIONS) | {e.get("id") for e in d.get("extra", [])}:
             E(f"takeaways[{i}]: unknown section {tk['section']!r}")
 
-    # Nothing found in the survey may vanish silently: shown counts must reach found counts, or the gap is listed.
-    cov = d.get("coverage")
-    if not isinstance(cov, dict) or not isinstance(cov.get("found"), dict):
-        E("coverage.found is required: how many tables, endpoints, screens, roles, stateMachines the survey counted in the repo")
-    else:
-        omitted = {}  # kind -> how many items the omitted entries account for
-        for o in cov.get("omitted", []):
-            omitted[o.get("kind")] = omitted.get(o.get("kind"), 0) + (o.get("count") or 1)
-        explained = {p.get("id"): p for p in (on(d, "process") or {}).get("items", [])}
-        explained.update({e.get("id"): e for e in d.get("extra", [])})
-        if "mechanisms" not in cov["found"]:
-            E("coverage.found.mechanisms is required: the cross-cutting mechanisms the survey found (validation, error-mapping, audit, ...), [] when none, with what you searched in coverage.how")
-        for kind, n in cov["found"].items():
-            if kind == "mechanisms":
-                # A mechanism named in an API row or a table is not explained: it needs its own chart or panel.
-                if not isinstance(n, list): E("coverage.found.mechanisms: a list of ids, such as [\"validation\", \"error-mapping\"]"); continue
-                skipped = {o.get("what") for o in cov.get("omitted", []) if o.get("kind") == "mechanisms"}
-                for m in n:
-                    if m in skipped: continue
-                    if m not in explained:
-                        E(f"coverage: mechanism {m!r} has no process item or extra with id {m!r}. Explain how it works there, or list it in coverage.omitted with kind \"mechanisms\", what {m!r}, why")
-                    elif explained[m] in d.get("extra", []):
-                        check_evidence(f"extra {m!r}", explained[m], repo)
-            elif kind not in ("tables", "endpoints", "screens", "roles", "stateMachines"):
-                E(f"coverage.found: unknown kind {kind!r}")
-            elif shown.get(kind, 0) + omitted.get(kind, 0) < n:
-                E(f"coverage: survey found {n} {kind}, the atlas shows {shown.get(kind, 0)} and omits {omitted.get(kind, 0)}. Add the missing ones (split a cluster or flow if it gets crowded) or list them in coverage.omitted with kind, what, why, and count when one entry stands for several")
-        for o in cov.get("omitted", []):
-            if not (o.get("kind") and o.get("what") and o.get("why")): E("coverage.omitted items need kind, what, why")
+    check_coverage(d, repo)
 
     raw = json.dumps(d, ensure_ascii=False)
     hit = SECRET.search(raw)
@@ -729,23 +779,26 @@ def validate(d, repo):
             if o.get("inferred") is True: g += 1
             elif o.get("evidence"): c += 1
             stack.extend(o.values())
-    if g + c and g / (g + c) > 0.5: W(f"{g} of {g + c} claims are guesses. Read more code before guessing this much")
+    if g + c and g / (g + c) > 0.5: W(f"{g} of {g + c} marked items are guesses. Read more code before guessing this much")
     check_parens(d)
     check_identifiers(d, repo)
-    check_audit(d)
+    check_audit(d, repo)
     return shown, g, c
 
 
 FINAL = False  # set by --final: the page may only be written once every unit has passed the audit
 
 
-def check_audit(d):
+def check_audit(d, repo):
     """The full audit (references/audit.md) passes units, not pages: each unit's content is hashed when an
     independent reader passes it, and an edit afterwards makes it stale. A unit nobody passed at its current
     content may hold a wrong claim, so a final build refuses while one is left."""
     import audit
     us = audit.units(d)
     led = audit.ledger(d)
+    if led and not audit.source_matches(d, repo):
+        (E if FINAL else W)("audit source changed or missing. Run audit.py slice again against the current repo")
+        led = {}
     left = [u["uid"] for u in us if led.get(u["uid"]) != u["hash"]]
     if not left: return
     changed = [x for x in left if x in led]
@@ -755,7 +808,7 @@ def check_audit(d):
 
 
 def sample_claims(d, n, seed):
-    """Confirmed claims drawn at random, every section represented, for the spot check in references/audit.md.
+    """Confirmed claims drawn at random, every section represented, for an optional spot check.
     The build checks that cited lines exist, not that they say what the claim says; a sample read against the code does."""
     import random
     found = []
@@ -793,16 +846,30 @@ def chrome(args, timeout=60):
                               capture_output=True, text=True, timeout=timeout)
 
 
+def shot_plan(sections, tabs, selected):
+    """Keep the full build's numbering when recapturing a few sections."""
+    if not selected or "top" in selected:
+        yield "00-top.png", "only=top"
+    for i, sid in enumerate(sections, 1):
+        if selected and sid not in selected: continue
+        count = max(1, tabs.get(sid, 1))
+        for t in range(count):
+            suffix = f"-tab{t + 1}" if count > 1 else ""
+            yield f"{i:02d}-{sid}{suffix}.png", f"only={sid}&tab={t}"
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("atlas")
     ap.add_argument("--repo", required=True, help="repo root; evidence paths are checked against it")
     ap.add_argument("--out", required=True, help="output .html")
     ap.add_argument("--shots", help="directory for one PNG per section (needs Chrome)")
+    ap.add_argument("--sections", nargs="+", help="with --shots, only capture these section ids, e.g. top process states")
     ap.add_argument("--sample", type=int, metavar="N", help="also write about N confirmed claims, drawn at random, to ATLAS.sample.json (beside the atlas, outside the repo) for the spot check")
     ap.add_argument("--seed", type=int, default=0, help="seed for --sample; change it for a second round")
     ap.add_argument("--final", action="store_true", help="refuse to write the page unless every unit has passed the full audit at its current content")
     a = ap.parse_args()
+    if a.sections and not a.shots: ap.error("--sections requires --shots")
     global FINAL
     FINAL = a.final
 
@@ -840,8 +907,8 @@ def main():
         spot = os.path.splitext(os.path.abspath(a.atlas))[0] + ".sample.json"
         with open(spot, "w", encoding="utf-8") as f:
             json.dump(picked, f, ensure_ascii=False, indent=1)
-        print(f"sample: {len(picked)} confirmed claims in {spot} (seed {a.seed}); check them as references/audit.md says")
-    print("shown: " + ", ".join(f"{k}={v}" for k, v in shown.items()) + f" | confirmed={c} guessed={g} | warnings={len(warns)}")
+        print(f"sample: {len(picked)} confirmed claims in {spot} (seed {a.seed}); spot checks do not count towards the full audit")
+    print("shown: " + ", ".join(f"{k}={v}" for k, v in shown.items()) + f" | evidenced non-inferred items={c} inferred={g} | warnings={len(warns)}")
 
     if not find_chrome():
         print("RENDER CHECK SKIPPED: Chrome not found (set CHROME=/path). Open the file and click through it by hand."); return 0
@@ -856,21 +923,20 @@ def main():
         os.makedirs(shots, exist_ok=True)
         tabs = {"process": len((on(d, "process") or {}).get("items", [])), "states": len((on(d, "states") or {}).get("items", [])),
                 "data": len((on(d, "data") or {}).get("clusters", []))}
-        n = 0
-        for old in os.listdir(shots):  # earlier runs may have had more tabs
-            if re.match(r"\d\d-[\w-]+\.png$", old): os.remove(os.path.join(shots, old))
-        def shoot(name, query):
-            nonlocal n
+        missing = set(a.sections or []) - set(sections) - {"top"}
+        if missing: ap.error(f"unknown or skipped sections: {sorted(missing)}")
+        plan = list(shot_plan(sections, tabs, a.sections))
+        for name, query in plan:
             url = f"file://{out}?{query}"
             h = re.search(r'data-h="(\d+)"', chrome(["--window-size=1280,900", "--dump-dom", url]).stdout)
-            height = min(7000, max(500, int(h.group(1)) + 20)) if h else 1700  # the whole section, no blank tail
-            chrome([f"--screenshot={os.path.join(shots, name)}", f"--window-size=1280,{height}", url])
-            n += 1
-        shoot("00-top.png", "only=top")
-        for i, sid in enumerate(sections):
-            for t in range(max(1, tabs.get(sid, 1))):
-                shoot(f"{i + 1:02d}-{sid}" + (f"-tab{t + 1}" if tabs.get(sid, 1) > 1 else "") + ".png", f"only={sid}&tab={t}")
-        print(f"screenshots: {n} PNGs in {shots}/ (the top, then one per section and per tab, full height, at the real content width).")
+            height = min(7000, max(500, int(h.group(1)) + 20)) if h else 1700
+            with tempfile.TemporaryDirectory(dir=shots) as stage:
+                dest = os.path.join(stage, name)
+                r = chrome([f"--screenshot={dest}", f"--window-size=1280,{height}", url])
+                if r.returncode or not os.path.isfile(dest):
+                    print("ERROR screenshot failed:", name); return 1
+                os.replace(dest, os.path.join(shots, name))
+        print(f"screenshots: {len(plan)} PNGs in {shots}/ (other files kept)")
         print("first build: look at each one. After a fix: look at the sections you changed.")
         print("not captured: drawers, the folded flow map player, quiz after question 1, dark theme, phone width (diagrams scroll sideways there).")
     return 0

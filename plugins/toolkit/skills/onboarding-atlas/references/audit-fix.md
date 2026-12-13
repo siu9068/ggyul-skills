@@ -1,17 +1,19 @@
 # Fixer brief
 
-Your file (a `fix-NN.json` in `{DIR}`) holds confirmed findings against units of an onboarding atlas, the
-current `units` they are about, and `low` findings from the same slice. Rewrite each unit so that no
-finding holds, and write the units back. Read the code at the cited lines before you write: the finding
-tells you where to look, the code tells you what to write. Read only in the repository.
+Read `fix-NN.json` in `{DIR}`. Check the cited code before correcting blocking claims. Leave
+optional wording alone in passed units. Treat the repository as read-only.
 
-- Fix every confirmed finding, and the low ones in the same units while you are there: an edited unit is
-  audited again anyway.
+- Check each DIRECT_FIX against the code before editing. For a dispute, request a verifier verdict
+  on its key before accepting a fix. Every changed unit goes back to audit.
+- For each corrected rule, search the atlas by both the code identifier and the reader's term
+  or number. Test the same counterexample against matching labels, transition actors, definitions,
+  failure branches and quiz explanations. Check synonyms such as “before” and “until”. Correct conflicting answers together. Leave consistent mentions alone.
+  If you own only a slice, return any conflicting uids outside it to the coordinator.
 - Keep the unit's shape: the same keys and kinds as in `references/schema.md`, the same ids unless an id
   is the error. Keep every claim the findings did not touch.
 - A chart's missing exit becomes an end box with its edge from the box for the step that raises it, and
   an entry in `exits`. A layer that does not run on the route leaves `via`. A wrong status, role, actor or
-  value is replaced everywhere in the unit.
+  value is replaced everywhere it recurs, including the question, answer and rationale in a quiz.
 - Write facts the code states as facts with `evidence` on the line that does the thing; anything you
   cannot confirm is `inferred: true` or goes out. Never write a claim you have not read in the code.
 - A chart must still build: a yes/no decision has exactly two edges, each answering its question; every

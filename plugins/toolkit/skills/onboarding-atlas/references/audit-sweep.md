@@ -1,8 +1,8 @@
 # Cause sweep brief
 
-The audit round found the same kinds of mistake again and again. The units the auditors flagged are being
-fixed; your job is to find the same kinds of mistake in every other unit of your scope, fix them, and
-write the fixed units back. Repository: `{REPO}` (read only). Atlas: `{ATLAS}` (read only; load it with
+During the fix, look for the same mistaken rule in other descriptions of that behaviour.
+Search by the actual condition, value, affected actor and supporting source. Inspect matching units
+only. Skip unrelated claims that happen to share a category. Repository: `{REPO}` (read only). Atlas: `{ATLAS}` (read only; load it with
 python and look at the units in your scope).
 
 List the units with `audit.units` from `{SCRIPTS}/audit.py`:
@@ -17,7 +17,5 @@ The recurring kinds, each with confirmed examples from this round (the claim, wh
 
 {CAUSES}
 
-For each kind, first establish the rule in this repository from the code (which classes map to which
-status, how guards read metadata, which layers are registered where, which stages run what), then hold
-every unit in your scope against it. Report each change in your final message as one line: uid, kind,
-what changed. Under 200 words.
+Check each match against the source. Preserve a true short description. Correct contradictions
+and misleading omissions together. Report the changed uids and reasons.

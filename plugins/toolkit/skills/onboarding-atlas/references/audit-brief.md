@@ -11,28 +11,32 @@ A unit you could not finish goes in `not_checked_uids`; never pass a unit you di
 
 ## How to check
 
-- Start from where execution starts, never from the cited line: the route registration, the queue
-  consumer, the scheduled job, the bootstrap call. Walk in the order the code runs: everything registered
-  globally or on the class or method (middleware, guards, interceptors, pipes, body validation), the
-  handler, the service, every helper it calls that can throw or return early, the repository, and the
-  error handlers that turn errors into responses.
-- Status codes and error results: find what a failure raises, then the handler that catches it and the
-  result it answers with. Two errors can share a name (a framework's and the project's own); check which
-  one is imported. A handler that rewrites one of them leaves its look-alike alone.
-- Permissions: read how the permission check reads its settings before deciding who may do what. When a
-  setting on the action replaces the one on its group (as many frameworks do with annotations, decorators
-  or attributes), the action's wins; when they merge, both apply. Different requirements on one action
-  usually all have to pass. An action with no check of the kind the unit names is open to whoever passes
-  the checks it does have.
-- `via` and `uses` on a chart claim that a layer runs on that path. Confirm each one is registered on that
-  very route, job or command, or globally; a layer that runs on a neighbour is WRONG here.
-- A state machine: find every write to the field across the whole repository, every app, seeders,
-  migrations, raw SQL and bulk updates included, before judging states and transitions. Check the actor
-  of each transition against the guard of the route that writes it.
-- A chart: before judging, write for yourself the failure table, one row per way the path can fail in the
-  order the code runs (the throw or early return with `path:line`, what triggers it, the result). Every
-  failure a request can reach must be an end the chart draws or a chart it lists in `via`, branching from
-  the box for the step that raises it. A failure attached to the wrong box is WRONG.
+Test the stated scenario. Keep unrelated inputs and services working normally. Try a counterexample
+where a wrong answer would change someone's decision. Use the source first.
+A small local reproduction helps if a library's behaviour decides the answer. For example:
+
+- At a cutoff, evaluate equality. Compare the exact operator to the decision label, failure text
+  and any quiz rationale. A time limit and the later job that changes state can differ.
+- For a count, skipped write or error, trace backwards from the observed value. Could another cause
+  produce it? Check constraints besides uniqueness, missing versus empty fields and partial success.
+  A missing record can be data loss even when the command reports success.
+- In a quiz, vary one unstated input. If two choices become valid under the stated conditions,
+  the question is wrong. Keep to the decision asked about. Do not introduce unrelated failures
+  to invalidate a question. An explanation cannot silently supply a missing premise.
+- Require a source for recovery instructions. If the outcome of an external call is unknown,
+  prescribing a retry or manual change can cause harm. Distinguish a local exception from an
+  inferred response when handlers are missing.
+- Start at the route, bootstrap, job or consumer. Trace global and local middleware, guards,
+  validation, handlers, storage, side effects and error mapping in execution order. Match the
+  imported error class to the handler. Similar names can have different responses.
+- Check how permissions combine or override each other and which roles pass each check. Confirm
+  `via` and `uses` apply on this path. A neighbouring route cannot prove access.
+- Check each state transition against its writer and actor. Include other apps, seeders,
+  migrations, raw SQL and bulk updates.
+- On a chart, trace each distinct application outcome to the step that causes it. A failure
+  attached to the wrong step is WRONG. Shared handling can cover several failures. Follow explicit
+  throws, early returns and failures that change a decision or leave different data behind.
+  Do not demand a branch for every possible library, network or host failure.
 - Words that close a set ("항상", "만", "모든", "없다", "only", "always", "never") are claims about every
   branch: grep for the counter-example.
 - A number read from configuration is a default; check the default and the variable name.
@@ -42,21 +46,17 @@ A unit you could not finish goes in `not_checked_uids`; never pass a unit you di
 - A claim marked `inferred: true` admits it is a guess. Report it only when the code shows the guess is
   wrong (WRONG) or the code states the answer outright (PARTIAL, with the answer).
 
-## The page is for a newcomer
-
-The page explains the project to someone new, in plain words first; code names are there to point the
-way. Judge whether a newcomer who believes a sentence would be misled, not whether it lists everything.
-A simplification that stays true is fine. A missing detail is a finding only when it changes what the
-newcomer would do or expect; otherwise leave it out. Never ask for a sentence to become a list of
-identifiers.
-
 ## What each unit promises
 
-A chart, a flow and a state machine promise every outcome a request or a job can reach on their path, so
-an outcome they leave out is MISSING. An API row, a table, a column, a term, a pitfall, a takeaway or a
-section sentence promises only what its own text says: a one-line API row is not MISSING an exit, a side
-effect or a branch it never claims to list; judge what it does say. When such a text lists outcomes as if
-the list were whole ("409 LOCKED / FROZEN만"), an outcome it leaves out makes it PARTIAL.
+Before blocking on an omission, check linked explanations in `see`, `via` and the glossary when
+available. Give a concrete case in `code` where a reader would still make the wrong decision.
+A true summary need not repeat the details. A false claim still blocks wherever it appears.
+On a recheck, verify the supplied unit within its original scope.
+
+- Check survey identities and omissions against the sources listed in `coverage.how`. Recount independently.
+- A sequence diagram in `flows` follows one example. Check participants, order, values and side effects along that example. Other outcomes belong in `process`. Flag an omitted step if it changes the example.
+- For a command marked `ran` or `failed`, confirm the exact command and outcome in the run record. A substitute test only verifies that test. Without a record, use `unverified`.
+- For summaries, API rows, terms and columns, judge the statements made. A list presented as complete must include every case it claims to cover.
 
 ## Grades and severity
 
@@ -82,22 +82,26 @@ Severity, one per finding, by what happens to a newcomer who believes the page:
   default, environment limit, side effect, exit or order.
 - **low**: wording, a qualifier that changes nothing a newcomer does, an evidence line off.
 
-Every WRONG is at least medium. Leave out defensive branches no request can reach, failures every route
-shares that a `via` chart already draws, and style remarks.
+If a reachable input changes the stated answer, use WRONG and at least medium, even for a single
+boundary value, a quiz or an uncommon input. Use high if the claim hides data loss. Leave out
+unreachable branches, failures covered in `via` and style remarks.
 
 ## Output
+
+High severity always gets independent verification. Add `"needs_review": true` to another blocking finding only when a genuine interpretive dispute remains. Treat dangerous errors as high regardless of topic. Other blocking findings go straight to a fixer who must read the code. Every changed unit is audited again.
 
 Write `{DIR}/res-<slice name>.json`, for example `res-slice-03.json`:
 
 ```json
 {"slice": "slice-03", "checked": "what you checked and how far you traced",
- "not_checked_uids": ["uids you could not finish"],
+ "checked_uids": ["process/login"], "not_checked_uids": [],
  "findings": [{"uid": "process/login", "grade": "WRONG", "severity": "high",
    "where": "node n3 / edge n3>e401 / exits[2] / desc", "claim": "what the page says",
    "code": "what the code does", "evidence": ["path:line", "path:line"],
    "fix": "the corrected text or value, in the page's language", "cause": "started at service | framework layer skipped | helper exit not enumerated | comment copied | look-alike class | metadata override | layer from another route | evidence elsewhere | invented | wrong order | environment limit missing | other"}]}
 ```
 
-Every finding names the `uid` of the unit it is about. Report only what a code line you read shows, with
-that line. Your final message: counts by grade and severity, and one line per high finding, under 150
-words.
+Copy every uid from your slice exactly once into `checked_uids` or `not_checked_uids`. Describe what
+you actually read in `checked`, including the input and outcome for any counterexample you tried. Findings must refer to checked units in this slice. Cite the lines you read.
+Use empty arrays for missing findings and unchecked units. In your final message give counts by grade and
+severity and one line per high finding, under 150 words.

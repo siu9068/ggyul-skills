@@ -144,6 +144,14 @@ assert s1 == build.sample_claims(placed, 20, 1) and s1 != build.sample_claims(pl
 assert all(c["evidence"] for c in s1)
 assert len({c["at"].split(".")[1].split("[")[0] for c in s1}) >= 5
 
+# 예제에서 대출 직후의 저장 상태와 최초 상태, 명령의 실행 여부가 일치한다
+saved = next(x["payload"] for x in BASE["flows"]["items"][0]["steps"]
+             if isinstance(x.get("payload"), dict) and "status" in x["payload"])
+assert saved["status"] == BASE["states"]["items"][0]["initial"]
+assert all(c["status"] == "unverified" for c in BASE["runbook"]["local"] if "pnpm dev" in c["cmd"])
+assert all(a.get("roles") or a.get("access") for a in BASE["api"]["items"])
+assert all(x.get("roles") or x.get("public") for x in BASE["screens"]["items"])
+
 # 페이지가 build.py의 배치를 그대로 그리는지 Chrome으로 확인한다
 chrome = build.find_chrome()
 if chrome:
@@ -162,7 +170,57 @@ if chrome:
             got = sorted((label, int(r), int(c)) for r, c, label in
                          re.findall(r'class="fc[^"]*"[^>]*style="grid-row: ?(\d+); ?grid-column: ?(\d+);?"[^>]*><b>([^<]*)</b>', dom))
             assert got == want, (tab, got, want)
-    assert len(placed["process"]["items"][1]["_view"]["nodes"]) == 8  # e5 상자가 화면에 셋
+        assert len(placed["process"]["items"][1]["_view"]["nodes"]) == 8  # e5 상자가 화면에 셋
+        # 내용을 펼치기 전에 추정 표시를 보며, 누락된 접근 권한은 미확인으로 읽는다.
+        d = copy.deepcopy(BASE)
+        d["unknowns"] = []
+        d["api"]["items"][0].pop("access")
+        d["api"]["items"][0]["path"] = "/api/v1/books"
+        d["api"]["items"][1]["path"] = "/v2/loans"
+        d["screens"]["items"][0].pop("public")
+        del d["roles"]["actions"][0]["allow"]["EMPLOYEE"]
+        d["flows"]["items"][0]["steps"][-1]["inferred"] = True
+        d["process"]["items"][0]["nodes"][1]["inferred"] = True
+        d["states"]["items"][0]["transitions"][0]["inferred"] = True
+        open(p, "w", encoding="utf-8").write(page(d)[0])
+        dom = build.chrome(["--dump-dom", "file://" + p]).stdout
+        def section(name):
+            return dom.split('id="' + name + '"', 1)[1].split("</section>", 1)[0]
+        assert "조사와 검증" in section("unknowns") and "개수를 센 방법" in section("unknowns")
+        assert "<td>미확인</td>" in section("api")
+        assert re.findall(r'<tr class="grp"><td colspan="4">([^<]+)', section("api")) == ["books", "loans"]
+        assert ">미확인</span>" in section("screens")
+        assert 'aria-label="미확인"' in section("roles")
+        assert re.search(r'class="arr [^"]*guess reply"[^>]*><span>[^<]*<[^>]*b-guess[^>]*>추정', section("flows"))
+        assert re.search(r'class="fc decision is-guess"[^>]*><b>[^<]*</b><span class="b b-guess">추정', section("process"))
+        assert 'class="edge guess' in section("states") and '추정' in section("states").split("</svg>", 1)[0]
+        assert '<i class="codes">401</i>' in section("process")
+        # 원본 정답이 모두 두 번째여도 보기 수별로 정답 위치가 고르게 분산되고 재시도 때도 채점과 해설이 맞는다.
+        probe = """<script>
+        const items = JSON.parse(document.getElementById('atlas-data').textContent).quiz.items;
+        const quiz = document.querySelector('.quiz');
+        for (const wrong of [false, true]) {
+          const counts = {};
+          for (const q of items) {
+            const buttons = [...quiz.querySelectorAll('.choice')];
+            const right = buttons.findIndex(b => b.textContent === q.choices[q.answer]);
+            (counts[buttons.length] ??= Array(buttons.length).fill(0))[right]++;
+            buttons[wrong ? (right + 1) % buttons.length : right].click();
+            if (!buttons[right].classList.contains('right') || quiz.querySelector('.why').textContent.trim() !== q.why) throw Error();
+            quiz.querySelector('.ctl button').click();
+          }
+          if (Object.values(counts).some(a => Math.max(...a) - Math.min(...a) > 1)) throw Error();
+          if (!quiz.querySelector('.score').textContent.startsWith((wrong ? 0 : items.length) + ' / ')) throw Error();
+          quiz.querySelector('.ctl button').click();
+        }
+        document.body.dataset.quiz = 'ok';
+        </script>"""
+        for sizes in ([3], [3] * 12, [3, 4] * 5):
+            d["quiz"]["items"] = [dict(q=f"문제{i}", choices=list("가나다라"[:n]), answer=1, why=f"해설{i}")
+                                   for i, n in enumerate(sizes)]
+            open(p, "w", encoding="utf-8").write(page(d)[0].replace("</body>", probe + "</body>"))
+            dom = build.chrome(["--dump-dom", "file://" + p + "?only=quiz"]).stdout
+            assert 'data-quiz="ok"' in dom, sizes
     print("render ok")
 else:
     print("render check skipped: no Chrome")
