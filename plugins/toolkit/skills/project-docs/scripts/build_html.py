@@ -49,9 +49,11 @@ section.pd-board{width:1280px;max-width:100%;margin:40px auto;background:white;s
 .pd-meta h2{font-size:16px!important;margin:16px 0 6px!important}
 .pd-board :is(main,.pd-meta)>table{font-size:14px!important;line-height:1.55!important;
  width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.pd-board :is(main:not([data-screen]),.pd-meta)>table{table-layout:auto!important;margin-bottom:16px}
+.pd-board :is(main:not([data-screen]),.pd-meta)>table>:is(thead,tbody,tfoot)>tr>:is(td,th){min-width:5em}
 .pd-board :is(main,.pd-meta)>table>:is(thead,tbody)>tr>:is(td,th){
  padding:9px 12px!important;border:1px solid #d4dee5!important;vertical-align:top;word-break:keep-all}
-.pd-board :is(main,.pd-meta)>table>thead>tr>th{background:#eaf0f4!important;color:#274059;text-align:left}
+.pd-board :is(main,.pd-meta)>table>:is(thead,tbody)>tr>th{background:#eaf0f4!important;color:#274059;text-align:left}
 .pd-board main>table>tbody>tr:hover{background:#f1f8fa}
 .pd-board main>table a,.pd-meta a{color:#145c71;text-decoration-color:#87abb7}
 .pd-board main>pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f0f5f8;
@@ -63,6 +65,9 @@ section.pd-board{width:1280px;max-width:100%;margin:40px auto;background:white;s
  .pd-board main>table{min-width:560px}
  .pd-board main>svg{min-width:760px}
  .pd-index{gap:12px;padding:0 12px}
+}
+@media screen and (max-width:1279px){
+ .pd-board main:not([data-screen])>table:has(> :is(thead,tbody)>tr>:nth-child(5)){min-width:960px}
 }
 @media(max-width:680px){.pd-index{flex-wrap:wrap;gap:0 16px;padding-top:10px}
  .pd-index summary{max-width:70vw}.pd-sections{width:100%}.pd-sections:empty{display:none}

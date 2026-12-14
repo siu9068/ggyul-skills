@@ -19,13 +19,14 @@ class BoardToolsTest(unittest.TestCase):
         return subprocess.check_output([sys.executable, "-B", tool, *args], text=True)
 
     def test_render(self):
-        fragment = ('<h1>예약</h1><table><tr><th>조건</th><td id="FN-001"></td>'
+        fragment = ('<h1>예약</h1><h2>신청 조건</h2><table><tr><th>조건</th><td id="FN-001"></td>'
                     '<td style="color:red">거절</td></tr></table>')
         self.board.write_text(fragment)
         html = self.run_tool("render", self.board)
         self.assertIn('<script src="./support.js"></script>', html)
         self.assertIn("data-dc-script", html)
         self.assertIn('<h1 style="font-size:24px;', html)
+        self.assertIn('<h2 style="font-size:18px;margin:28px 0 10px">신청 조건</h2>', html)
         self.assertIn('<table style="border-collapse:collapse;', html)
         self.assertIn('<th style="border:', html)
         self.assertIn('<td id="FN-001" style="border:', html)

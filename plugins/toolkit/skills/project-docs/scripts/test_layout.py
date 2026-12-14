@@ -2,11 +2,13 @@
 import contextlib
 import io
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import board_tools
 import build_html
 import measure_heights
 
@@ -39,6 +41,29 @@ class LayoutTest(unittest.TestCase):
         self.assertIn('href="#artboard-b">2. 오류</a>', page)
         self.assertEqual(page.count(".test{color:red}"), 1)
         self.assertNotIn("<script", page)
+
+    @unittest.skipUnless(os.getenv("PROJECT_DOCS_BROWSER") == "1", "ego-browser 실측은 PROJECT_DOCS_BROWSER=1")
+    def test_korean_table_wrapping(self):
+        table = ('<table><thead><tr><th>상태</th><th>요청 경로</th></tr></thead>'
+                 '<tbody><tr><td><a href="#">처리중</a></td><td><code>/' + 'reservations/' * 24 +
+                 '</code></td></tr></tbody></table>')
+        (self.project / "normal.dc.html").write_text(board_tools.styled("<h1>조회</h1>" + table, render=True))
+        narrow = ('<table style="table-layout:fixed;width:400px;overflow-wrap:anywhere">'
+                  '<colgroup><col style="width:20px"><col></colgroup>')
+        broken = table.replace('<table>', narrow)
+        reader = '<section class="pd-board"><main>' + broken + '</main></section>'
+        (self.project / "reader.dc.html").write_text(build_html.doc("이전 보드", "", reader))
+        (self.project / "header.dc.html").write_text('<main>' + broken + '</main>')
+        (self.project / "link.dc.html").write_text('<main>' + broken.replace("상태", "값") + '</main>')
+        (self.project / "screen.dc.html").write_text('<main><div data-screen="SCR-001">' + broken + '</div></main>')
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            result = measure_heights.main(["--out", str(self.out)])
+        self.assertEqual(result, 1, buf.getvalue())
+        self.assertEqual(sorted(buf.getvalue().splitlines()), [
+            "LAYOUT FAIL header.dc.html 한글 한 글자 줄바꿈 TH 상태",
+            "LAYOUT FAIL link.dc.html 한글 한 글자 줄바꿈 TD 처리중",
+        ])
 
     def test_diagram_geometry(self):
         frame = [0, 0, 200, 100]

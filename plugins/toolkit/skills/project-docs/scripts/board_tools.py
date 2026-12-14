@@ -9,7 +9,7 @@ import docs_state as ds
 
 
 SKELETON = (Path(__file__).resolve().parents[1] / "references/board-skeleton.dc.html").read_text(encoding="utf-8")
-STYLES = dict(re.findall(r'<(h1|table|th|td) (style="[^"]*")', SKELETON))
+STYLES = dict(re.findall(r'<(h1|h2|table|th|td) (style="[^"]*")', SKELETON))
 DECORATION = re.compile(r"(?:border[\w-]*|padding[\w-]*|margin[\w-]*|text-align|vertical-align|"
                         r"background(?:-color)?|font-(?:size|weight)|line-height|width)\s*:", re.I)
 PRESERVE = re.compile(r"url\s*\(|(?:font-size|width|line-height)\s*:\s*0", re.I)

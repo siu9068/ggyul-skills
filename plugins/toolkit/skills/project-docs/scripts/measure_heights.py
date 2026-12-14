@@ -8,7 +8,7 @@
 Design 캔버스는 보드 높이를 자동으로 맞추지 않는다. h가 내용보다 작으면 잘리고 크면 여백이 남는다.
 ego-browser가 있어야 한다. 없으면 MEASURE SKIPPED로 끝나고 아무것도 바꾸지 않는다.
 보드마다 <!doctype html> 표준 모드 문서로 그린 뒤, body 바로 아래 요소들의 아래 끝 중 가장 큰 값에 pad를 더한다.
-SVG 글자 가림, 노드의 겹침과 잘림, 직각 연결선의 교차와 관통, 표나 본문이 가로 폭을 넘는 문제는 LAYOUT FAIL과 함께 보드별로 알린다.
+SVG 글자 가림, 노드의 겹침과 잘림, 직각 연결선의 교차와 관통, 가로 넘침과 표의 한글 한 글자 줄바꿈은 LAYOUT FAIL과 함께 보드별로 알린다.
 """
 import argparse, json, os, re, shutil, subprocess, sys, tempfile
 
@@ -35,6 +35,22 @@ for (const [f, html] of Object.entries(boards)) {
     for (const el of document.querySelectorAll("main,th,td")) {
       if (el.clientWidth && el.scrollWidth > el.clientWidth + 2)
         return {height, issue: "가로 넘침 " + el.tagName + " " + el.innerText.slice(0, 36)};
+      if (!el.clientWidth || !el.matches("main > table > * > tr > :is(th,td)") || el.closest("[data-screen]")) continue;
+      const css = getComputedStyle(el);
+      const width = el.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+      if (width > 2.2 * parseFloat(css.fontSize)) continue;
+      // 행 높이는 옆 칸과 병합에도 영향을 받으므로 실제 한글이 그려진 줄 수를 센다.
+      const nodes = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      while (nodes.nextNode()) {
+        const node = nodes.currentNode;
+        for (const match of node.data.matchAll(/[가-힣]{2,}/g)) {
+          range.setStart(node, match.index);
+          range.setEnd(node, match.index + match[0].length);
+          if (range.getClientRects().length === match[0].length)
+            return {height, issue: "한글 한 글자 줄바꿈 " + el.tagName + " " + el.innerText.slice(0, 36)};
+        }
+      }
     }
     const diagrams = [];
     for (const svg of document.querySelectorAll("svg")) {
