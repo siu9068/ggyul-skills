@@ -1,16 +1,7 @@
 #!/usr/bin/env python3
-"""Validate an atlas.json, build the single-file onboarding HTML, and render-check it.
+"""Atlas domain checks and layout. Use atlas.py for the Markdown pipeline."""
+import json, os, re, subprocess
 
-Usage:
-  python3 build.py ATLAS.json --repo REPO_DIR --out onboarding.html [--shots DIR]
-
-Exit 0: HTML written (warnings may be printed). Exit 1: errors, nothing written.
-Python 3.9+, no dependencies. Chrome is optional: without it the render check is skipped and said so.
-"""
-import argparse, json, os, re, shutil, subprocess, sys, tempfile
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-TEMPLATE = os.path.join(HERE, "..", "assets", "atlas.html")
 SECTIONS = ["purpose", "system", "process", "flows", "screens", "roles", "data", "states", "api", "pitfalls", "codemap", "runbook", "glossary", "quiz"]
 NEEDS_KEY = ["purpose", "system", "process", "flows", "screens", "roles", "data", "states", "codemap", "runbook"]
 SECRET = re.compile(r"(AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY|\bsk-[A-Za-z0-9_-]{20,}|\bgh[pousr]_[A-Za-z0-9]{30,}|\bxox[baprs]-[A-Za-z0-9-]{20,}|\beyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.)")
@@ -31,10 +22,10 @@ def on(d, name):
 
 
 def check_evidence(where, o, repo):
-    """A claim is either backed by a file that exists or marked as a guess. Nothing in between."""
+    """Check repository-relative paths and line bounds."""
     evs = o.get("evidence") or []
-    if not evs and not o.get("inferred"):
-        E(f"{where}: needs `evidence` (a repo path) or `inferred: true`")
+    if not evs:
+        E(f"{where}: needs evidence from the repository")
     if not isinstance(evs, list) or not all(isinstance(e, str) for e in evs):
         E(f"{where}: evidence must be a list of paths")
         return
@@ -64,6 +55,11 @@ def too_long(where, text, limit, wide=False):
         W(f"{where}: {n} {unit}, limit {limit}; move detail into a longer field such as desc, detail or note")
 
 
+def check_width(g, at, where):
+    if g.get("dir") == "TD" and any(c >= TD_LANES for _, c in at.values()):
+        E(f"{where}: too many lanes side by side, split the flow into smaller charts")
+
+
 def check_chart(where, g, repo):
     """A flowchart: boxes and arrows. Decisions branch, every arrow joins two boxes, the chart stays small enough to follow."""
     nodes = g.get("nodes") or []
@@ -71,12 +67,8 @@ def check_chart(where, g, repo):
     if len(nodes) < 3: E(f"{where}: a flowchart needs 3+ nodes")
     if len(set(ids)) != len(ids): E(f"{where}: duplicate node ids")
     if g.get("dir", "LR") not in ("LR", "TD"): E(f"{where}: dir must be LR or TD")
-    at = chart_layout(g)
-    depth = max((r for r, _ in at.values()), default=0) + 1
-    width = max((c for _, c in at.values()), default=0) + 1
-    if g.get("dir", "LR") == "LR" and depth > 6: W(f"{where}: {depth} columns left to right; past 6 the chart is wider than the page. Set dir: \"TD\"")
-    if g.get("dir") == "TD" and width > TD_LANES:
-        E(f"{where}: {width} lanes side by side; past {TD_LANES} the chart scrolls sideways. Split it: one chart per entry, or the exception path into a chart with `parent`")
+    if "dir" in g:  # Legacy charts specify an orientation.
+        check_width(g, chart_layout(g), where)
     if len(nodes) > 20: E(f"{where}: {len(nodes)} boxes; nobody follows that many. Split into a main path and an exception path chart (`parent`) instead of dropping boxes")
     elif len(nodes) > 14: W(f"{where}: {len(nodes)} boxes; split into two charts (main path and exception path) instead of dropping boxes")
     seen = set()
@@ -264,7 +256,9 @@ def check_identifiers(d, repo):
     left = set(toks)
     for rel in files:
         full = os.path.join(repo, rel)
-        if not rel or not os.path.isfile(full) or os.path.getsize(full) > 2_000_000: continue
+        if (not rel or rel.startswith("docs/") or rel.endswith(".md") or os.path.islink(full)
+                or os.path.basename(rel).startswith(".env")): continue
+        if not os.path.isfile(full) or os.path.getsize(full) > 2_000_000: continue
         try:
             with open(full, encoding="utf-8", errors="ignore") as fh: text = fh.read()
         except OSError: continue
@@ -393,6 +387,9 @@ def place(d):
     gate = (on(d, "roles") or {}).get("gate")
     for g in ((on(d, "process") or {}).get("items") or []) + ([gate] if gate else []):
         at = chart_layout(g)
+        if "dir" not in g and any(r >= 6 for r, _ in at.values()):
+            g["dir"] = "TD"
+            check_width(g, at, g.get("id", "gate"))
         nodes, edges = chart_view(g)
         # [drawn id, the box it repeats, step, lane]: the drawer content stays in `nodes`, once
         g["_view"] = {"nodes": [[n.get("id"), n.get("_of", n.get("id"))] + at[n.get("id")] for n in nodes], "edges": edges}
@@ -427,7 +424,7 @@ def check_parens(d):
                     walk(v, f"{where}.{kk}", "allow" if k == "allow" else kk)  # a role's condition counts as a label
         elif isinstance(x, list):
             for i, v in enumerate(x): walk(v, f"{where}[{i}]", k)
-        elif isinstance(x, str) and re.search(r"[(（]", re.sub(r"`[^`]*`", "", x)):
+        elif isinstance(x, str) and re.search(r"[(（]", re.sub(r"`[^`]*`|[\w.]+\(\)", "", x)):
             if k in SHORT or k == "points": short.append(where)
             elif k in PROSE: prose.append(where)
     walk(d, "atlas")
@@ -435,7 +432,7 @@ def check_parens(d):
     if len(prose) > 6: W(f"{len(prose)} descriptions carry parenthetical asides, e.g. {', '.join(prose[:5])}. Rewrite each as its own short sentence, or cut it")
 
 
-def check_coverage(d, repo):
+def check_coverage(d, repo, *, strict=False):
     """Compare independent survey identities with displayed rows and explicit omissions."""
     cov = d.get("coverage")
     if not isinstance(cov, dict) or not isinstance(cov.get("found"), dict):
@@ -443,7 +440,7 @@ def check_coverage(d, repo):
         return
     found = cov["found"]
     if not isinstance(cov.get("how"), str) or not cov["how"].strip():
-        (E if FINAL else W)("coverage.how: say how you searched the repository")
+        (E if strict else W)("coverage.how: say how you searched the repository")
 
     def rows(section, key="items"):
         return (on(d, section) or {}).get(key, [])
@@ -468,10 +465,10 @@ def check_coverage(d, repo):
         "mechanisms": mechanisms,
     }
     for kind in found.keys() - actual.keys(): E(f"coverage.found: unknown kind {kind!r}")
-    omitted = {kind: [] for kind in actual}
+    omitted = {kind: [] for kind in (*actual, "env", "columns")}
     for o in cov.get("omitted", []):
         k = o.get("kind")
-        if k not in actual or not all(isinstance(o.get(f), str) and o[f].strip() for f in ("what", "why")):
+        if k not in omitted or not all(isinstance(o.get(f), str) and o[f].strip() for f in ("what", "why")):
             E("coverage.omitted items need a known kind, the exact identity in what, and why")
             continue
         if o.get("count", 1) != 1 and isinstance(found.get(k), list):
@@ -481,12 +478,12 @@ def check_coverage(d, repo):
     for kind, displayed in actual.items():
         expected = found.get(kind)
         where = f"coverage.found.{kind}"
-        if not FINAL and kind != "mechanisms":
+        if not strict and kind != "mechanisms":
             if kind not in found: continue
             if type(expected) is int and expected >= 0:  # legacy drafts
                 if len(displayed) + sum(o.get("count", 1) for o in omitted[kind]) < expected:
                     E(f"{where}: survey found {expected}, only {len(displayed)} shown")
-                W(f"{where}: replace the count with the surveyed identities before --final")
+                W(f"{where}: replace the count with the surveyed identities before confirmation")
                 continue
         if not isinstance(expected, list):
             E(f"{where}: list the surveyed identities, [] if none")
@@ -505,7 +502,7 @@ def check_coverage(d, repo):
         if extra: E(f"{where}: {len(extra)} absent from the survey: {sorted(extra)[:8]}")
 
 
-def validate(d, repo):
+def validate(d, repo, *, strict=False):
     m = d.get("meta") or {}
     for k in ("project", "oneLiner"):
         if not m.get(k):
@@ -515,7 +512,7 @@ def validate(d, repo):
     for name in SECTIONS:
         x = d.get(name)
         if not isinstance(x, dict):
-            E(f"`{name}` is missing: fill it, or write {{\"skip\": \"why this project has none\"}}")
+            E(f"`{name}` is missing: supply content or a skip reason")
         elif "skip" in x and len(str(x["skip"])) < 10:
             E(f"{name}.skip: give a real reason (10+ chars)")
     for name in NEEDS_KEY:
@@ -597,7 +594,7 @@ def validate(d, repo):
             col = {ln: i for i, ln in enumerate(lanes)}
             lane_of = {n.get("id"): col.get(n.get("lane"), 0) for n in x.get("nodes", [])}
             far = sum(1 for e in x.get("edges", []) if abs(lane_of.get(e.get("from"), 0) - lane_of.get(e.get("to"), 0)) > 1)
-            if far >= 3: W(f"system: {far} edges skip over a lane in one left-to-right row; each is routed around the lane between and they bunch up. Set system.grid to put the lanes on two rows so connected lanes sit side by side or one above the other")
+            if far >= 3: W(f"system: {far} edges skip over a lane in one left-to-right row; each is routed around the lane between and they bunch up. Check whether connected components belong in the same subsystem")
         for ln in lanes:
             k = sum(1 for n in x.get("nodes", []) if n.get("lane") == ln)
             if k > 4: W(f"system: lane {ln!r} has {k} nodes; past 4 the lines between lanes get hard to follow. Fold some into one node or move them to a neighbouring lane")
@@ -654,11 +651,11 @@ def validate(d, repo):
                 tables[tb.get("name")] = {col.get("name") for col in tb.get("columns", [])}
                 if not tb.get("label") or not tb.get("desc"): E(f"{w}: label (plain-language name) and desc are required")
                 if not tb.get("columns"): E(f"{w}: columns are required")
-                if not tb.get("sample"): W(f"{w}: add `sample`, one realistic row")
+                if not strict and not tb.get("sample"): W(f"{w}: add `sample`, one realistic row")
                 check_sample(w, tb)
                 check_evidence(w, tb, repo)
                 for col in tb.get("columns", []):
-                    if not col.get("desc"): E(f"{w}.{col.get('name')}: desc is required. If the name is cryptic, guess from how the code uses it and set inferred: true")
+                    if not col.get("desc"): E(f"{w}.{col.get('name')}: desc is required. Describe only what the code shows.")
                     if col.get("evidence"): check_evidence(f"{w}.{col.get('name')}", col, repo)
         shown["tables"] = len(tables)
         for c in x.get("clusters", []):
@@ -667,12 +664,12 @@ def validate(d, repo):
                     fk = col.get("fk")
                     if fk:
                         rt, _, rc = fk.partition(".")
-                        if rt not in tables: W(f"data {tb['name']}.{col['name']}: fk target table {rt!r} is not in the atlas")
+                        if rt not in tables: (E if strict else W)(f"data {tb['name']}.{col['name']}: fk target table {rt!r} is not in the atlas")
                         elif rc and rc not in tables[rt]: E(f"data {tb['name']}.{col['name']}: fk target column {fk!r} does not exist")
         for r in x.get("relations", []):
             for side in ("from", "to"):
                 if r.get(side) not in tables: E(f"data.relations {r.get('from')}>{r.get('to')}: unknown table {r.get(side)!r}")
-            if not r.get("kind"): E(f"data.relations {r.get('from')}>{r.get('to')}: kind (1:N, N:1, 1:1, N:M) is required")
+            if r.get("kind") not in ("1:N", "N:1", "1:1", "N:M"): E(f"data.relations {r.get('from')}>{r.get('to')}: kind (1:N, N:1, 1:1, N:M) is required")
             if r.get("evidence"): check_evidence(f"data.relations {r.get('from')}>{r.get('to')}", r, repo)
 
     x = on(d, "states")
@@ -710,11 +707,16 @@ def validate(d, repo):
 
     x = on(d, "codemap")
     if x:
+        def in_repo(path):
+            root = os.path.realpath(repo)
+            full = os.path.realpath(os.path.join(root, path))
+            return not os.path.isabs(path) and os.path.commonpath([root, full]) == root and os.path.exists(full)
+
         for f in x.get("tree", []):
-            if not f.get("path") or not os.path.exists(os.path.join(repo, f["path"])): E(f"codemap.tree: path not in repo: {f.get('path')!r}")
+            if not f.get("path") or not in_repo(f["path"]): E(f"codemap.tree: path not in repo: {f.get('path')!r}")
         for tk in x.get("tasks", []):
             for p in tk.get("open", []):
-                if not p or not os.path.exists(os.path.join(repo, p)): E(f"codemap.tasks {tk.get('want')!r}: path not in repo: {p!r}")
+                if not p or not in_repo(p): E(f"codemap.tasks {tk.get('want')!r}: path not in repo: {p!r}")
 
     x = on(d, "pitfalls")
     if x:
@@ -764,7 +766,7 @@ def validate(d, repo):
         if tk.get("section") and tk["section"] not in set(SECTIONS) | {e.get("id") for e in d.get("extra", [])}:
             E(f"takeaways[{i}]: unknown section {tk['section']!r}")
 
-    check_coverage(d, repo)
+    check_coverage(d, repo, strict=strict)
 
     raw = json.dumps(d, ensure_ascii=False)
     hit = SECRET.search(raw)
@@ -779,32 +781,10 @@ def validate(d, repo):
             if o.get("inferred") is True: g += 1
             elif o.get("evidence"): c += 1
             stack.extend(o.values())
-    if g + c and g / (g + c) > 0.5: W(f"{g} of {g + c} marked items are guesses. Read more code before guessing this much")
+    if g: E("omit inferred claims before confirmation")
     check_parens(d)
     check_identifiers(d, repo)
-    check_audit(d, repo)
     return shown, g, c
-
-
-FINAL = False  # set by --final: the page may only be written once every unit has passed the audit
-
-
-def check_audit(d, repo):
-    """The full audit (references/audit.md) passes units, not pages: each unit's content is hashed when an
-    independent reader passes it, and an edit afterwards makes it stale. A unit nobody passed at its current
-    content may hold a wrong claim, so a final build refuses while one is left."""
-    import audit
-    us = audit.units(d)
-    led = audit.ledger(d)
-    if led and not audit.source_matches(d, repo):
-        (E if FINAL else W)("audit source changed or missing. Run audit.py slice again against the current repo")
-        led = {}
-    left = [u["uid"] for u in us if led.get(u["uid"]) != u["hash"]]
-    if not left: return
-    changed = [x for x in left if x in led]
-    msg = (f"{len(left)} of {len(us)} units have not passed the full audit at their current content "
-           f"({len(changed)} changed since they passed), e.g. {left[:4]}. Run scripts/audit.py slice and the rounds in references/audit.md")
-    (E if FINAL else W)(msg)
 
 
 def sample_claims(d, n, seed):
@@ -831,21 +811,6 @@ def sample_claims(d, n, seed):
     return out
 
 
-def find_chrome():
-    cands = [os.environ.get("CHROME"), "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-             "/Applications/Chromium.app/Contents/MacOS/Chromium", "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-             r"C:\Program Files\Google\Chrome\Application\chrome.exe", r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-             shutil.which("google-chrome"), shutil.which("google-chrome-stable"), shutil.which("chromium"), shutil.which("chromium-browser")]
-    return next((c for c in cands if c and os.path.exists(c)), None)
-
-
-def chrome(args, timeout=60):
-    with tempfile.TemporaryDirectory() as prof:
-        return subprocess.run([find_chrome(), "--headless=new", "--disable-gpu", "--no-first-run", "--hide-scrollbars",
-                               f"--user-data-dir={prof}", "--virtual-time-budget=4000"] + args,
-                              capture_output=True, text=True, timeout=timeout)
-
-
 def shot_plan(sections, tabs, selected):
     """Keep the full build's numbering when recapturing a few sections."""
     if not selected or "top" in selected:
@@ -856,91 +821,3 @@ def shot_plan(sections, tabs, selected):
         for t in range(count):
             suffix = f"-tab{t + 1}" if count > 1 else ""
             yield f"{i:02d}-{sid}{suffix}.png", f"only={sid}&tab={t}"
-
-
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("atlas")
-    ap.add_argument("--repo", required=True, help="repo root; evidence paths are checked against it")
-    ap.add_argument("--out", required=True, help="output .html")
-    ap.add_argument("--shots", help="directory for one PNG per section (needs Chrome)")
-    ap.add_argument("--sections", nargs="+", help="with --shots, only capture these section ids, e.g. top process states")
-    ap.add_argument("--sample", type=int, metavar="N", help="also write about N confirmed claims, drawn at random, to ATLAS.sample.json (beside the atlas, outside the repo) for the spot check")
-    ap.add_argument("--seed", type=int, default=0, help="seed for --sample; change it for a second round")
-    ap.add_argument("--final", action="store_true", help="refuse to write the page unless every unit has passed the full audit at its current content")
-    a = ap.parse_args()
-    if a.sections and not a.shots: ap.error("--sections requires --shots")
-    global FINAL
-    FINAL = a.final
-
-    try:
-        with open(a.atlas, encoding="utf-8") as f:
-            d = json.load(f)
-    except (OSError, ValueError) as ex:
-        print(f"ERROR cannot read {a.atlas}: {ex}"); return 1
-    d = unplaced(d)
-    try:
-        shown, g, c = validate(d, a.repo)
-    except (AttributeError, TypeError, KeyError) as ex:
-        E(f"wrong shape somewhere (expected the structure in references/schema.md): {ex!r}")
-        shown, g, c = {}, 0, 0
-    for w in warns: print("WARN ", w)
-    for e in errors: print("ERROR", e)
-    if errors:
-        print(f"\n{len(errors)} errors, {len(warns)} warnings. Nothing written. Fix the atlas and run again."); return 1
-
-    with open(TEMPLATE, encoding="utf-8") as f:
-        html = f.read()
-    place(d)
-    m = d["meta"]
-    esc = lambda s: s.replace("&", "&amp;").replace("<", "&lt;")
-    html = (html.replace("__ATLAS_LANG__", m.get("lang", "ko"))
-                .replace("__ATLAS_TITLE__", esc(f"{m['project']} | onboarding"))
-                .replace("__ATLAS_DATA__", json.dumps(d, ensure_ascii=False).replace("<", "\\u003c")))
-    out = os.path.abspath(a.out)
-    os.makedirs(os.path.dirname(out), exist_ok=True)
-    with open(out, "w", encoding="utf-8") as f:
-        f.write(html)
-    print(f"\nwrote {out} ({os.path.getsize(out) // 1024} KB)")
-    if a.sample:
-        picked = sample_claims(d, a.sample, a.seed)
-        spot = os.path.splitext(os.path.abspath(a.atlas))[0] + ".sample.json"
-        with open(spot, "w", encoding="utf-8") as f:
-            json.dump(picked, f, ensure_ascii=False, indent=1)
-        print(f"sample: {len(picked)} confirmed claims in {spot} (seed {a.seed}); spot checks do not count towards the full audit")
-    print("shown: " + ", ".join(f"{k}={v}" for k, v in shown.items()) + f" | evidenced non-inferred items={c} inferred={g} | warnings={len(warns)}")
-
-    if not find_chrome():
-        print("RENDER CHECK SKIPPED: Chrome not found (set CHROME=/path). Open the file and click through it by hand."); return 0
-    r = chrome(["--dump-dom", "file://" + out])
-    state = re.search(r'data-atlas="([^"]*)"', r.stdout)
-    if not state or state.group(1) != "ok":
-        print("ERROR render failed in Chrome:", state.group(1) if state else (r.stderr.strip()[-300:] or "no data-atlas marker")); return 1
-    sections = re.search(r'data-sections="([^"]*)"', r.stdout).group(1).split(",")
-    print(f"render ok: {len(sections)} sections: {' '.join(sections)}")
-    if a.shots:
-        shots = os.path.abspath(a.shots)
-        os.makedirs(shots, exist_ok=True)
-        tabs = {"process": len((on(d, "process") or {}).get("items", [])), "states": len((on(d, "states") or {}).get("items", [])),
-                "data": len((on(d, "data") or {}).get("clusters", []))}
-        missing = set(a.sections or []) - set(sections) - {"top"}
-        if missing: ap.error(f"unknown or skipped sections: {sorted(missing)}")
-        plan = list(shot_plan(sections, tabs, a.sections))
-        for name, query in plan:
-            url = f"file://{out}?{query}"
-            h = re.search(r'data-h="(\d+)"', chrome(["--window-size=1280,900", "--dump-dom", url]).stdout)
-            height = min(7000, max(500, int(h.group(1)) + 20)) if h else 1700
-            with tempfile.TemporaryDirectory(dir=shots) as stage:
-                dest = os.path.join(stage, name)
-                r = chrome([f"--screenshot={dest}", f"--window-size=1280,{height}", url])
-                if r.returncode or not os.path.isfile(dest):
-                    print("ERROR screenshot failed:", name); return 1
-                os.replace(dest, os.path.join(shots, name))
-        print(f"screenshots: {len(plan)} PNGs in {shots}/ (other files kept)")
-        print("first build: look at each one. After a fix: look at the sections you changed.")
-        print("not captured: drawers, the folded flow map player, quiz after question 1, dark theme, phone width (diagrams scroll sideways there).")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

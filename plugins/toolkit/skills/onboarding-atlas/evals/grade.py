@@ -5,24 +5,16 @@ Keyword hits measure presence only. Check the endpoint inventory separately agai
 Writes grading.json one directory above the page (skill-creator viewer format) and prints the summary.
 --text also dumps what a reader can reach (rendered DOM plus embedded data) for the comprehension test.
 """
-import html as htmlmod, json, os, re, subprocess, sys, tempfile
+import html as htmlmod, json, os, re, sys
+from pathlib import Path
+from browser import dom as rendered_dom
 from collections import Counter
 from html.parser import HTMLParser
-
-CHROME = os.environ.get("CHROME", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
-
-
-def render(path):
-    with tempfile.TemporaryDirectory() as prof:
-        r = subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-first-run", f"--user-data-dir={prof}",
-                            "--virtual-time-budget=5000", "--enable-logging=stderr", "--dump-dom", "file://" + os.path.abspath(path)],
-                           capture_output=True, text=True, timeout=90)
-    return r.stdout, r.stderr
 
 
 def text_of(dom):
     dom = re.sub(r"<style[\s\S]*?</style>", " ", dom)
-    dom = re.sub(r"<script(?![^>]*application/json)[\s\S]*?</script>", " ", dom)  # keep embedded data, drop code
+    dom = re.sub(r"<script[\s\S]*?</script>", " ", dom)
     return re.sub(r"\s+", " ", htmlmod.unescape(re.sub(r"<[^>]+>", " ", dom)))
 
 
@@ -83,8 +75,8 @@ def main():
     page, keyfile = sys.argv[1], sys.argv[2]
     key = json.load(open(keyfile, encoding="utf-8"))
     src = open(page, encoding="utf-8").read()
-    dom, err = render(page)
-    text = text_of(dom)
+    dom, ui = rendered_dom(Path(page).resolve().as_uri(), capture=True)
+    text = ui["text"]
     if "--text" in sys.argv:
         open(sys.argv[sys.argv.index("--text") + 1], "w", encoding="utf-8").write(text)
     out = []
@@ -92,9 +84,7 @@ def main():
 
     local = [u for u in re.findall(r'(?:src|href)="([^"#]+)"', src) if not re.match(r"(https?:)?//|data:|mailto:|#", u) and re.search(r"\.(js|css|png|jpg|svg|json)$", u)]
     check("One self-contained HTML file with no local file dependencies", not local, f"local refs: {local[:5]}")
-    errs = [l for l in err.splitlines() if "Uncaught" in l or "SyntaxError" in l]
-    check("Page renders in Chrome with no uncaught JS errors", len(dom) > 2000 and not errs, f"dom {len(dom)} chars, errors: {errs[:2]}")
-
+    check("Atlas render completed", 'data-atlas="ok"' in dom and 'class="fatal"' not in dom, f"dom {len(dom)} chars")
     total = hit = 0
     for group, pats in key["must"].items():
         missing = [p for p in pats if not re.search(p, text, re.I if group in ("rules", "commands") else 0)]
@@ -102,30 +92,33 @@ def main():
         check(f"Keyword coverage: {len(pats)} {group} patterns", not missing, f"missing: {missing}" if missing else "all present")
     if key.get("endpoints"):
         mismatches = endpoint_errors(dom, key["endpoints"])
+        if 'id="atlas-data"' in dom and Counter(ui["routes"]) != Counter(key["endpoints"]):
+            mismatches.append("rendered API rows differ")
         check("Fixture endpoint methods and full paths", not mismatches, ", ".join(mismatches) or "all present")
-    guesses = len(re.findall(r"추정|추측|inferred|guess", text, re.I))
-    check("Guesses are labelled as guesses (3+ markers)", guesses >= 3, f"{guesses} markers")
-    svgs = dom.count("<svg")
-    check("At least 4 drawn diagrams in the rendered page", svgs >= 4, f"{svgs} svg elements")
-    inter = len(re.findall(r"<button|onclick=|addEventListener\(|<details|<input", dom + src))
-    check("Interactive: 10+ controls or handlers", inter >= 10, f"{inter}")
+    check("No inferred claims in published data", not re.search(r'"inferred"\s*:\s*true', dom), "check semantic accuracy separately")
+    svgs = ui["diagrams"]
+    check("All diagram paths drawn", not ui["missingPaths"], str(ui["missingPaths"]))
+    check("No page overflow", not ui["overflow"], str(ui["overflow"]))
+    check("At least 4 drawn diagrams in the rendered page", svgs >= 4, f"{svgs} diagrams")
+    body = re.sub(r"<script[\s\S]*?</script>|<style[\s\S]*?</style>", " ", dom)
+    inter = len(re.findall(r"<button|<details|<input", body))
+    check("Interactive: 10+ controls", inter >= 10, f"{inter}")
     motion = len(re.findall(r"@keyframes|animateMotion|<animate|requestAnimationFrame|transition:", src))
     check("Motion: animation or transitions present", motion >= 2, f"{motion}")
-    emph = len(re.findall(r"<mark|class=\"[^\"]*(callout|key|highlight|important|핵심)", dom))
+    emph = len(re.findall(r"<mark|class=\"[^\"]*(callout|key|highlight|important|핵심)", body))
     check("Emphasis: must-knows are visually marked (5+)", emph >= 5, f"{emph} marked elements")
-    check("Self-check quiz present", re.search(r"퀴즈|quiz|이해도", text, re.I) and re.search(r"choice|answer|정답|보기", dom, re.I), "")
-    body = re.sub(r"<script[\s\S]*?</script>|<style[\s\S]*?</style>", " ", dom)
+    check("Self-check quiz present", re.search(r"퀴즈|quiz|이해도", text, re.I) and ui["quiz"] > 0, "")
     paras = block_lengths(body)
     walls = [n for n in paras if n > 320]
     check("Low density: no text block over 320 chars", not walls, f"{len(walls)} long blocks, longest {max(paras or [0])}")
-    cites = len(set(re.findall(r"[\w./\[\]-]+\.(?:tsx?|py|ya?ml|toml|json)(?::\d+)?", text)))
-    check("Evidence: 10+ distinct code paths cited", cites >= 10, f"{cites} distinct paths")
+    cites = set(re.findall(r"[\w./\[\]-]+\.[a-zA-Z]+:\d+(?:-\d+)?", text_of(body)))
+    check("Evidence: 10+ distinct line references cited", len(cites) >= 10, f"{len(cites)} references")
 
     loose = re.findall(r"[\w./\[\]-]+\.(?:tsx?|py|ya?ml|toml|json):\d+", text_of(re.sub(r"<details[\s\S]*?</details>", " ", body)))
     check("Folded evidence: line-level code citations sit in collapsed blocks, not in the reading text", len(loose) <= 3, f"{len(loose)} outside <details>: {loose[:3]}")
     hidden = len(re.findall(r"<(?:section|div|article)\b[^>]*(?:\shidden(?:=\"\")?[\s>]|display:\s*none)", body))
     check("One topic per screen: 5+ sections hidden until chosen from the nav", hidden >= 5, f"{hidden} hidden blocks")
-    dec = len(re.findall(r"class=\"[^\"]*\b(?:decision|diamond|rhombus)\b", body)) + body.count("<polygon") + len(re.findall(r'"kind":\s*"decision"', src))  # tabbed charts render one at a time
+    dec = ui["decisions"]
     check("Flowcharts with decision branches drawn (3+ decision shapes)", dec >= 3, f"{dec} decision shapes")
     seqs = len(re.findall(r'class="seq"', body))
     check("Data flows: 1 to 6 sequence diagrams on one screen, readable without clicking", 1 <= seqs <= 6, f"{seqs} sequence diagrams")

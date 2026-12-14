@@ -4,9 +4,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE / "scripts"))
-import build, audit
+import build
+from legacy import audit
 
-base = json.loads((HERE / "assets/example.atlas.json").read_text(encoding="utf-8"))
+base = json.loads((HERE / "evals/legacy/example.atlas.json").read_text(encoding="utf-8"))
 
 
 def validate(d):

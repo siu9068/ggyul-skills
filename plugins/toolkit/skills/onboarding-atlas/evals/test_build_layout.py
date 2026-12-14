@@ -3,13 +3,14 @@
 배치는 build.py가 계산해 데이터에 `_at`으로 넣고 페이지는 그대로 그린다. 예전 페이지는 가로 위치를 CSS dense 자동 배치에
 맡겨, 단계마다 상자가 나열 순서대로 왼쪽부터 채워졌다. 그래서 저장 경로의 결과가 미리보기 단계 밑에 놓이는 식으로 분기가 섞였다.
 """
-import copy, json, os, re, subprocess, sys, tempfile
+import copy, json, os, re, sys, tempfile
+from browser import dom as rendered_dom
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
-import build  # noqa: E402
+import build, templates  # noqa: E402
 
-BASE = json.load(open(os.path.join(HERE, "..", "assets", "example.atlas.json")))
+BASE = json.load(open(os.path.join(HERE, "legacy", "example.atlas.json")))
 
 
 def node(i, kind="step", **k): return dict(id=i, kind=kind, label=i, **k)
@@ -124,9 +125,7 @@ def page(d):
     """build.py main()이 쓰는 그대로 HTML을 만든다(근거 경로 검사는 건너뜀)."""
     d = copy.deepcopy(d)
     build.place(d)
-    html = open(build.TEMPLATE, encoding="utf-8").read()
-    return (html.replace("__ATLAS_LANG__", "ko").replace("__ATLAS_TITLE__", "t")
-                .replace("__ATLAS_DATA__", json.dumps(d, ensure_ascii=False).replace("<", "\\u003c"))), d
+    return templates.render(d), d
 
 
 # 멱등: 같은 atlas는 같은 바이트, 배치를 넣은 데이터를 다시 빌드해도 같은 바이트
@@ -153,8 +152,7 @@ assert all(a.get("roles") or a.get("access") for a in BASE["api"]["items"])
 assert all(x.get("roles") or x.get("public") for x in BASE["screens"]["items"])
 
 # 페이지가 build.py의 배치를 그대로 그리는지 Chrome으로 확인한다
-chrome = build.find_chrome()
-if chrome:
+if os.environ.get("ATLAS_SPACE"):
     d = copy.deepcopy(BASE)
     d["process"]["items"][:0] = [dict(copy.deepcopy(fixed), id="two", title="두 갈래", evidence=["x:1"]),
                                  dict(copy.deepcopy(HUB), id="hub", title="공유 종료", evidence=["x:1"])]
@@ -163,7 +161,7 @@ if chrome:
         p = os.path.join(tmp, "p.html")
         open(p, "w", encoding="utf-8").write(html)
         for tab in (0, 1):
-            dom = build.chrome(["--dump-dom", "file://" + p + f"?only=process&tab={tab}"]).stdout
+            dom = rendered_dom("file://" + p + f"?only=process&tab={tab}")
             g = placed["process"]["items"][tab]
             lab = {n["id"]: n["label"] for n in g["nodes"]}
             want = sorted((lab[of], r + 1, c + 1) for _, of, r, c in g["_view"]["nodes"])
@@ -183,7 +181,7 @@ if chrome:
         d["process"]["items"][0]["nodes"][1]["inferred"] = True
         d["states"]["items"][0]["transitions"][0]["inferred"] = True
         open(p, "w", encoding="utf-8").write(page(d)[0])
-        dom = build.chrome(["--dump-dom", "file://" + p]).stdout
+        dom = rendered_dom("file://" + p)
         def section(name):
             return dom.split('id="' + name + '"', 1)[1].split("</section>", 1)[0]
         assert "조사와 검증" in section("unknowns") and "개수를 센 방법" in section("unknowns")
@@ -219,9 +217,9 @@ if chrome:
             d["quiz"]["items"] = [dict(q=f"문제{i}", choices=list("가나다라"[:n]), answer=1, why=f"해설{i}")
                                    for i, n in enumerate(sizes)]
             open(p, "w", encoding="utf-8").write(page(d)[0].replace("</body>", probe + "</body>"))
-            dom = build.chrome(["--dump-dom", "file://" + p + "?only=quiz"]).stdout
+            dom = rendered_dom("file://" + p + "?only=quiz")
             assert 'data-quiz="ok"' in dom, sizes
     print("render ok")
 else:
-    print("render check skipped: no Chrome")
+    print("render check skipped: set ATLAS_SPACE to the current ego-browser space id")
 print("ok")

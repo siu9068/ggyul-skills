@@ -5,18 +5,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
 import build  # noqa: E402
 
-BASE = json.load(open(os.path.join(HERE, "..", "assets", "example.atlas.json")))
+BASE = json.load(open(os.path.join(HERE, "legacy", "example.atlas.json")))
 
 
 def coverage_errors(mutate, final=False):
     d = copy.deepcopy(BASE)
     mutate(d)
     build.errors.clear(); build.warns.clear()
-    build.FINAL = final
-    try:
-        build.validate(d, "/nonexistent")
-    finally:
-        build.FINAL = False
+    build.validate(d, "/nonexistent", strict=final)
     return [e for e in build.errors if "coverage" in e or "extra" in e]
 
 

@@ -1,78 +1,21 @@
-# Full audit
+# Markdown 독립 검토
 
-Have an independent reader check every unit once against the code. Resolve blocking findings and
-recheck edited units. A clean pass can still miss facts, so preserve evidence and uncertainty.
+`check`가 작성한 검토표와 초안, 해당 코드베이스를 작성자와 다른 검토자에게 준다. 큰 프로젝트에서는 도메인별로 나눈다. 서로 같은 표를 덮어쓰지 않도록 검토 결과를 받아 한 사람이 합친다. 별도 JSON이나 HTML은 만들지 않는다.
 
-## Units and the ledger
+| 열 | 기록 방법 |
+|---|---|
+| section, digest | 스크립트가 생성한 값을 유지한다 |
+| verdict | 미검토는 pending, 오류나 미완료는 block, 모든 주장을 대조했을 때만 pass |
+| reviewer | 실제 검토자 이름이나 에이전트 식별자 |
+| checked | 확인한 파일과 조건, 실제 실행 결과 또는 차단 이유. 셀 안에는 세로줄을 쓰지 않는다 |
 
-The ledger stores a hash for each checked unit, including the survey identities, method and omissions.
-Layout and audit records stay outside unit hashes. Changing a claim makes its unit due again.
+한 행의 범위는 해당 섹션의 모든 하위 항목이다. 표본만 확인한 섹션은 통과시키지 않는다. 검토 내용은 원문을 복사하지 말고 판단에 필요한 근거와 경계를 짧게 남긴다.
 
-`slice` fingerprints the survey commit and repository files. With Git, this covers tracked files and
-non-ignored local edits and additions. Outside Git, it reads the tree except dependency and cache
-directories listed in `source_id`. The scanner skips local `.env` contents and generated atlas pages.
-Keep scratch files outside the repository. If the source changes,
-`tally` and `build.py --final` stop. Refresh the survey and start a new round to check the updated source.
-A passing ledger records that readers checked the current content. They can still miss a mistake.
+1. 호출자부터 실패 경로, 저장과 커밋, 응답까지 추적한다. 권한 규칙이 실제로 적용되는지, 같은 이름의 다른 예외를 혼동했는지 확인한다.
+2. 숫자는 경계 직전, 경계, 직후를 대입한다. 카운터가 증가하는 모든 경우와 롤백을 확인한다. 상태와 요약, 시퀀스, 예시 데이터, 퀴즈가 일치해야 한다.
+3. 조사 목록은 원본에서 별도로 센다. 자동 수집한 선언은 조사표와 본문에서 동시에 빠져도 차단한다. 동적 등록, 공통 처리, 역할 범위와 상태 전이 자체는 사람이거나 별도 에이전트인 검토자가 대조한다. 제외 이유와 건너뛴 섹션도 확인한다.
+4. 코드 근거가 잘못됐거나 반례가 있으면 차단한다. 영향이 크거나 판단이 갈리면 별도 검토자가 반례를 재현한다. 확정할 수 없는 주장은 제외하고 나머지 설명이 여전히 맞는지 확인한다.
+5. 수정한 초안에 같은 `check` 명령을 실행한다. 인용 파일과 해당 섹션 본문, 의존 섹션의 지문이 그대로인 판정만 유지된다. 권한 변경은 화면과 API, 업무 흐름으로 전파된다. 시퀀스는 시스템과 업무 흐름, 상태도는 데이터 모델에 의존한다. 요약과 퀴즈는 연결한 섹션을 따라간다.
+6. 새 코드나 인용 밖의 코드 변경은 `coverage`를 다시 열어 검토한다. 새 호출자, 비인용 파일의 정책, 공통 처리 등 자동 의존 관계 밖의 변화가 있으면 영향을 받는 판정을 직접 pending으로 되돌린다. 인용하지 않은 Markdown과 docs 디렉터리의 변경만으로는 기존 검토를 취소하지 않는다. 실행 기록은 별도로 보존하고 실제 로그와 대조한다.
 
-## Blocking findings
-
-An auditor grades each finding WRONG, PARTIAL, MISSING or BAD_EVIDENCE, and gives it a severity: high (a
-newcomer would ship a bug, a security hole or a data error), medium (they would answer "what happens if"
-wrongly) or low (wording, an evidence line off). The briefs define both. A finding **blocks** when it is
-WRONG, whatever its severity, or when it is high or medium. Leave low-only wording changes for the next substantive edit.
-Never start another round for cosmetic changes. A factual contradiction is WRONG even in a caption.
-
-## A round
-
-Use a scratch directory outside the repository. Give each round a new or empty directory.
-`slice` refuses to overwrite an earlier round.
-
-```bash
-python3 <skill>/scripts/audit.py slice  atlas.json audit-1 --repo <repo>      # units not yet passed, packed into slices
-```
-
-1. **Audit.** Give independent readers `BRIEF.md` and the slices. Group related slices for one
-   reader when they rely on the same small set of files. Run independent groups in parallel and
-   start the HTML-only cold read alongside the first round. Save one `res-slice-NN.json` per slice.
-   Reuse source traces within a group. Never delegate a check back to its author.
-2. **Verify.** If a low finding gives a counterexample that contradicts the text, have its reader
-   correct the grade before tallying. Run `python3 <skill>/scripts/audit.py blocking audit-1`. Send each generated
-   `verify-NN.json` with `VERIFY.md` to a fresh reader. All high findings and other
-   disputed findings marked `needs_review` need verdicts. Remaining blocking findings go directly
-   to the fixer for a code check. They still block until resolved.
-3. **Tally.**
-   `python3 <skill>/scripts/audit.py tally atlas.json audit-1 --by "<who audited>" --repo <repo>` records every unit
-   that passed in the ledger, appends the round to `coverage.audit.rounds`, and writes `fix-NN.json`: the
-   remaining blocking findings grouped by slice, with the current units and that slice's low findings.
-   Missing results and units in `not_checked_uids` stay due. Each result must account for every uid in
-   the slice exactly once. An invalid result stops the tally before any ledger update. Have the auditor
-   correct that file, then rerun the tally.
-4. **Fix together.** Read `FIX.md` and check each blocking finding and cold-read correction against
-   code. Search the atlas by identifier and plain-language term as described in `FIX.md`. Include
-   any conflicting mentions outside a fixer's slice in the same correction.
-   Use `SWEEP.md` to search for the same error only where that rule applies. A repeated category
-   alone does not warrant another full review. For delegated edits use whole units in
-   `patch-fix-NN.json` and run `python3 <skill>/scripts/audit.py apply atlas.json audit-1/patch-*.json`.
-   Rebuild the preview after edits.
-5. **Recheck.** Run `python3 <skill>/scripts/audit.py slice atlas.json audit-2 --repo <repo>` for
-   changed, failed or unchecked units. Give a small batch to one independent reader. Trace each unit
-   from its relevant source files. Avoid repeating unrelated tests. When no units are due and all
-   blocking findings are resolved, build with `--final` and stop.
-
-For a recurring disagreement, settle it with a specific input or trace. Narrow a claim that goes
-beyond the evidence. Keep unresolved behaviour in `unknowns` and recheck the edit. Never downgrade
-a known error to end a round.
-
-## Recording
-
-`coverage.audit.rounds` holds one line per round: units audited, findings by grade and severity, blocking
-findings, how many verifiers rejected, how many still needed fixes, how many units passed. The page shows them, so
-a reader can see the page was checked whole and how many rounds it took. `audit.py status atlas.json --repo <repo>`
-prints where the ledger stands.
-
-## Cost
-
-The default slice holds up to 25 units or about 40 KB. Batch independent verification only for
-findings that require it. For a clear correction the author may read the code and fix it directly.
-Use the next round for edited units. Keep one independent audit of every unit.
+`confirm`은 누락, 중복, 차단, 빈 근거, 이전 해시를 거부한다. 해시는 변경 여부만 알려 준다. 검토자의 독립성이나 문장과 증거의 의미 일치는 사람이든 에이전트든 검토자가 판단해야 한다. 검토표는 작업 폴더에 보관하고, 공개할 원본과 HTML에는 검토자의 내부 메모를 넣지 않는다.

@@ -6,12 +6,19 @@ every file; the tables below then serve as a checklist of what to write down.
 
 ## 1. Inventory
 
+`atlas.py survey` writes a Markdown table. Use the same in-memory index from Python when copying repetitive rows. Point `PYTHONPATH` to `$SKILL/scripts` and call `inventory.collect(Path(repo))`. It returns the identities with source references and the column metadata keyed by `table.column`. Do not execute project code to build this inventory.
+
+- `surfaces.py` recognizes literal Nest controllers under a main entry point, Next app pages and Typer commands from project scripts. A controller declaration does not by itself establish reachability. Trace module imports and guards. Cite the route decorator, page export or command decorator in each row and the corresponding declaration in each chart entry.
+- `entities.py` reads TypeORM decorators, inherited fields, explicit joins, literal enums and constant objects. Verify naming strategy, driver types, unique constraints and migrations separately. The declared schema alone cannot establish the live database state.
+- `inventory.py` also recognizes simple Python SQLite DDL, direct environment lookups and selected validation declarations. It lists status fields for investigation. Match actual state writers, including assignments to other fields. Environment names alone do not establish requiredness.
+- Computed registrations, multiple app roots, dynamic SQL, helper functions and unsupported frameworks can be ambiguous or absent. Compare the candidates with the actual code. Resolve mismatches before confirmation. Document omissions individually. A blank list never proves absence.
+
 - `git ls-files | wc -l`, top-level folders, and file counts per folder. Skip `node_modules`, build
   output, lock files, vendored and generated code.
 - Manifests: `package.json`, `pnpm-workspace.yaml`, `pyproject.toml`, `go.mod`, `Cargo.toml`,
   `build.gradle`, `pom.xml`, `Gemfile`. They give the stack and, in a monorepo, the list of apps.
 - `README*`, `docs/`, `CLAUDE.md`, `AGENTS.md`, ADRs. Use them for intent and vocabulary. Where they
-  disagree with the code, the code wins and the disagreement is worth a line in `unknowns`.
+  disagree with the code, use the code and cite the discrepancy in `pitfalls`.
 - A `docs/` folder given over to one subject, or a rules section in `CLAUDE.md`, marks a mechanism the
   team cares about. Use it as a map to the code paths, then confirm each claim in the code that runs:
   such documents and the comments that copy them go stale.
@@ -31,13 +38,13 @@ List identities for each facet directly from the code before drafting. Use full 
 | Screens | route folders (`app/**/page.tsx`, `pages/`, router config), navigation graphs, storyboards; for a CLI, command definitions (`@app.command`, `add_parser`, `program.command`) | page files, route entries, or commands |
 | Roles and rules | role enums, guards, middleware, policies, decorators such as `@Roles(`, route-to-role maps in the front end, checks inside services (`if user.role`, ownership comparisons) | enum values |
 | State machines | a field holding one of a fixed set of named values that the code moves between: enums named status, state, phase or step, one- or two-letter code columns, and every place that assigns them; transition tables; cron jobs and webhooks that move state | such fields, leaving out counters, messages, and flags set once and never set back |
-| Business flows | service methods with branches on role, status or a result (`if user.role`, approval or review steps, "pending" records waiting for someone), jobs that decide what to do with each row | read; each becomes a `process` chart |
+| Business flows | service methods with branches on role, status or a result (`if user.role`, approval or review steps, "pending" records waiting for someone), jobs that decide what to do with each row | read; describe each in `process` or a separate `extra` panel |
 | Request pipeline | per app, everything a request passes before and after its handler, in order: global and route middleware, guards, interceptors, pipes and body validation, then the error handlers that turn exceptions into statuses (`app.use`, `useGlobal*`, `APP_GUARD`/`APP_PIPE`/`APP_FILTER`, `@UseGuards`, `@UsePipes`, Express/Fastify hooks, `before_request`, Spring filters and `@ControllerAdvice`, Django middleware) | read; write down each layer and what it answers on failure. Every HTTP chart starts from this list |
 | Permission gate | auth guards and middleware in the order they run, then the per-record checks inside services (ownership, membership, visibility filters) | read; becomes `roles.gate` |
 | Background work | cron decorators, schedulers, queue consumers, workers, webhooks | read |
 | Outside services | SDK imports, HTTP clients, env var names ending in `_URL`, `_KEY`, `_SECRET` | read |
 | Rules with numbers | named constants: limits, rates, timeouts, cutoffs | read |
-| Cross-cutting mechanisms | what every request or write passes through: validation layers (`ValidationPipe`, schemas, validator or rule engines and their rule catalogs), error to status mapping (exception filters, error handlers), audit logging, transactions, caching, i18n, file storage, idempotency, rate limits, feature flags, tenant scoping. Look in bootstrap, global pipes, filters, interceptors and middleware, shared modules, and folders named `validator`, `policy`, `rules` | list the ids for `coverage.found.mechanisms`; each becomes a `process` chart |
+| Cross-cutting mechanisms | what every request or write passes through: validation layers (`ValidationPipe`, schemas, validator or rule engines and their rule catalogs), error to status mapping (exception filters, error handlers), audit logging, transactions, caching, i18n, file storage, idempotency, rate limits, feature flags, tenant scoping. Look in bootstrap, global pipes, filters, interceptors and middleware, shared modules, and folders named `validator`, `policy`, `rules` | list the ids for `coverage.found.mechanisms`; describe each in `process` or a separate `extra` panel |
 
 Permissions and state changes are rarely in one place. The enum tells you the values. The rules are in
 guards and inside service methods, as conditions. Read the service methods that write the status field,
@@ -91,13 +98,7 @@ For a column or field whose name does not explain itself:
 1. Find every place it is written and every place it is compared.
 2. Look at the values: `'Y'`/`'N'`, single letters, small integers, constants.
 3. Look at what happens next to it: what the code does when it has each value.
-4. Write the meaning as a plain sentence with the values listed. If a comment or the code states the
-   meaning outright, it is confirmed. If you deduced it or expanded an abbreviation, set
-   `inferred: true`. Either way a column may carry `evidence` pointing at the file you read.
-
-Common Korean enterprise abbreviations: `_yn` yes or no flag, `_cd` code, `_nm` name, `_dt` or `_dtm`
-date or datetime, `_amt` amount, `_cnt` count, `_no` number, `_seq` sequence, `reg_` registered,
-`upd_` or `mod_` updated, `del_` deleted, `st` or `stat` status, `tid` transaction id.
+4. Record the verified behaviour and literal values with line references. Omit any expansion or intention that the code cannot support. A schema type or a write condition can be useful even when a business meaning is missing.
 
 ## 4. Reading for pitfalls
 
@@ -134,7 +135,7 @@ Keep every effect inside a temporary copy:
 - Do not start long-running services, install system packages, send anything over the network beyond
   fetching dependencies, or run anything that needs credentials.
 
-Keep commands you did not try `unverified`. Record the exact command and a short, redacted outcome for each run. If you used a substitute command, give it a separate row.
+Omit commands you did not try. Record the exact command and a short, redacted outcome for each run. If you used a substitute command, give it a separate row.
 
 ## 6. Subagents for a large repo
 
@@ -142,8 +143,7 @@ One subagent per facet group, in parallel, each with a narrow brief. Give each:
 
 - the repo path and which folders belong to it,
 - the facet and the search patterns from the table above,
-- the return format: the collected identities, then a flat list of facts, each with `path:line`, each marked confirmed
-  or guessed, and a list of what it could not determine,
+- the return format: Markdown lists of verified identities and facts with `path:line`, and reasons for exclusions,
 - the instruction to report every item it finds, including ones that look minor.
 
 Suggested split: data model; endpoints and flows through the back end; screens and navigation; auth,

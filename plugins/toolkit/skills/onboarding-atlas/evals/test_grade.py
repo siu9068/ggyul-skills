@@ -38,4 +38,5 @@ assert lengths(f'<details open=""><summary>작업</summary>{folded}<p>{wall}</p>
 assert lengths(f"<section hidden><p>{wall}</p></section>") == [321]
 assert lengths("<ul><li>상위<ul><li>하위</li></ul></li></ul>") == [2, 2]
 assert lengths("<td> A   &amp; <b>B</b> </td>") == [5]
+assert "hidden-value" not in grade.text_of('<script type="application/json">"hidden-value"</script>')
 print("grade ok")

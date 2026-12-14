@@ -4,7 +4,7 @@
 Every claim in the atlas belongs to one unit: a chart, a state machine, an API row, a table, a
 glossary term, a section's key sentence. Each unit is hashed. A unit counts as audited only while
 its content is the content an independent reader checked and passed; any later edit makes it stale.
-`build.py --final` refuses to write the page while any unit is stale.
+The JSON commands below support historical audit fixtures only. The Markdown CLI uses source_id.
 
   python3 audit.py slice  ATLAS DIR --repo REPO [--all] [--max-units 25] [--max-kb 40]
       Write the units still to audit (all, or those not passed at their current content) to
@@ -25,7 +25,9 @@ its content is the content an independent reader checked and passed; any later e
 import argparse, glob, hashlib, json, os, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REF = os.path.join(HERE, "..", "references")
+REF = HERE
+sys.path.insert(0, os.path.join(HERE, "..", "..", "scripts"))
+from review import source_id
 ORDER = ["meta", "takeaways", "purpose", "system", "process", "flows", "screens", "roles", "data", "states",
          "api", "pitfalls", "codemap", "runbook", "glossary", "quiz", "unknowns", "extra"]
 SEVERE = ("high", "medium")
@@ -89,43 +91,6 @@ def units(d):
 
 def ledger(d):
     return ((d.get("coverage") or {}).get("audit") or {}).get("ledger") or {}
-
-
-def source_id(d, repo):
-    """Use Git's blob IDs for clean files and hash local changes, or the whole tree outside Git."""
-    if not os.path.isdir(repo): raise SystemExit(f"missing repository: {repo}")
-    def files(*args):
-        data = subprocess.check_output(["git", "ls-files", "-z", *args], cwd=repo, stderr=subprocess.DEVNULL)
-        return [os.fsdecode(x) for x in data.split(b"\0") if x]
-    try:
-        entries = {}
-        for entry in files("--stage"):
-            info, path = entry.split("\t", 1)
-            entries[path] = info
-        changed = files("--modified", "--others", "--exclude-standard")
-    except (FileNotFoundError, subprocess.CalledProcessError):
-        entries, changed = {}, []
-        for root, dirs, names in os.walk(repo):
-            dirs[:] = [n for n in dirs if n not in (".git", "node_modules", ".venv", "__pycache__")]
-            changed.extend(os.path.relpath(os.path.join(root, n), repo) for n in names)
-    # An earlier output may already be tracked. Inspect HTML even when clean.
-    for name in set(changed) | {p for p in entries if p.endswith(".html")}:
-        path = os.path.join(repo, name)
-        entries.pop(name, None)
-        base = os.path.basename(name)
-        if base == ".env" or (base.startswith(".env.") and not base.endswith((".example", ".template", ".sample", ".dist"))):
-            continue
-        if os.path.islink(path):
-            entries[name] = "link " + os.readlink(path)
-        elif os.path.isfile(path):
-            h = hashlib.sha256()
-            with open(path, "rb") as f:
-                first = f.read(65536)
-                if name.endswith(".html") and b'<script id="atlas-data" type="application/json">{' in first: continue
-                h.update(first)
-                for chunk in iter(lambda: f.read(1048576), b""): h.update(chunk)
-            entries[name] = h.hexdigest()
-    return hashlib.sha256(json.dumps([d.get("meta", {}).get("commit"), entries], sort_keys=True).encode()).hexdigest()
 
 
 def source_matches(d, repo):

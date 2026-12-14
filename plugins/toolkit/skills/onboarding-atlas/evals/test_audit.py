@@ -1,7 +1,7 @@
 """전수 감사 루프 회귀 테스트: python3 evals/test_audit.py
 
 모든 주장이 단위 하나에 들어가는지, 감사 뒤 고친 단위는 다시 감사 대상이 되는지,
-차단 지적(WRONG, high, medium)이 남은 단위는 통과하지 않는지, --final 빌드가 미감사 단위를 막는지 본다.
+차단 지적(WRONG, high, medium)이 남은 단위는 통과하지 않는지, 수정 이후 미감사 단위가 남는지 본다.
 """
 import copy, json, os, shutil, subprocess, sys, tempfile
 from pathlib import Path
@@ -9,13 +9,14 @@ from pathlib import Path
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.join(HERE, "..", "scripts")
 sys.path.insert(0, SCRIPTS)
-import audit, build  # noqa: E402
+import build, templates
+from legacy import audit
 
-BASE = json.load(open(os.path.join(HERE, "..", "assets", "example.atlas.json")))
+BASE = json.load(open(os.path.join(HERE, "legacy", "example.atlas.json")))
 
 
 def run(*args):
-    return subprocess.run([sys.executable, os.path.join(SCRIPTS, "audit.py"), *args], capture_output=True, text=True)
+    return subprocess.run([sys.executable, os.path.join(HERE, "legacy", "audit.py"), *args], capture_output=True, text=True)
 
 
 def claims(o, path="atlas"):
@@ -122,10 +123,8 @@ with tempfile.TemporaryDirectory() as tmp:
     json.dump({"+pitfalls#1": {"title": "새 함정", "what": "설명", "evidence": []}}, open(os.path.join(r1, "patch-new.json"), "w"), ensure_ascii=False)
     assert run("apply", at, os.path.join(r1, "patch-new.json")).returncode == 0
     d = json.load(open(at)); assert any("새 함정" in u["uid"] for u in audit.stale(d))
-    # 4. --final: 남은 단위가 있으면 실패, 모두 통과하면 성공
-    out = subprocess.run([sys.executable, os.path.join(SCRIPTS, "build.py"), at, "--repo", repo, "--out", os.path.join(tmp, "p.html"), "--final"],
-                         capture_output=True, text=True)
-    assert out.returncode == 1 and "not passed the full audit" in out.stdout, out.stdout[-400:]
+    # 4. 모든 단위를 확인한 뒤에도 소스가 바뀌면 재검토해야 한다.
+    assert audit.stale(d)
     r2 = os.path.join(tmp, "r2")
     assert run("slice", at, r2, "--repo", repo).returncode == 0
     man = audit.load(os.path.join(r2, "manifest.json"))
@@ -135,19 +134,15 @@ with tempfile.TemporaryDirectory() as tmp:
     assert out.returncode == 0, out.stderr
     d = audit.load(at)
     assert not audit.stale(d)
-    build.errors.clear(); build.warns.clear(); build.FINAL = True
-    build.check_audit(d, repo)
-    assert not build.errors, build.errors
+    assert audit.source_matches(d, repo)
     open(source, "w").write("value = 2")
-    build.check_audit(d, repo)
-    assert build.errors, "a source edit must block publication"
+    assert not audit.source_matches(d, repo)
     open(source, "w").write("value = 1")
     assert audit.source_matches(d, repo)
     moved = copy.deepcopy(d); moved["meta"]["commit"] = "changed"
     assert not audit.source_matches(moved, repo)
     moved = copy.deepcopy(d); moved["coverage"]["how"] = "changed"
     assert [u["uid"] for u in audit.stale(moved)] == ["coverage"]
-    build.FINAL = False
     # 5. 다음 회차 slice는 남은 단위만 담는다
     json.dump(d, open(at, "w"), ensure_ascii=False)
     out = run("slice", at, os.path.join(tmp, "r3"), "--repo", repo)
@@ -171,7 +166,7 @@ with tempfile.TemporaryDirectory() as tmp:
         src = root / "source.py"
         src.write_text("original")
         page = root / "guide.html"
-        template = Path(build.TEMPLATE).read_text(encoding="utf-8")
+        template = Path(templates.SHELL).read_text(encoding="utf-8")
         page.write_text(template.replace("__ATLAS_DATA__", "{}"), encoding="utf-8")
         subprocess.run(["git", "-C", tmp, "add", "source.py", "guide.html"], check=True)
         before = audit.source_id({}, root)
