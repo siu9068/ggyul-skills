@@ -181,6 +181,11 @@ def main(d):
             notes.setdefault(n.get("page", first), []).append(n["text"])
 
     md_dir = os.path.join(d, "md")
+    if os.path.isfile(os.path.join(d, "docs-state.json")) and (
+            os.path.isfile(os.path.join(md_dir, "inventory.md")) or
+            any(os.path.isdir(os.path.join(md_dir, sub)) for sub in ("dev", "csv", "reviews"))):
+        print("Markdown 원본은 project-docs의 pipeline.py로 빌드한다", file=sys.stderr)
+        return 2
     os.makedirs(md_dir, exist_ok=True)
     for old in os.listdir(md_dir):
         if old.endswith(".md"):

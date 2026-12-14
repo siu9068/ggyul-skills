@@ -1,0 +1,171 @@
+"""Markdown 독립 검토, 변경 전파, CSV 입력 제한. python3 -B test_md_review.py"""
+import json
+import subprocess
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import docs_state as ds
+import md_review as md
+
+
+class ReviewTest(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.out = self.root / "out"
+        self.out.mkdir()
+        self.proof = self.out / "draft.md"
+        self.code = self.root / "booking.py"
+        self.code.write_text("def cancel(): pass")
+        for args in (["init", "-q"], ["add", "booking.py"],
+                     ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "base"]):
+            subprocess.run(["git", *args], cwd=self.root, check=True)
+
+    def draft(self, key, ref="booking.py:1", title="계정"):
+        path = md.source(self.out, key)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"# {ds.page_name(key)}\n\n## {title}\n\n요청 취소 FN-001\n")
+        return md.form(self.root, self.out, key).replace("- 근거:", "- 근거: " + ref).replace(
+            "- 판정:", "- 판정: 일치").replace("- 대조:", "- 대조: 취소 조건과 반환값 확인")
+
+    def save(self, key, proof):
+        self.proof.write_text(proof)
+        md.approve(self.root, self.out, key, self.proof)
+
+    def accept(self, key, ref="booking.py:1"):
+        self.save(key, self.draft(key, ref))
+
+    def check(self, key):
+        md.check(self.root, self.out, key)
+
+    def test_source_and_record(self):
+        proof = self.draft("02", "booking.py:1\n- 근거: git:HEAD")
+        self.save("02", proof + "\n- 제외: 선택 문구 미확인\n")
+        self.check("02")
+        boards = [{"file": "d02-01.dc.html"}]
+        sources, evidence = md.record(self.root, self.out, "02", boards)
+        self.assertEqual(sources, ["booking.py"])
+        self.assertEqual(evidence["d02-01.dc.html"]["inputs"], ["git:HEAD"])
+        self.assertIn("선택 문구", evidence["d02-01.dc.html"]["checked"])
+        (self.out / boards[0]["file"]).write_text("<h1>기능</h1>")
+        ds.review_record(self.root, self.out, boards, json.dumps(evidence))
+        with self.assertRaises(ValueError):
+            md.record(self.root, self.out, "02", boards * 2)
+
+    def test_block_bad_evidence(self):
+        proof = self.draft("02")
+        for bad in (proof.replace("계정", "계좌"), proof + "\n## 누락\n", proof + "\n- 보류: 권한 미확인",
+                    proof.replace("일치", "불일치"), proof.replace("booking.py:1", "missing.py:1"),
+                    proof.replace("booking.py:1", "기록:"), proof.replace("booking.py:1", "../x:1"),
+                    proof.replace("취소 조건과 반환값 확인", "미확인")):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self.save("02", bad)
+
+    def test_checkpoint_needs_new_review(self):
+        self.accept("10")
+        self.accept("02")
+        path = self.out / "docs-state.json"
+        path.write_text('{"version":"v2", "since":"abc"}')
+        self.check("02")
+        with self.assertRaises(ValueError):
+            self.check("10")
+        self.accept("10")
+        self.check("10")
+
+    def test_drift_during_review(self):
+        proof = self.draft("02")
+        self.code.write_text("new")
+        with self.assertRaises(ValueError):
+            self.save("02", proof)
+        proof = self.draft("02")
+        self.code.write_text("changed again")
+        with self.assertRaises(ValueError):
+            self.save("02", proof)
+        proof = self.draft("02")
+        md.source(self.out, "02").write_text("# 02\n## 계정\n변경")
+        with self.assertRaises(ValueError):
+            self.save("02", proof)
+
+    def test_failed_recheck_blocks_consumers(self):
+        proof = self.draft("01")
+        self.save("01", proof)
+        self.accept("02")
+        self.assertEqual(md.check_many(self.root, self.out, ["01", "02"]), {})
+        with self.assertRaises(ValueError):
+            self.save("01", proof.replace("일치", "불일치"))
+        self.assertEqual(set(md.check_many(self.root, self.out, ["01", "02"])), {"01", "02"})
+        self.assertIn("취소 조건", (self.out / "md/reviews/d01.md").read_text())
+        self.save("01", proof.replace("조건과", "조건 및"))
+        self.check("01")
+        with self.assertRaises(ValueError):
+            self.check("02")
+
+    def test_packet_and_drift(self):
+        for key in ("01", "02", "03", "06"):
+            self.accept(key)
+        dest = self.out / "delivery"
+        md.packet(self.root, self.out, "V02", dest)
+        self.assertEqual(sorted(p.name for p in dest.iterdir()), ["d01.md", "d02.md", "d03.md"])
+        with self.assertRaises(ValueError):
+            md.packet(self.root, self.out, "V02", dest)
+        for ref in ("git:HEAD", "booking.py:1", "02:FN-999", "02:FN-00", "기록:QA", "06:FN-001",
+                    "02:FN-001\n- 근거: booking.py:1"):
+            with self.subTest(ref=ref), self.assertRaises(ValueError):
+                self.accept("V02", ref)
+        self.accept("V02", "02:FN-001\n- 근거: 기록:QA-17")
+        self.accept("V03", "V02:FN-001")
+        self.check("V03")
+        self.code.write_text("def changed(): pass")
+        with self.assertRaises(ValueError):
+            self.check("V03")
+        with self.assertRaises(ValueError):
+            md.packet(self.root, self.out, "V03", self.out / "blocked")
+        self.assertFalse((self.out / "blocked").exists())
+        for key in ("01", "02", "03"):
+            self.accept(key)
+        with self.assertRaises(ValueError):
+            self.check("V02")
+
+    def test_execution_needs_independent_record(self):
+        for key in ("01", "09", "10", "11", "12", "13"):
+            self.accept(key)
+        self.accept("V01", "01:계정")
+        self.accept("V06", "09:계정")
+        md.source(self.out, "V07").write_text(
+            "# V07 설치 적격성 평가 보고\n## 실행\n"
+            "| 점검 ID | 기대값 | 실측값 | 판정 | 증적 | 수행자 | 일자 |\n"
+            "|---|---|---|---|---|---|---|\n| IQ-001 | 1 | 1 | 적합 | QA-17 | 시험팀 | 2026-12-01 |\n")
+        form = md.form(self.root, self.out, "V07").replace("- 근거:", "- 근거: V06:계정").replace(
+            "- 판정:", "- 판정: 일치").replace("- 대조:", "- 대조: 합성 실행값 비교")
+        for invalid in (form, form + "- 근거: 기록:QA-18\n"):
+            with self.assertRaisesRegex(ValueError, "수행 증적"):
+                self.save("V07", invalid)
+        self.save("V07", form + "- 근거: 기록:QA-17\n")
+        self.check("V07")
+
+    def test_tamper_and_frozen(self):
+        self.accept("00", "기록:MAP-1")
+        log = self.out / "md/reviews/d00.md"
+        log.write_text(log.read_text().replace("취소", "승인"))
+        with self.assertRaises(ValueError):
+            self.check("00")
+        proof = self.draft("needs", "기록:QA-1")
+        (self.out / "docs-state.json").write_text('{"frozen":true}')
+        with self.assertRaises(ValueError):
+            self.save("needs", proof)
+
+    def test_missing_parents_and_symlink(self):
+        self.accept("02")
+        with self.assertRaises(ValueError):
+            md.packet(self.root, self.out, "V02", self.out / "delivery")
+        path = md.source(self.out, "02")
+        path.unlink()
+        path.symlink_to(self.code)
+        with self.assertRaises(ValueError):
+            self.check("02")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,269 @@
+#!/usr/bin/env python3
+"""project-docs의 Markdown 작성, 독립 검토, 검증 후 발행."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import shutil
+import sys
+import tempfile
+
+import build_html
+import check_consistency
+import check_coverage
+import docs_state as ds
+import md_data
+import md_render
+import md_review
+import measure_heights
+import print_docs
+
+
+def load_docs(out, keys):
+    return {k: md_data.parse(k, md_review.source(out, k).read_text(encoding="utf-8")) for k in keys}
+
+
+def survey(out):
+    path = out / "md/inventory.md"
+    return md_data.inventory(path) if path.is_file() else {}
+
+
+def seed(root, out, key):
+    path = md_review.source(out, key)
+    if path.exists():
+        raise ValueError(f"{path.name} 이미 존재. 기존 MD를 갱신한다")
+    if key.startswith("V"):
+        problems = md_review.check_many(root, out, md_review.DEPS[key])
+        if problems:
+            raise ValueError(str(problems))
+    template = (md_data.TEMPLATES / "documents" / path.name).read_text(encoding="utf-8")
+    if key in check_consistency.PAIRS:
+        plan, _ = check_consistency.PAIRS[key]
+        rows = md_data.execution_rows(key, load_docs(out, [plan])[plan])
+        template = re.sub(r"(### 실행 기록\n\n)(?:\|.*\n){2}", lambda m: m[1] + rows + "\n", template)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("x", encoding="utf-8") as f:
+        f.write(template)
+    print(path)
+
+
+def check_input(out, key, root=None):
+    keys = [key]
+    if key.startswith("V"):
+        keys += md_review.DEPS[key]
+    elif key in ("02", "05", "15"):
+        keys += [k for k in md_review.DEPS[key] if md_review.source(out, k).is_file()]
+    md_data.validate(load_docs(out, keys), survey(out), key, root)
+
+
+def fingerprint(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def build(root, out, state, complete, prefix, pdf=False):
+    active = [k for k in ds.ORDER if ds.in_scope(state, k) and md_review.source(out, k).exists()]
+    required = set(state["docs"])
+    if complete:
+        required.update(k for k in ds.ORDER if ds.in_scope(state, k))
+    if "00" in active:
+        required.add("needs")
+    if not active or required - set(active):
+        raise ValueError("원본 누락 또는 범위 변경 " + ", ".join(sorted(required - set(active))))
+    if ds.blocked_docs(state):
+        raise ValueError("검토 실패가 남은 실행. 재계획 필요")
+    problems = md_review.check_many(root, out, active)
+    if problems:
+        raise ValueError("\n".join(f"{k} {e}" for k, e in problems.items()))
+    inventory = survey(out)
+    docs = load_docs(out, active)
+    md_data.validate(docs, inventory, root=root)
+    prefix = prefix or state.get("prefix") or re.sub("[^A-Z0-9]", "", root.name.upper()) or "DOC"
+    if not re.fullmatch(r"[A-Z][A-Z0-9]*", prefix) or state.get("prefix", prefix) != prefix:
+        raise ValueError("문서 번호 접두어는 영문 대문자로 시작하고 기존 번호를 유지한다")
+    if any(ds.id_owner(prefix + "-" + k) != "00" for k in ds.KEYS):
+        raise ValueError("문서 번호가 다른 ID와 충돌한다. --prefix 지정 필요")
+    target, tag = ds.target_commit(root)
+    head = ds.git(root, "rev-parse", "HEAD")
+    if not head:
+        raise ValueError("기준 커밋 없음")
+    staged = dict(state, docs={}, prefix=prefix)
+    if any(not re.fullmatch(r"[A-Za-z0-9_-]+\.dc\.html", b["file"])
+           for st in state["docs"].values() for b in st["boards"]):
+        raise ValueError("등록된 보드 이름 오류")
+    staged.pop("run", None)
+    staged.pop("md_format", None)
+    for key in active:
+        old = state["docs"].get(key, {})
+        sha = fingerprint(md_review.source(out, key))
+        changed = old.get("md_sha") != sha or (key in ds.VERSION_DOCS and old.get("version") != ds.cur_version(state))
+        commit = target if key == "09" else head
+        st = {"page": ds.page_id(key), "boards": [], "status": "자체 승인", "reviewed": True,
+              "md_sha": sha, "commit": commit, "written": commit if changed else old["written"],
+              "release_tag": tag if changed else old.get("release_tag"), "version": ds.cur_version(state) if changed else old.get("version")}
+        staged["docs"][key] = st
+    with tempfile.TemporaryDirectory(dir=out) as tmp:
+        work = Path(tmp)
+        project = work / "project"
+        project.mkdir()
+        for key, board, raw in md_render.render(docs, staged, prefix, root):
+            staged["docs"][key]["boards"].append(board)
+            (project / board["file"]).write_text(raw, encoding="utf-8")
+        proofs = md_review.records(root, out, {k: d["boards"] for k, d in staged["docs"].items()})
+        for key, (paths, evidence) in proofs.items():
+            st = staged["docs"][key]
+            st["sources"] = paths
+            st["review_sha"] = fingerprint(out / "md/reviews" / md_review.source(out, key).name)
+            st["evidence"] = ds.review_record(root, project, st["boards"], json.dumps(evidence))
+            tracked = ds.sources(root, key, st)
+            if tracked and key != "09":
+                changes = ds.source_changes(root, project, st["commit"], tracked)
+                if changes:
+                    st["worktree"] = ds.snapshot(root, changes)
+            previous = state["docs"].get(key, {}).get("boards", [])
+            if previous and key not in ds.RAW:
+                prior = {ident for b in previous if (out / "project" / b["file"]).exists()
+                         for ident in ds.scan(out / "project" / b["file"])[0].ids if ds.id_owner(ident) == key}
+                missing = prior - {i for b in docs[key] for i in b.ids}
+                if missing and key != "00":
+                    raise ValueError(f"{key} 기존 ID 누락 {sorted(missing)}")
+        ds.save(work, staged)
+        args = argparse.Namespace(root=str(root), out=str(work), title=root.name + " 프로젝트 문서",
+                                  complete=complete, inventory=None)
+        if inventory:
+            args.inventory = str(work / "inventory.json")
+            Path(args.inventory).write_text(json.dumps({k: v for k, v in inventory.items() if k in active}))
+        ds.cmd_canvas(args)
+        ds.cmd_stamp(args)
+        if ds.cmd_verify(args) or ds.cmd_lint(args):
+            raise ValueError("최종 검증 실패")
+        old_heights = {b["file"]: b["h"] for st in state["docs"].values() for b in st["boards"]}
+        changed_files = []
+        for st in staged["docs"].values():
+            for b in st["boards"]:
+                name = b["file"]
+                old = out / "project" / name
+                if name in old_heights and old.is_file() and old.read_bytes() == (project / name).read_bytes():
+                    b["h"] = old_heights[name]
+                else:
+                    changed_files.append(name)
+        if old_heights:
+            ds.save(work, staged)
+            ds.cmd_canvas(args)
+        if changed_files:
+            measure = ["--root", str(root), "--out", str(work), "--files", ",".join(changed_files)]
+            if not shutil.which("ego-browser") or measure_heights.main(measure):
+                raise ValueError("브라우저 실측 미완료")
+        if build_html.main(["--out", str(work)]):
+            raise ValueError("HTML 빌드 실패")
+        if pdf or state.get("pdf"):
+            print_docs.export(work)
+        index = ["# " + root.name + " 프로젝트 문서", "", "[프로젝트 문서 열기](html/index.html)", ""]
+        index.extend(f"- [{ds.page_name(k)}]({md_review.source(out, k).relative_to(out)})" for k in active)
+        (work / "INDEX.md").write_text("\n".join(index) + "\n", encoding="utf-8")
+        staged = ds.load(work)
+        staged["md_format"] = 1
+        staged["pdf"] = pdf or state.get("pdf", False)
+        ds.save(work, staged)
+        if ds.live(out) != state or md_review.check_many(root, out, active) or inventory != survey(out) or any(
+                fingerprint(md_review.source(out, k)) != st["md_sha"] or
+                fingerprint(out / "md/reviews" / md_review.source(out, k).name) != st["review_sha"]
+                for k, st in staged["docs"].items()):
+            raise ValueError("빌드 도중 입력 변경")
+        publish(work, out, state)
+
+
+def publish(work, out, state):
+    """검사가 모두 끝난 후 관리하는 파일만 교체한다. 실패하면 기존 파일을 복원한다."""
+    files = [f.relative_to(work) for d in ("project", "html") for f in (work / d).iterdir()]
+    files += [f.relative_to(work) for f in (work / "pdf").glob("*.pdf")]
+    files += [Path("INDEX.md"), Path("docs-state.json")]
+    removed = {Path("project") / b["file"] for st in state["docs"].values() for b in st["boards"]} - set(files)
+    backup = work / "previous"
+    done = []
+    try:
+        for rel in [*removed, *files]:
+            dest = out / rel
+            if dest.is_symlink() or dest.parent.is_symlink() or dest.is_dir():
+                raise ValueError(f"출력 파일 경로 오류 {rel}")
+            if dest.exists() and rel not in removed and dest.read_bytes() == (work / rel).read_bytes():
+                continue
+            if dest.exists():
+                (backup / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(dest, backup / rel)
+            done.append(rel)
+            if rel in removed:
+                dest.unlink()
+            else:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                (work / rel).replace(dest)
+    except BaseException:
+        for rel in reversed(done):
+            if (backup / rel).exists():
+                (backup / rel).replace(out / rel)
+            else:
+                (out / rel).unlink(missing_ok=True)
+        raise
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--root", type=Path, default=Path.cwd())
+    ap.add_argument("--out", type=Path, default=Path("docs/project-docs"))
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for cmd in ("seed", "form", "approve", "packet", "check"):
+        p = sub.add_parser(cmd)
+        p.add_argument("key", choices=ds.ORDER)
+        if cmd in ("form", "approve", "packet"):
+            p.add_argument("path", type=Path)
+    p = sub.add_parser("build")
+    p.add_argument("--complete", action="store_true")
+    p.add_argument("--prefix")
+    p.add_argument("--pdf", action="store_true")
+    sub.add_parser("status")
+    a = ap.parse_args(argv)
+    root = a.root.resolve()
+    out = (root / a.out).resolve()
+    try:
+        state = ds.live(out)
+        if not state.get("md_format") and any(st.get("boards") for st in state["docs"].values()):
+            raise ValueError("이전 보드 원본 세트. 별도 출력 폴더에서 Markdown 검토 후 전환한다")
+        if a.cmd == "build":
+            build(root, out, state, a.complete, a.prefix, a.pdf)
+            print("PUBLISH OK", out / "html/index.html")
+        elif a.cmd == "status":
+            keys = [k for k in ds.ORDER if ds.in_scope(state, k) and md_review.source(out, k).exists()]
+            issues = md_review.check_many(root, out, keys)
+            for k in state["docs"].keys() - set(keys):
+                issues[k] = "기존 문서 원본 누락 또는 범위 변경"
+                print(k, issues[k])
+            for k in keys:
+                st = state["docs"].get(k, {})
+                changed = k not in issues and (st.get("md_sha") != fingerprint(md_review.source(out, k)) or
+                    st.get("review_sha") != fingerprint(out / "md/reviews" / md_review.source(out, k).name))
+                print(k, issues.get(k, "발행 대기" if changed else "검토 완료"))
+            return int(bool(issues))
+        elif not ds.in_scope(state, a.key) or a.key in ds.blocked_docs(state):
+            raise ValueError(f"{a.key} 범위 밖 또는 보류")
+        elif a.cmd == "seed":
+            seed(root, out, a.key)
+        elif a.cmd == "packet":
+            for k in md_review.DEPS[a.key]:
+                check_input(out, k, root)
+            md_review.packet(root, out, a.key, a.path)
+        else:
+            check_input(out, a.key, root)
+            if a.cmd == "form":
+                with a.path.open("x", encoding="utf-8") as f:
+                    f.write(md_review.form(root, out, a.key))
+            elif a.cmd == "approve":
+                md_review.approve(root, out, a.key, a.path)
+            print(a.cmd.upper(), "OK", a.key)
+        return 0
+    except (OSError, ValueError, ds.Fail) as error:
+        print("FAIL", error, file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

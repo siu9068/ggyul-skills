@@ -33,6 +33,18 @@ Content-Type: application/json
         self.assertEqual(dc2md.main(out), 0)
         return (out / "md/d08.md").read_text(), (out / "INDEX.md").read_text()
 
+    def test_markdown_source_is_preserved(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "project").mkdir()
+            (out / "project/canvas.json").write_text("{}")
+            (out / "docs-state.json").write_text("{}")
+            (out / "md/dev").mkdir(parents=True)
+            path = out / "md/needs.md"
+            path.write_text("사용자 입력")
+            self.assertNotEqual(dc2md.main(out), 0)
+            self.assertEqual(path.read_text(), "사용자 입력")
+
     def test_project(self):
         md, index = self.render(True)
         self.assertEqual(md.count("요청과 응답"), 1)

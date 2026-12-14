@@ -51,6 +51,8 @@ def verdict(out):
             ev = json.loads(line)
         except ValueError:
             continue
+        if ev.get("is_error") or ev.get("error") and ev.get("type") == "assistant":
+            return "(error)"
         for c in (ev.get("message") or {}).get("content") or []:
             if isinstance(c, dict) and c.get("type") == "tool_use" and c.get("name") == "Skill":
                 s = (c.get("input") or {}).get("skill", "")

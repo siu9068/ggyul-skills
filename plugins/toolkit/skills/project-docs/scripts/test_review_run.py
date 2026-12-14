@@ -22,7 +22,7 @@ class ReviewRun(unittest.TestCase):
         (self.root / "src.py").write_text("a")
         (self.root / "extra.py").write_text("a")
         self.cli("init", "--scope", "all")
-        for key in ("V04", "V08", "V09", "15"):
+        for key in ("15", "V04", "V08", "V09"):
             name = f"{key}.dc.html"
             (self.out / "project" / name).write_text("<h1>예약</h1>")
             self.approve(key, "--boards", json.dumps([{"file": name, "title": key}]))

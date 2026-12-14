@@ -1,0 +1,5 @@
+.pd-document .design-capture{margin:16px 0 24px;break-inside:avoid}
+.design-capture figcaption{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:10px 0;color:#475665;font-size:14px}
+.design-capture strong{color:#1c2c3b}
+.design-capture img{outline:1px solid #d4dee5}
+@media print{.design-capture img{max-height:365mm;object-fit:contain}}

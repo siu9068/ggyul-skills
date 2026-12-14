@@ -26,7 +26,7 @@ allowed-tools:
 ## 1. 준비
 
 `OUT/docs-state.json`이 없으면 `VERSION BLOCKED 문서 없음, /project-docs 먼저`로 끝낸다.
-`DS verify`와 `DS lint`가 통과하고 현재 원본의 HTML과 Markdown이 최신인지 확인한다. 오류가 있으면 동결하지 않고 `VERSION BLOCKED <이유>`로 보고한다.
+[Markdown 검토](../project-docs/references/markdown.md)의 `PD status`로 미발행과 승인 대기가 없는지 확인한다. `DS verify`와 `DS lint`가 통과하고 현재 원본의 HTML과 Markdown이 최신인지 확인한다. 오류가 있으면 동결하지 않고 `VERSION BLOCKED <이유>`로 보고한다.
 `DS config`로 지금 버전을 본다. 버전 관리를 안 쓰던 세트면 지금 세트가 v1으로 동결된다.
 
 체크포인트 지점:
@@ -53,11 +53,10 @@ allowed-tools:
 
 ```bash
 DS checkpoint --version <새 버전> --at <지점>
-DS stamp
 ```
 
 `CHECKPOINT OK`가 아니면 출력 그대로 `VERSION BLOCKED <이유>`. 이미 같은 이름의 동결본이 있으면 여기서 막힌다.
-`DS stamp`는 각 문서 보드의 버전 칸에 그 문서를 마지막으로 쓴 버전을 적는다. 체크포인트 직후에는 모두 이전 버전이고, 4에서 다시 쓴 문서만 새 버전이 된다.
+다음 발행 때 Python이 각 문서 보드의 버전 칸에 그 문서를 마지막으로 쓴 버전을 적는다. 체크포인트 직후에는 모두 이전 버전이고, 4에서 다시 쓴 문서만 새 버전이 된다.
 내용이 그대로인 문서에 새 버전 번호를 붙이면 같은 내용이 개정 이력 없이 두 버전 번호로 남는다. CSV 문서 관리에서 지적받는 지점이다.
 
 ## 4. 새 버전 기록 시작

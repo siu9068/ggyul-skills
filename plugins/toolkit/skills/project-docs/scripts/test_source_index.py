@@ -40,6 +40,7 @@ class SourceIndexTest(unittest.TestCase):
         self.assertEqual(json.loads(self.invoke("18")), [])
 
     def test_unsafe(self):
+        self.invoke("V04", ok=False)
         self.assertEqual(json.loads(self.invoke("08")), [])
         (self.tmp / "other.py").write_text("outside")
         (self.root / "link.py").symlink_to(self.tmp / "other.py")

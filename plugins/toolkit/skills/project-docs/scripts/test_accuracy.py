@@ -73,6 +73,10 @@ def test():
         proof.write_text(evidence(files["15"], source="git:" + head))
         record("15", "--reviewed", "--evidence-file", str(proof), "--boards", "current", "--commit", head)
         assert ds.load(out)["docs"]["15"]["boards"] == data["boards"]
+        # 15의 근거가 바뀌면 실제로 존재하는 모든 사용처를 순서대로 다시 검토한다.
+        assert pending() == {"02", "03", "V04", "V05-DS"}
+        for key in ("02", "03", "V04", "V05-DS"):
+            approve(key)
         run("verify")
         assert not pending()
         assert pending("--only", "02") == {"02", "03", "V04", "V05-DS"}

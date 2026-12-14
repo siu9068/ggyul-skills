@@ -26,6 +26,7 @@ for (const [f, html] of Object.entries(boards)) {
   out[f] = await page.evaluate(async (html) => {
     document.open(); document.write(html); document.close();
     await document.fonts.ready;
+    await Promise.all([...document.images].map(image => image.decode()));
     let bottom = 0;
     for (const el of document.body.children) {
       const r = el.getBoundingClientRect();
@@ -51,6 +52,27 @@ for (const [f, html] of Object.entries(boards)) {
             return {height, issue: "한글 한 글자 줄바꿈 " + el.tagName + " " + el.innerText.slice(0, 36)};
         }
       }
+    }
+    const story = document.querySelector('main[data-doc="d04"]');
+    if (story && (story.hasAttribute("data-screen") || story.querySelector("[data-n], [data-desc]"))) {
+      const wire = story.querySelector(".sb-wire")?.getBoundingClientRect();
+      const notes = story.querySelector(".sb-notes")?.getBoundingClientRect();
+      if (!wire || !notes || wire.right > notes.left || Math.abs(wire.top - notes.top) > 2 ||
+          wire.width < 2 * notes.width || wire.width > 2.6 * notes.width)
+        return {height, issue: "스토리보드 와이어프레임과 화면 설명의 좌우 배치 오류"};
+      const body = story.querySelector(".sb-body")?.getBoundingClientRect();
+      const sidebar = story.querySelector('[data-kind="사이드바"]')?.getBoundingClientRect();
+      const brand = story.querySelector('[data-kind="브랜드"]')?.getBoundingClientRect();
+      if ((sidebar && (!body || sidebar.right > body.left)) || (brand && (!body || brand.left < body.right)))
+        return {height, issue: "스토리보드 사이드바 또는 브랜드 위치 오류"};
+      for (const region of story.querySelectorAll(".sb-wire [data-kind]")) {
+        if (region.scrollWidth > region.clientWidth + 2)
+          return {height, issue: "스토리보드 가로 넘침 " + region.dataset.kind};
+      }
+      const cards = story.querySelector(".sb-cards");
+      if (cards && (cards.getBoundingClientRect().top < Math.max(wire.bottom, notes.bottom) ||
+                    getComputedStyle(cards).gridTemplateColumns.split(" ").length !== 2))
+        return {height, issue: "스토리보드 하단 기능 카드 2열 배치 오류"};
     }
     const diagrams = [];
     for (const svg of document.querySelectorAll("svg")) {

@@ -24,7 +24,7 @@ allowed-tools:
 
 # Project Docs: Update
 
-이미 만든 문서를 코드 변경에 맞춘다. 바뀌지 않은 문서와 보드는 건드리지 않는다.
+이미 만든 문서를 코드 변경에 맞춘다. 문서 데이터는 Markdown에서만 고친다.
 문서 규칙, 지시문, 검사기는 project-docs의 것을 그대로 쓴다. `BASE`는 `../project-docs`(이 스킬 옆의 project-docs 디렉터리)다.
 `OUT`은 명시한 폴더 또는 `<ROOT>/docs/*/docs-state.json`이 있는 폴더이고 기본값은 `<ROOT>/docs/project-docs`다.
 `DS`는 `python3 <BASE>/scripts/docs_state.py --root <ROOT> --out <OUT>`이다. 셸 변수에 넣지 말고 매번 전체 명령으로 쓴다.
@@ -40,43 +40,14 @@ DS plan --existing --since <커밋>         # 지정한 커밋 이후 변경만
 DS plan --only 08,18           # 사용자가 문서를 지목했을 때
 ```
 
-[작업 배정](../project-docs/references/run.md#작업-배정)에 따라 작업이 있으면 실행을 연다. 오케스트레이터만 문서당 작성자 한 명과 독립 검토자 한 명을 배정한다. 재위임하지 않는다.
-`blocked`가 남으면 UPDATE PARTIAL이다. `blocked`, `pass1`, `pass2`가 비어 있고 `needs`가 false이며 검토와 빌드도 완료된 경우에만 `UPDATE NOOP 영향받는 문서 없음`으로 끝낸다. 출력이 없거나 낡았으면 3절을 실행한다. 시험 절차가 달라졌으면 테스트만 바꾼 작업도 반영한다. `unchanged`는 작성자의 의견이다. 기준 커밋을 올리기 전에 검토자가 변경의 영향을 확인한다.
-계획 표(문서, 이유, 바뀐 파일 몇 개)를 사용자에게 한 번 보여 주고 답을 기다리지 않고 진행한다.
+[Markdown 작성과 검토](../project-docs/references/markdown.md)의 PD와 DS 명령을 사용한다. 이전 보드 원본 세트는 기존 폴더를 유지하고 별도 출력에서 Markdown으로 전환한다.
+`PD status`의 재검토, 미발행 항목과 `DS plan`의 pass1, pass2, needs를 합친다. 코드와 문서가 그대로이고 파생물도 최신이면 UPDATE NOOP로 마친다.
 
 ## 2. 갱신
 
-작성 전에 [개발 문서 누락 검사](../project-docs/references/run.md)에 따라 대상 문서의 코드 조사 목록을 만든다. 최종 `DS verify`에 `--inventory`로 전달한다. 누락이 있으면 해당 문서와 사용처를 다시 검토한다.
+1. `DS begin` 후 영향받는 개발 문서의 독립 조사 목록을 다시 수집한다. 변경 파일, 미커밋 변경과 삭제, 이전 기준 커밋 및 적용 버전을 작성자에게 전달한다. 바뀐 부분만 Markdown에서 고치고 기존 ID를 유지한다. 없어진 항목은 삭제됨으로 둔다.
+2. 문서별 작성자와 독립 검토자를 구분한다. 변경이 없어 보이는 경우도 근거 변경을 대조한다. 검토 양식, 수정 한도와 보류 처리는 Markdown 절차를 따른다. 재발행 전 `PD status`에서 모든 간접 사용처와 needs까지 확인한다.
+3. CSV는 새 `PD packet`에 든 승인된 상위 Markdown과 승인 요구, 수행 증적만으로 갱신한다. 코드, Git과 변경 파일을 CSV 담당자에게 전달하지 않는다. 실행표의 과거 수행 기록은 보존하고 변경된 기대값을 과거 시험의 합격 근거로 사용하지 않는다.
+4. 레이아웃만 바뀐 경우에는 기존 승인본을 사용한다. `ego-browser skill`을 읽고 전체 세트는 `PD build --complete`, 부분 세트는 `PD build`로 발행한다. 파생물에 직접 쓰거나 `dc2md.py`를 실행하지 않는다.
 
-`pass1`의 웨이브를 번호 순서로 돈다. 같은 웨이브의 문서는 한 메시지에서 서브에이전트를 함께 띄운다.
-`pass1`에 든 문서는 하나도 빼지 않는다. 일부만 갱신하면 같은 변경이 어떤 문서에는 있고 어떤 문서에는 없어서, 갱신하지 않은 쪽보다 더 헷갈린다. 바뀐 내용이 없는 문서는 작성 서브에이전트가 `unchanged`로 돌려준다.
-[작업 배정과 1차 실행](../project-docs/references/run.md#작업-배정)을 갱신 모드로 따른다. 작성자와 독립 검토자가 각각 `prompt.py write <키> 갱신`, `prompt.py review <키> 갱신`으로 지시를 읽는다.
-
-1. 직전 ID를 보관한다. 바뀐 파일, 근거 문서의 변경과 기준 커밋을 전달한다. 작성 결과는 `--writer-result <W>`로 기록한다. 09의 기준은 plan의 target_commit, 나머지는 head다.
-2. unchanged는 작성 결과를 기록하지 않는다. 변경 여부와 관계없이 문서 전체를 기계 검사하고 검토자에게 변경 원본, 상위 지적과 changed 또는 unchanged를 전달한다. 작성자의 영향 판단을 독립 대조한다.
-3. [수정과 재검토](../project-docs/references/run.md#수정과-재검토)와 1차 승인, 검토 근거 저장 절차를 따른다. 수정 기회 두 번은 2차까지 합산한다. unchanged의 기준 커밋은 2차 독립 검토가 끝나면 `--commit`과 `--reviewed --evidence-file <E>`로 함께 기록한다. 그대로인 문서의 작성 기준과 버전은 유지한다.
-
-상위 오류로 차단된 문서는 최초 계획에 있어도 대기한다. 독립적인 문서는 계속한다. 본문이 같아도 검토 대기 중인 문서를 임의로 빼지 않는다.
-
-갱신은 기존 ID를 바꾸지 않는다. 코드에서 사라진 항목은 ID를 남기고 "삭제됨"으로 적는다. 다이어그램이 있는 보드는 다이어그램과 표를 함께 맞춘다.
-
-## 3. 마무리
-
-09를 다시 쓴 경우 모든 문서의 기록이 끝나면 문서별 기준 버전 표를 다시 대조한다. 각 문서의 `written` 커밋을 기준으로 삼고, 이 값이 없는 이전 상태 파일에서는 `commit`을 쓴다. 달라진 행도 수정 한도 안에서 고치고 09를 다시 검사한다.
-
-[작성 실행 절차](../project-docs/references/run.md)의 2차 검토와 정보 페이지 단계를 실행한다. 최초 계획의 2차 대상과 `DS plan --existing`에 남은 문서를 모두 검토한다. `unchanged`도 독립 검토 근거를 남긴다. 문서 맵의 작성 상태와 기준은 stamp가 채운다.
-이어서 [project-docs 4절](../project-docs/SKILL.md)의 `DS verify`, 레이아웃 검사와 빌드를 포함한 마무리 절차를 따른다. 실패하거나 미완료 단계가 남으면 `UPDATE PARTIAL`로 보고한다.
-
-## 출력
-
-```text
-project-docs-update: docs/project-docs  기준 3f2a9c1..작업 트리
-| 문서 | 이유 | 결과 |
-|---|---|---|
-| 08 API 명세서 | 근거 경로 변경 | 자체 승인, 보드 2개 갱신 |
-| 25 릴리스 노트 | docs/history/changes.md 변경 | 자체 승인 |
-열람: docs/project-docs/html/index.html
-UPDATE OK 문서 2개 갱신
-```
-
-종료 줄은 `UPDATE OK|NOOP|PARTIAL|BLOCKED <요약>` 하나다. 검토 실패가 남으면 `PARTIAL`이다. 커밋하지 않는다.
+문서별 변경과 검사 결과, HTML 경로, 미확인 항목을 보고한다. 마지막 줄은 `UPDATE OK|NOOP|PARTIAL|BLOCKED <요약>`이다. 승인 대기나 검사 실패가 남으면 PARTIAL이다. 커밋하지 않는다.

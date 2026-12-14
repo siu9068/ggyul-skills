@@ -75,6 +75,7 @@ with tempfile.TemporaryDirectory() as root:
     assert p["base_commit"] is None and p["changed_files"] == []
     assert p["version"] is None and p["since"] is None and p["since_tag"] is None
     w = dict((x[0], x[1]) for x in p["pass1"])
+    assert "01" in w[2] and "02" in w[4] and {"02", "04", "05", "21"} <= ds.affected(["15"])
     assert w[3][-1] == "15" and w[5] == ["03", "16", "22"] and w[6][:4] == ["04", "14", "17", "19"], w
 
     # scope dev: V 문서가 계획에서 빠진다
@@ -127,7 +128,7 @@ with tempfile.TemporaryDirectory() as root:
     write(os.path.join(root, ds.HISTORY), "# 변경 기록\n- 결함 수정\n")
     c2 = commit(root, "history")
     p, _ = plan(root, "--since", c1)
-    assert set(p["why"]) == {"10", "25", "V09", "V12", "V13", "V15-CHG", "V14", "V15-REV"} and p["changed_files"] == [ds.HISTORY], p
+    assert set(p["why"]) == {"10", "25", "V01", "V05-DR", "V07", "V09", "V11", "V12", "V13", "V15-CHG", "V14", "V15-REV"} and p["changed_files"] == [ds.HISTORY], p
     # 커밋하지 않은 변경과 새 파일도 잡는다. 산출물 폴더는 changed_files에서 뺀다
     write(os.path.join(root, "src/job.ts"), "b")
     write(os.path.join(root, "src/new.ts"), "n")
@@ -387,7 +388,7 @@ with tempfile.TemporaryDirectory() as root:
     run(root, "record", "--doc", "04", "--status", "자체 승인", "--boards", '[{"file":"d04-01.dc.html","title":"a","h":1}]')
     write(os.path.join(proj, "d05-01.dc.html"), head + '<div data-screen="SCR-001"><h2 id="CMP-001">버튼</h2></div></x-dc>')
     rc, out = run(root, "check", "--doc", "05", "--files", "d05-01.dc.html")
-    assert rc == 1 and "시안 1/2" in out and "SCR-002" in out, out
+    assert rc == 1 and "시안 0/2" in out and "SCR-001" in out and "SCR-002" in out, out
     # 보조 앵커가 남의 ID를 대신하면 잡는다. RAW ID(커밋) 링크도 대상 보드에 그 id가 있어야 한다
     write(os.path.join(proj, "d09-01.dc.html"), head + '<h2>a</h2></x-dc>')
     write(os.path.join(proj, "d09-02.dc.html"), head + '<tr id="89a4237"><td>c</td></tr></x-dc>')
@@ -402,7 +403,8 @@ with tempfile.TemporaryDirectory() as root:
     assert json.load(open(os.path.join(root, "docs/project-docs/docs-state.json")))["docs"]["04"]["note"] == "지적 2건"
     run(root, "config", "--scope", "all")
     out = run(root, "deps")[1]
-    assert "| 02 기능 정의서 | 01 서비스 기획서 |" in out and out.count("\n| ") == 43, out
+    assert "| 15 PRD | 01 서비스 기획서 |" in out
+    assert "| 02 기능 정의서 | 01 서비스 기획서, 15 PRD |" in out and out.count("\n| ") == 43, out
     assert "| 04 스토리보드 | 01 서비스 기획서, 02 기능 정의서, 03 정책 정의서, 16 IA 정보구조도 |" in out, out
 
 # build_html: 페이지마다 html, 보드 카드, 링크 바꾸기, 스크립트 제거
@@ -428,15 +430,16 @@ with tempfile.TemporaryDirectory() as out_dir:
     with contextlib.redirect_stdout(buf):
         assert build_html.main(["--out", out_dir]) == 0
     assert buf.getvalue().strip() == "BUILD OK pages=2 boards=3", buf.getvalue()
-    h0 = open(os.path.join(out_dir, "html/d00.html"), encoding="utf-8").read()
-    assert 'href="d02.html#artboard-d02-01"' in h0 and 'href="d02.html"' in h0 and 'href="#artboard-d00-02"' in h0, h0
+    assert not os.path.exists(os.path.join(out_dir, "html/d00.html"))
+    h0 = open(os.path.join(out_dir, "html/d00-문서-맵.html"), encoding="utf-8").read()
+    assert 'href="d02-기능-정의서.html#artboard-d02-01"' in h0 and 'href="d02-기능-정의서.html"' in h0 and 'href="#artboard-d00-02"' in h0, h0
     assert 'href="#page-needs"' not in h0
     assert h0.index('id="artboard-d00-01"') < h0.index('id="artboard-d00-02"') and ".t{color:red}" in h0
     assert "<script" not in h0 and "support.js" not in h0 and "DCLogic" not in h0
     assert 'href="index.html"' in h0 and "margin:40px auto" in h0 and "width:1280px" in h0
-    assert 'href="d00.html#artboard-d00-02"' in open(os.path.join(out_dir, "html/d02.html"), encoding="utf-8").read()
+    assert 'href="d00-문서-맵.html#artboard-d00-02"' in open(os.path.join(out_dir, "html/d02-기능-정의서.html"), encoding="utf-8").read()
     idx = open(os.path.join(out_dir, "html/index.html"), encoding="utf-8").read()
-    assert idx.index('href="d00.html"') < idx.index('href="d02.html"') and "00 문서 맵" in idx
+    assert idx.index('href="d00-문서-맵.html"') < idx.index('href="d02-기능-정의서.html"') and "00 문서 맵" in idx
 # sources: 쉼표가 든 근거는 JSON 배열로 받고, 괄호 안 쉼표가 든 쉼표 목록은 거부한다. 00의 기준 칸은 쓴 커밋의 태그다
 with tempfile.TemporaryDirectory() as root:
     proj = os.path.join(root, "docs/project-docs/project")

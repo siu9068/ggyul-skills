@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 import board_tools
 import build_html
+import document_index
 import measure_heights
 
 
@@ -23,6 +24,10 @@ class LayoutTest(unittest.TestCase):
         self.state = self.out / "docs-state.json"
         self.state.write_text("{}")
 
+    def test_page_filename(self):
+        self.assertEqual(build_html.page_filename({"id": "v05-ds", "name": "V05 설계 명세"}), "v05-ds-설계-명세.html")
+        self.assertEqual(build_html.page_filename({"id": "needs", "name": "요청 / 확인 #1"}), "needs-요청-확인-1.html")
+
     def test_navigation(self):
         canvas = {"title": "문서 & 이력", "pages": [{"id": "d08", "name": "08 API"}, {"id": "v01", "name": "V01 계획"}],
                   "boards": {"a.dc.html": {"page": "d08", "title": "EX-08 API 1/2 요청 & 응답"},
@@ -33,14 +38,31 @@ class LayoutTest(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(build_html.main(["--out", str(self.out)]), 0)
         index = (self.out / "html/index.html").read_text()
-        self.assertEqual(index.count('href="d08.html"'), 1)
+        self.assertEqual(index.count('href="d08-API.html"'), 1)
+        self.assertIn('href="v01-계획.html"', index)
+        self.assertTrue((self.out / "html/v01-계획.html").is_file())
         self.assertIn("개발 문서", index)
         self.assertIn("CSV 밸리데이션", index)
-        page = (self.out / "html/d08.html").read_text()
+        page = (self.out / "html/d08-API.html").read_text()
+        self.assertIn('href="v01-계획.html"', page)
         self.assertIn('href="#artboard-a">1. 요청 &amp; 응답</a>', page)
         self.assertIn('href="#artboard-b">2. 오류</a>', page)
         self.assertEqual(page.count(".test{color:red}"), 1)
         self.assertNotIn("<script", page)
+
+    def test_document_index(self):
+        page = {"id": "d03", "name": "정책 & 권한"}
+        sections = [("artboard-a", "권한 <관리>"), ("artboard-b", "수정")]
+        listing = document_index.render(page, sections, ["", ""])
+        self.assertIn('href="#artboard-a">권한 &lt;관리&gt;</a>', listing)
+        self.assertLess(listing.index("권한 &lt;관리&gt;"), listing.index("수정"))
+        single = ["<h2>ID 규칙</h2><h2>역할</h2>"]
+        self.assertFalse(document_index.render(page, sections[:1], single))
+        single[0] += '<h2><a href="#ref">자료</a> 삭제</h2>'
+        listing = document_index.render(page, sections[:1], single)
+        self.assertNotIn("ID 규칙", listing)
+        self.assertIn('href="#pd-topic-2">자료 삭제</a>', listing)
+        self.assertIn('<h2 id="pd-topic-2"><a href="#ref">자료</a> 삭제</h2>', single[0])
 
     @unittest.skipUnless(os.getenv("PROJECT_DOCS_BROWSER") == "1", "ego-browser 실측은 PROJECT_DOCS_BROWSER=1")
     def test_korean_table_wrapping(self):
@@ -56,6 +78,13 @@ class LayoutTest(unittest.TestCase):
         (self.project / "header.dc.html").write_text('<main>' + broken + '</main>')
         (self.project / "link.dc.html").write_text('<main>' + broken.replace("상태", "값") + '</main>')
         (self.project / "screen.dc.html").write_text('<main><div data-screen="SCR-001">' + broken + '</div></main>')
+        (self.project / "story.dc.html").write_text(
+            '<main data-doc="d04"><div class="sb-wire" data-n="1">와이어</div>'
+            '<div class="sb-notes" data-desc="1">설명</div></main>')
+        (self.project / "sidebar.dc.html").write_text(
+            '<main data-doc="d04" data-screen="SCR-001" style="display:grid;grid-template-columns:7fr 3fr">'
+            '<div class="sb-wire"><div data-kind="사이드바">메뉴</div><div class="sb-body">본문</div></div>'
+            '<div class="sb-notes">설명</div></main>')
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             result = measure_heights.main(["--out", str(self.out)])
@@ -63,6 +92,8 @@ class LayoutTest(unittest.TestCase):
         self.assertEqual(sorted(buf.getvalue().splitlines()), [
             "LAYOUT FAIL header.dc.html 한글 한 글자 줄바꿈 TH 상태",
             "LAYOUT FAIL link.dc.html 한글 한 글자 줄바꿈 TD 처리중",
+            "LAYOUT FAIL sidebar.dc.html 스토리보드 사이드바 또는 브랜드 위치 오류",
+            "LAYOUT FAIL story.dc.html 스토리보드 와이어프레임과 화면 설명의 좌우 배치 오류",
         ])
 
     def test_diagram_geometry(self):

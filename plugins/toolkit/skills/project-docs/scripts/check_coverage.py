@@ -15,7 +15,7 @@ COLUMNS = {
 }
 
 
-def problems(out, state, inventory=None):
+def problems(out, state, inventory=None, parsed=None):
     """검사 대상 키가 없으면 목록 대조를 생략한다. 빈 배열은 해당 항목이 없다는 뜻이다."""
     if inventory is not None and (not isinstance(inventory, dict) or not inventory):
         return ["FAIL 조사목록 문서 키와 항목 배열이 있는 객체가 필요하다"]
@@ -36,11 +36,11 @@ def problems(out, state, inventory=None):
         defined, named, ac, removed = set(), {}, set(), set()
         for board in state["docs"].get(key, {}).get("boards", []):
             path = Path(out) / "project" / board["file"]
-            if not path.is_file():
+            if parsed is None and not path.is_file():
                 continue  # 파일 누락은 docs_state에서 확인한다
-            parsed = Board(path)
-            defined.update(parsed.ids)
-            for head, row, _ in parsed.rows:
+            content = Board(path) if parsed is None else parsed[path.name]
+            defined.update(content.ids)
+            for head, row, _ in content.rows:
                 fields = dict(zip(head, row))
                 ident = fields.get(id_col, "")
                 if "삭제됨" in row:

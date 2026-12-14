@@ -3,8 +3,8 @@
 
   python3 build_html.py [--out <출력 폴더>]   (기본 docs/project-docs)
 
-canvas.json의 pages 순서대로 <out>/html/<page>.html을 만든다. 보드는 폭 1280 카드로 세로로 잇고 id="artboard-<보드>"를 붙인다.
-보드 안 조각 링크를 바꾼다: #artboard-X는 X가 다른 페이지 보드면 <그 page>.html#artboard-X, #page-P는 P.html.
+canvas.json의 pages 순서대로 <out>/html/d00-문서-맵.html처럼 페이지 ID와 제목으로 파일을 만든다.
+보드는 폭 1280 카드로 세로로 잇고 #page-P와 다른 페이지의 #artboard-X 링크에 대상 파일명을 넣는다.
 support.js와 data-dc-script 같은 스크립트는 넣지 않는다. <out>/html/index.html은 문서 목록이다.
 docs-state.json에 버전이 있으면 목록 위에 현재 버전과 이전 버전 링크를 둔다. 동결본(frozen)은 다시 빌드하지 않는다.
 """
@@ -15,6 +15,7 @@ import os
 import re
 import sys
 
+import document_index
 from measure_heights import board_parts
 
 CSS = """
@@ -84,25 +85,35 @@ def slug(f):
     return re.sub(r"[^A-Za-z0-9_-]", "-", f[: -len(".dc.html")])
 
 
+def page_filename(p):
+    pid = p["id"]
+    name = p.get("name", "").strip()
+    # d00은 00, v05-ds와 v05-dr은 V05로 시작하는 제목을 쓴다.
+    number, _, title = name.partition(" ")
+    if "d" + number == pid or number.lower() == pid.split("-")[0]:
+        name = title
+    suffix = re.sub(r"[^\w]+", "-", name).strip("-")
+    return pid + ("-" + suffix if suffix else "") + ".html"
+
+
 def page_link(p, cur=None):
     current = ' aria-current="page"' if p["id"] == cur else ""
-    return f'<a href="{html.escape(p["id"])}.html"{current}>{html.escape(p.get("name", p["id"]))}</a>'
+    return f'<a href="{html.escape(page_filename(p))}"{current}>{html.escape(p.get("name", p["id"]))}</a>'
 
 
-def nav(pages, page, mine, boards):
+def nav(pages, page, sections, outline):
     links = "".join(page_link(p, page["id"]) for p in pages)
     title = html.escape(page.get("name", page["id"]))
-    sections = []
-    if len(mine) > 1:
-        for i, f in enumerate(mine, 1):
-            label = boards[f].get("title") or ""
-            # 표준 제목의 공통 접두사를 빼고 구별되는 절 이름만 남긴다.
-            label = re.sub(r"^.*?\s+\d+/\d+\s*", "", label)
-            text = f"{i}. {label}" if label else f"{i}번 보드"
-            sections.append(f'<a href="#artboard-{slug(f)}">{html.escape(text)}</a>')
+    jumps = []
+    if outline:
+        label = "기능 목록" if page["id"] == "d02" else "목차"
+        jumps.append(f'<a href="#pd-contents">{label}</a>')
+    if len(sections) > 1:
+        for i, (target, label) in enumerate(sections, 1):
+            jumps.append(f'<a href="#{target}">{i}. {html.escape(label)}</a>')
     return ('<nav class="pd-index" aria-label="문서 탐색"><a href="index.html">목록</a>'
             f'<details><summary>{title}</summary><div>{links}</div></details>'
-            f'<div class="pd-sections">{"".join(sections)}</div></nav>')
+            f'<div class="pd-sections">{"".join(jumps)}</div></nav>')
 
 
 def contents(pages):
@@ -170,7 +181,7 @@ def main(argv=None):
         canvas = json.load(f)
     pages, boards = canvas.get("pages", []), canvas.get("boards", {})
     page_of = {slug(f): e.get("page") for f, e in boards.items()}
-    pids = {p["id"] for p in pages}
+    files = {p["id"]: page_filename(p) for p in pages}
     names = {p["id"]: p.get("name", "") for p in pages}
 
     def pending_page(m):
@@ -178,7 +189,7 @@ def main(argv=None):
         target = state.get("docs", {}).get(m[1], {}).get("page")
         name = names.get(target, "")
         if name and html.unescape(m[2]).strip() in (name, name.partition(" ")[2]):
-            return f'<a href="{html.escape(target)}.html">{m[2]}</a>'
+            return f'<a href="{html.escape(files[target])}">{m[2]}</a>'
         return m[0]
 
     out_dir = os.path.join(a.out, "html")
@@ -189,10 +200,10 @@ def main(argv=None):
 
         def link(m):
             kind, target = m[2], m[3]
-            if kind == "page" and target in pids:
-                return f'href="{target}.html"'
-            if kind == "artboard" and page_of.get(target) in pids:
-                prefix = "" if page_of[target] == pid else page_of[target] + ".html"
+            if kind == "page" and target in files:
+                return f'href="{html.escape(files[target])}"'
+            if kind == "artboard" and page_of.get(target) in files:
+                prefix = "" if page_of[target] == pid else html.escape(files[page_of[target]])
                 return f'href="{prefix}#artboard-{target}"'
             broken.append(f"{f} #{kind}-{target}")
             return m.group(0)
@@ -209,7 +220,12 @@ def main(argv=None):
             body = reading_body(body, slug(f))
             cards.append(f'<section class="pd-board" id="artboard-{slug(f)}">{body}</section>')
             n += 1
-        rendered[pid] = doc(p.get("name", pid), "".join(styles), nav(pages, p, mine, boards) + "".join(cards))
+        sections = []
+        for i, f in enumerate(mine, 1):
+            label = re.sub(r"^.*?\s+\d+/\d+\s*", "", boards[f].get("title") or "")
+            sections.append(("artboard-" + slug(f), label or f"{i}번 보드"))
+        outline = document_index.render(p, sections, cards)
+        rendered[pid] = doc(p.get("name", pid), "".join(styles), nav(pages, p, sections, outline) + outline + "".join(cards))
     # 모든 보드의 링크를 확인한 뒤에만 기존 열람본을 교체한다.
     if broken:
         for issue in broken:
@@ -217,7 +233,7 @@ def main(argv=None):
         return 1
     os.makedirs(out_dir, exist_ok=True)
     for pid, page in rendered.items():
-        with open(os.path.join(out_dir, f"{pid}.html"), "w", encoding="utf-8") as fh:
+        with open(os.path.join(out_dir, files[pid]), "w", encoding="utf-8") as fh:
             fh.write(page)
     ver = state.get("version") if isinstance(state.get("version"), str) else None
     prev = ", ".join(f'<a href="../{html.escape(v["dir"])}/html/index.html">{html.escape(v["version"])}</a>' for v in state.get("versions", []))

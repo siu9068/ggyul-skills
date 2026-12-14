@@ -35,12 +35,14 @@
   lint                           project/의 형식: support.js 줄, x-dc, data-dc-script, canvas.json boards와 order, 파일 이름
 """
 import argparse
+import base64
 import uuid
 from pathlib import Path
 import functools
 import hashlib
 import check_consistency
 import check_coverage
+from design_capture import png_size
 import glob
 import datetime
 import json
@@ -56,7 +58,7 @@ from html.parser import HTMLParser
 DOCS = [
     ("00", "문서 맵", 1, []),
     ("09", "저장소와 릴리스 태그", 2, []),
-    ("01", "서비스 기획서", 3, []),
+    ("01", "서비스 기획서", 2, []),
     ("06", "아키텍처 설계서", 3, []),
     ("07", "테이블 정의서와 ERD", 3, []),
     ("08", "API 명세서", 3, []),
@@ -64,11 +66,11 @@ DOCS = [
     ("11", "PR과 CI 기록", 3, ["09"]),
     ("12", "환경 구성 정보", 3, []),
     ("13", "배포 절차서", 3, []),
-    ("15", "PRD", 3, []),
-    ("02", "기능 정의서", 4, ["01"]),
+    ("15", "PRD", 3, ["01"]),
+    ("02", "기능 정의서", 4, ["01", "15"]),
     ("18", "시스템 플로우와 시퀀스", 4, ["06", "08"]),
     ("20", "외부 인터페이스 명세", 4, ["01", "06"]),
-    ("21", "비기능 요구사항", 4, ["01", "06", "12"]),
+    ("21", "비기능 요구사항", 4, ["01", "15", "06", "12"]),
     ("23", "배치 작업 명세", 4, ["06", "12"]),
     ("24", "데이터 이관 계획", 4, ["07"]),
     ("25", "릴리스 노트", 4, ["09", "10"]),
@@ -80,21 +82,21 @@ DOCS = [
     ("17", "유저 플로우", 6, ["01", "02", "16"]),
     ("19", "상태 전이도", 6, ["02", "03", "07"]),
     ("05", "UI 디자인 시안", 7, ["04"]),
-    ("V01", "밸리데이션 계획서", 7, ["01", "11"]),
+    ("V01", "밸리데이션 계획서", 7, ["01", "11", "10"]),
     ("V02", "사용자 요구사항", 7, ["01", "02", "03"]),
     ("V06", "설치 적격성 평가 계획", 7, ["09", "12", "13"]),
-    ("V03", "기능 위험 평가", 8, ["02", "V02"]),
-    ("V04", "기능 명세", 8, ["02", "03", "04", "07", "08", "V02"]),
+    ("V03", "기능 위험 평가", 8, ["02", "V02", "03"]),
+    ("V04", "기능 명세", 8, ["02", "03", "04", "07", "08", "V02", "01"]),
     ("V07", "설치 적격성 평가 보고", 8, ["V01", "V06"]),
     ("V10", "성능 적격성 평가 계획", 8, ["01", "V02"]),
     ("V05-DS", "설계 명세", 9, ["06", "07", "08", "12", "V04"]),
-    ("V08", "운영 적격성 평가 계획", 9, ["03", "04", "08", "14", "V03", "V04"]),
+    ("V08", "운영 적격성 평가 계획", 9, ["03", "04", "08", "14", "V03", "V04", "V02"]),
     ("V11", "성능 적격성 평가 보고", 9, ["V01", "V10"]),
-    ("V05-DR", "설계 검토 기록", 10, ["V02", "V04", "V05-DS"]),
+    ("V05-DR", "설계 검토 기록", 10, ["V02", "V04", "V05-DS", "10"]),
     ("V09", "운영 적격성 평가 보고", 10, ["10", "V01", "V08"]),
     ("V12", "추적표", 11, ["V02", "V03", "V04", "V05-DS", "V05-DR", "V06", "V07", "V08", "V09", "V10", "V11"]),
-    ("V13", "밸리데이션 요약 보고서", 12, ["V01", "V05-DR", "V07", "V09", "V11", "V12"]),
-    ("V15-CHG", "변경", 12, ["10", "13", "V12"]),
+    ("V13", "밸리데이션 요약 보고서", 12, ["V01", "V05-DR", "V07", "V09", "V11", "V12", "V03"]),
+    ("V15-CHG", "변경", 12, ["10", "13", "V12", "11"]),
     ("V14", "밸리데이션 인증서", 13, ["09", "01", "V01", "V13"]),
     ("V15-REV", "정기 검토", 13, ["03", "07", "10", "14", "V15-CHG"]),
 ]
@@ -370,6 +372,16 @@ def pending_reviews(state, proj, root):
                 any(saved != origin(root, name) for name, saved in row.get("extra", {}).items())
                 for row in evidence.values()):
             pending[key] = "검토 후 원본 변경"
+    if state.get("md_format") and not state.get("frozen"):
+        import md_review
+        out = Path(proj).parent
+        pending.update(md_review.check_many(root, out, state["docs"]))
+        for key, st in state["docs"].items():
+            path = md_review.source(out, key)
+            if key not in pending and (
+                    st.get("md_sha") != hashlib.sha256(path.read_bytes()).hexdigest() or
+                    st.get("review_sha") != hashlib.sha256((out / "md/reviews" / path.name).read_bytes()).hexdigest()):
+                pending[key] = "검토한 Markdown 미발행"
     return pending
 
 
@@ -779,6 +791,7 @@ class Scan(HTMLParser):
         self.titles, self.heading = [], None
         self.json_examples, self.example = [], None
         self.diagrams = []
+        self.captures, self.redirects = set(), set()
         self.tree = Node("#root", {})
         self.stack = [self.tree]
 
@@ -802,7 +815,8 @@ class Scan(HTMLParser):
         if tag == "h1":
             self.heading = []
         if tag == "svg":
-            self.diagrams.append({"markers": set(), "refs": set(), "nodes": 0})
+            self.diagrams.append({"markers": set(), "refs": set(), "nodes": 0,
+                                  "overview": a.get("data-erd-overview") == "07"})
         if self.diagrams and tag in ("path", "line", "polyline", "marker", "rect", "ellipse", "circle", "polygon"):
             diagram = self.diagrams[-1]
             if tag == "marker" and a.get("id"):
@@ -819,6 +833,10 @@ class Scan(HTMLParser):
             self.desc.append(a["data-desc"])
         if a.get("data-screen"):
             self.screens.add(a["data-screen"])
+        if tag == "img" and a.get("data-screen") and (a.get("src") or "").startswith("data:image/png;base64,"):
+            self.captures.add(a["data-screen"])
+        if a.get("data-redirect"):
+            self.redirects.add(a["data-redirect"])
         if tag == "a":
             self.link = [a.get("href") or "", ""]
         if tag in self.SKIP:
@@ -909,6 +927,19 @@ def env_secrets(root):
     return vals
 
 
+def secret_scan_text(raw):
+    """검증된 PNG는 Base64로 인한 오탐을 피하고 원본 바이트에서 비밀값을 찾는다."""
+    def decode(match):
+        try:
+            data = base64.b64decode(match[1], validate=True)
+            png_size(data)
+        except ValueError:
+            return match[0]
+        return 'src="' + data.decode("utf-8", errors="replace") + '"'
+
+    return re.sub(r'src="data:image/png;base64,([A-Za-z0-9+/=]+)"', decode, raw)
+
+
 def cmd_check(args):
     return check_doc(args, live(args.out), scan, final=False)
 
@@ -963,7 +994,7 @@ def check_doc(args, state, read, final):
         for diagram in sc.diagrams:
             for name in sorted(diagram["refs"] - diagram["markers"]):
                 bad("화살촉", b["file"], f"{name} 정의가 같은 SVG에 없다")
-            if diagram["nodes"] > 12:
+            if diagram["nodes"] > 12 and not (key == "07" and diagram["overview"]):
                 bad("도식", b["file"], "노드가 12개를 넘는다. 흐름을 나눈다")
         if final:
             title = " ".join(b.get("title", "").split())
@@ -1025,10 +1056,11 @@ def check_doc(args, state, read, final):
                 bad("괄호", b["file"], f"괄호 부연: {m.group(0)}. 코드 문구를 그대로 옮긴 것이면 <code>로 감싼다")
             if len(re.findall(r"[가-힣][.!?](?=\s|$)", t)) >= 2:
                 bad("서술형", b["file"], f"한 칸에 문장이 둘 이상이다. 한 줄에 한 가지만 쓰거나 행과 목록으로 나눈다: {t}")
-        for m in SECRET_RE.finditer(raw):
+        scan_text = secret_scan_text(raw) if key == "05" else raw
+        for m in SECRET_RE.finditer(scan_text):
             bad("시크릿", b["file"], f"시크릿처럼 보이는 값: {m.group(0)[:12]}...")
         for v in secrets:
-            if v in raw:
+            if v in raw or v in scan_text:
                 bad("시크릿", b["file"], f".env의 실제 값이 들어 있다: {v[:4]}...")
         for rule, where_ in captions(sc.tree):
             if rule == "부제":
@@ -1053,14 +1085,15 @@ def check_doc(args, state, read, final):
             p = os.path.join(proj, b["file"])
             if os.path.isfile(p):
                 scr.update(i for i in read(p)[0].ids if id_owner(i) == "04")
-        have = set()
+        have, redirects = set(), set()
         for b in st["boards"]:
             p = os.path.join(proj, b["file"])
             if os.path.isfile(p):
-                have |= read(p)[0].screens
-        for s_ in sorted(scr - have):
+                have |= read(p)[0].captures
+                redirects |= read(p)[0].redirects
+        for s_ in sorted(scr - have - redirects):
             bad("시안누락", "-", f"04의 화면 {s_}에 data-screen=\"{s_}\"인 시안 보드가 없다")
-        print(f"시안 {len(scr & have)}/{len(scr)}")
+        print(f"시안 {len(scr & have)}/{len(scr - redirects)} 화면 없는 이동 {len(redirects)}")
     if not final:
         current = dict(state, docs={**state["docs"], key: st})
         probs.extend(check_consistency.problems(args.out, current, key))
@@ -1274,7 +1307,7 @@ def cmd_checkpoint(args):
     if not state["docs"] or reviews:
         raise Fail("동결 전 정확성 검토 필요: " + ", ".join(reviews))
     os.makedirs(dest)
-    for d in ("project", "html", "md"):
+    for d in ("project", "html", "md", "pdf"):
         if os.path.isdir(os.path.join(args.out, d)):
             shutil.copytree(os.path.join(args.out, d), os.path.join(dest, d))
     save(dest, dict(state, frozen=True))

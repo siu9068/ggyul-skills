@@ -13,7 +13,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", required=True, type=Path)
     parser.add_argument("--tmp", required=True, type=Path)
-    parser.add_argument("--doc", required=True, choices=ds.KEYS)
+    parser.add_argument("--doc", required=True, choices=[k for k in ds.KEYS if not k.startswith("V")])
     parser.add_argument("--add", action="append", nargs=3, metavar=("ID", "PATH", "LINE"))
     args = parser.parse_args()
     root = args.root.resolve()

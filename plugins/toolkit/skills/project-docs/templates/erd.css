@@ -1,0 +1,12 @@
+.pd-document>table.erd-index :is(th,td):nth-child(even){width:7em;text-align:center}
+.erd-key{display:flex;flex-wrap:wrap;gap:16px;align-items:center;font-size:14px;margin:12px 0 20px;color:#52677e}
+.schema-map .entity:is(:focus,:hover) rect{stroke:#486481}
+.erd-domain a:is(:focus,:hover) text{text-decoration:underline}
+.erd-domain path[data-fk]:hover{stroke:#274059;stroke-width:4}
+@media print{
+  .pd-document[data-doc="d07"]:has(.schema-map) .pd-meta{font-size:12px;margin-bottom:8px}
+  .pd-document[data-doc="d07"]:has(.schema-map) .pd-meta :is(th,td){padding-block:4px!important}
+  .pd-document[data-doc="d07"]>table.erd-index>*>tr>:is(th,td){padding-block:4px!important}
+  .pd-document[data-doc="d07"] .schema-map{max-height:330mm;margin-inline:auto}
+  .pd-document[data-doc="d07"] .erd-domain{max-height:302mm;margin-inline:auto}
+}

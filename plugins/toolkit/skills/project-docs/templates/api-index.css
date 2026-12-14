@@ -1,0 +1,25 @@
+.api-index{max-height:6400px;overflow:auto}
+section.pd-board .api-index{max-height:none;overflow:visible}
+.api-index table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px}
+.api-index caption{text-align:left;padding:8px 0 12px;font-weight:600}
+.api-index th,.api-index td{padding:10px 12px;text-align:left;vertical-align:top;border-bottom:1px solid #d4dee5;overflow-wrap:anywhere;word-break:keep-all}
+.api-index th{position:sticky;top:0;background:#eaf0f4;color:#274059}
+.api-index th:first-child{width:6em}
+.api-index th:nth-child(2){width:5em}
+.api-index th:nth-child(3){width:39%}
+.api-index tbody tr:is(:hover,:focus-within){background:#f1f8fa}
+.api-index strong{display:inline-block;padding:2px 6px;border-radius:4px;font-size:12px;color:#34465b;background:#eef1f5}
+.api-index [data-method="GET"]{color:#14586e;background:#e6f4fa}
+.api-index [data-method="POST"]{color:#176045;background:#e4f5ee}
+.api-index :is([data-method="PATCH"],[data-method="PUT"]){color:#7f490b;background:#fff1dc}
+.api-index [data-method="DELETE"]{color:#942e36;background:#fcecef}
+@media screen and (max-width:960px){
+  .api-index table{min-width:920px}
+}
+@media print{
+  .api-index{max-height:none;overflow:visible}
+  .api-index table{break-inside:auto}
+  .api-index th{position:static}
+  .api-index thead{display:table-header-group;break-inside:avoid}
+  .api-index tr{break-inside:avoid}
+}

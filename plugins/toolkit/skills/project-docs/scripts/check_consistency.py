@@ -273,7 +273,7 @@ def reading_hints(rows):
             seen[values] = label
 
 
-def problems(out, state, key=None):
+def problems(out, state, key=None, parsed=None):
     """개별 검사에서는 작성 중인 계획서와 아직 갱신 전인 보고서를 비교하지 않는다."""
     docs = state["docs"]
     keys = set(docs) if key is None else {key}
@@ -287,9 +287,9 @@ def problems(out, state, key=None):
     for k in sorted(needed):
         for b in docs.get(k, {}).get("boards", []):
             path = Path(out) / "project" / b["file"]
-            if not path.is_file():
+            if parsed is None and not path.is_file():
                 continue  # 파일 존재 여부는 docs_state의 check와 lint가 검사한다
-            board = Board(path)
+            board = Board(path) if parsed is None else parsed[path.name]
             for ident in board.ids:
                 if ident in owners and k in keys:
                     errors.append(f"FAIL ID중복 {path.name} {ident} 기존 정의 {owners[ident]}")

@@ -66,6 +66,7 @@ if __name__ == "__main__":
     parser.add_argument("--diagram", action="store_true")
     args = parser.parse_args()
     try:
-        print(render(args.role, args.key, args.mode, args.diagram))
+        import md_prompt
+        print(md_prompt.render(args.role, args.key))
     except ValueError as e:
         parser.error(str(e))

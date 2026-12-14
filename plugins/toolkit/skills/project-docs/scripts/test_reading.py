@@ -29,11 +29,11 @@ with TemporaryDirectory() as root:
     assert build_html.main(["--out", root]) == 0
     published = out / "html/d02.html"
     text = published.read_text()
-    assert 'href="d08.html"' in text and '#page-d08' not in text
-    assert '<a href="d08.html">API 명세서</a>' in text
+    assert '<a href="d08-API-명세서.html">API</a>' in text and '#page-d08' not in text
+    assert '<a href="d08-API-명세서.html">API 명세서</a>' in text
     assert '<span data-unowned="08">처리명</span>' in text
     assert text.index('class="pd-meta"') < text.index("AB-02") < text.index("예시") < text.rindex("</details>") < text.index("시험 결과")
-    assert 'class="pd-meta"' not in (out / "html/d08.html").read_text()
+    assert 'class="pd-meta"' not in (out / "html/d08-API-명세서.html").read_text()
     ids = re.findall(r'\bid="([^"]+)"', text)
     assert len(ids) == len(set(ids))
     assert sum('url(#' + i + ')' in text for i in ids) == 2

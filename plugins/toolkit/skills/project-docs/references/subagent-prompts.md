@@ -1,3 +1,5 @@
+> 이전 보드 형식의 기록이다. 현재 작성자와 검토자는 [Markdown 절차](markdown.md)와 md_prompt.py를 따른다.
+
 # 서브에이전트 지시문
 
 실행 인자는 run.md의 작업 배정 절에서 전달한다. scripts/prompt.py가 아래 절을 역할과 단계에 맞게 선택한다.

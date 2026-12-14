@@ -1,0 +1,34 @@
+.ia-tree{--line:#90a8b5;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
+.ia-tree ul{list-style:none;margin:0;padding:0}
+.ia-tree li,.ia-tree ul{position:relative}
+.ia-tree .ia-root{display:inline-flex;align-items:center;gap:24px;padding:11px 16px;background:#173d51;color:white;border-radius:7px;font-size:18px}
+.ia-root span{font-size:13px;color:#d9f0f1}
+.ia-tree .ia-branches{display:flex;padding-left:10px;margin-left:15px;border-left:1px solid var(--line)}
+.ia-tree .ia-branches:last-child{border-left-color:transparent}
+.ia-tree .ia-branches:last-child::before{content:"";position:absolute;left:-1px;height:18px;border-left:1px solid var(--line)}
+.ia-branches>li{flex:1;min-width:0;padding:36px 8px 0;break-inside:avoid}
+.ia-branches>li::before,.ia-branches>li::after{content:"";position:absolute;top:18px;left:0;right:0;border-top:1px solid var(--line)}
+.ia-branches>li:first-child::before{left:-10px}
+.ia-branches>li:last-child::before{right:50%}
+.ia-branches>li::after{left:50%;width:0;height:18px;border-left:1px solid var(--line)}
+.ia-tree li>b{display:block;border-radius:5px;background:#dcf0ef;color:#11555c;text-align:center;padding:9px 6px;font-size:15px}
+.ia-tree li>ul{padding-left:12px}
+.ia-tree li li{padding:7px 0 0 14px;border-left:1px solid var(--line)}
+.ia-tree li li:last-child{border-left-color:transparent}
+.ia-tree li li::before{content:"";position:absolute;top:0;left:-1px;width:14px;height:24px;border-bottom:1px solid var(--line)}
+.ia-tree li li:last-child::before{border-left:1px solid var(--line);border-bottom-left-radius:5px}
+.ia-tree li>a{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 6px;padding:6px 9px;border:1px solid #c8d5dc;border-radius:5px;text-decoration:none;background:white}
+.ia-tree li>a:is(:hover,:focus-visible){background:#edfaf8;border-color:#267571}
+.ia-tree a strong{font-size:14px}
+.ia-tree a small{font-size:11px;color:#476175}
+.ia-tree a code{grid-column:1/-1;font:12px/1.35 ui-monospace,monospace;color:#51677a;white-space:normal}
+@media screen and (max-width:960px){
+ .ia-tree .ia-branches{display:block;border-left-color:var(--line)}
+ .ia-tree .ia-branches:last-child::before,.ia-branches>li::after{display:none}
+ .ia-branches>li{padding:12px 0 0 10px}
+ .ia-tree .ia-branches>li::before{top:30px;left:-10px;width:20px}
+}
+@media print{
+ .ia-tree .ia-branches{break-inside:avoid}
+ .ia-tree li>a{padding-block:4px}
+}
