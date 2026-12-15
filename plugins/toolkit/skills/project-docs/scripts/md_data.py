@@ -1,5 +1,6 @@
 """문서용 Markdown 부분집합. 원문 검사와 HTML 생성이 같은 표와 ID를 쓴다."""
 from dataclasses import dataclass, field
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -235,6 +236,10 @@ def check_template(key, boards):
     for title, head in re.findall(r"^### (.+)\n\n(\|.*\|)$", text, re.M):
         name, _, kind = title.partition(" [")
         sections[name] = (kind.rstrip("]"), cells(head))
+    required = PLANNING_CORE.get(key, set(sections))
+    if key in ds.EXEC_DOCS:
+        columns = sections["실행 기록"][1]
+        sections["과거 수행 기록"] = ("", ["당시 " + c if c in ("기대값", "기대 결과") else c for c in columns])
     seen = set()
     for board in boards:
         for i, (kind, title) in enumerate(board.parts):
@@ -261,7 +266,7 @@ def check_template(key, boards):
                 raise ValueError(f"{key} {title} 열 이름 또는 순서 불일치. 기준 {columns}")
             if key in PLANNING_CORE:
                 check_planning_rows(key, title, value)
-    missing = PLANNING_CORE.get(key, sections.keys()) - seen
+    missing = required - seen
     if missing:
         raise ValueError(f"{key} 서식 절 누락 " + ", ".join(sorted(missing)))
 
@@ -289,6 +294,47 @@ def validate(documents, survey, key=None, root=None, hints=True):
     errors += check_coverage.problems(".", {"docs": scope}, {k: survey[k] for k in required} or None, parsed)
     if errors:
         raise ValueError("\n".join(errors))
+
+
+def execution_history(out, key, boards, old):
+    """수행 행은 그대로 유지하거나 과거 표로만 옮긴다. 원문은 Markdown에 둔다."""
+    def records(group, rendered=False):
+        found = {}
+        for board in group:
+            for head, row, _ in board.rows:
+                fields = dict(zip(head, row))
+                if "증적" not in fields or fields.get("판정") in (None, "", "미수행"):
+                    continue
+                trial = " ".join(filter(None, (row[0], fields.get("단계"), fields["증적"])))
+                if trial in found:
+                    raise ValueError(f"{key} 같은 시험에 증적 재사용 {trial}")
+                if rendered:
+                    row = [" ".join(value.replace("`", "").split()) for value in row]
+                digest = hashlib.sha256(json.dumps(row).encode()).hexdigest()
+                found[trial] = [digest, check_consistency.past_test(head)]
+        return found
+
+    current = comparison = records(boards)
+    previous = old.get("executions")
+    if previous is None and old.get("boards"):
+        # 지문을 저장하기 전 발행한 세트는 마지막으로 검토한 보드와 한 번 대조한다.
+        source = Path(out) / "md/csv" / (ds.page_id(key) + ".md")
+        if source.is_file() and hashlib.sha256(source.read_bytes()).hexdigest() == old.get("md_sha"):
+            return current
+        project = Path(out) / "project"
+        prior = []
+        for board in old.get("boards", []):
+            name = board["file"]
+            digest = old.get("evidence", {}).get(name, {}).get("digest")
+            if Path(name).name != name or not digest or ds.board_digest(project, name) != digest:
+                raise ValueError(f"{key} 이전 수행 기록 확인 필요 {name}")
+            prior.append(check_consistency.Board(project / name))
+        previous = records(prior)
+        comparison = records(boards, rendered=True)
+    for trial, (digest, archived) in (previous or {}).items():
+        if trial not in comparison or comparison[trial][0] != digest or (archived and not comparison[trial][1]):
+            raise ValueError(f"{key} 과거 수행 기록 원문 유지 필요 {trial}")
+    return current
 
 
 def execution_rows(key, plan):

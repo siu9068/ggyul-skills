@@ -3,9 +3,11 @@
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
+from unittest.mock import patch
 
 import docs_state as ds
 from test_accuracy import evidence
@@ -72,6 +74,20 @@ with tempfile.TemporaryDirectory() as tmp:
     assert {"09", "V06", "V07", "V14"} <= plan("--since", old)
     run("checkpoint", "--version", "../unsafe", fail=True)
     assert not (out / "versions").exists()
+    original = (out / "docs-state.json").read_bytes()
+    with patch("docs_state.shutil.copytree", side_effect=OSError("disk full")):
+        assert "disk full" in run("checkpoint", "--at", "r1", fail=True)
+    assert (out / "docs-state.json").read_bytes() == original and not (out / "versions/v1").exists()
+    replace = os.replace
+
+    def fail_state(src, dest):
+        if Path(dest) == out / "docs-state.json":
+            raise OSError("state error")
+        replace(src, dest)
+
+    with patch("os.replace", side_effect=fail_state):
+        assert "state error" in run("checkpoint", "--at", "r1", fail=True)
+    assert (out / "docs-state.json").read_bytes() == original and not (out / "versions/v1").exists()
     run("checkpoint", "--at", "r1")
     assert {"00", "08", "09", "10", "11", "25", "V04", "V06", "V07", "V08", "V14"} <= plan()
     frozen = out / "versions/v1"
@@ -85,5 +101,20 @@ with tempfile.TemporaryDirectory() as tmp:
     current = (out / "docs-state.json").read_bytes()
     assert "08" in run("checkpoint", "--at", "r1", fail=True)
     assert (out / "docs-state.json").read_bytes() == current and not (out / "versions/v2").exists()
+
+with tempfile.TemporaryDirectory() as tmp:
+    root = Path(tmp)
+    out = root / "docs/project-docs"
+    git("init", "-q")
+    for msg in ("first", "next"):
+        git("-c", "user.name=qa", "-c", "user.email=qa@example.com", "commit", "--allow-empty", "-qm", msg)
+    run("init", "--scope", "dev")
+    f = "d02-01.dc.html"
+    (out / "project" / f).write_text("<x-dc></x-dc>")
+    run("record", "--doc", "02", "--status", "자체 승인", "--commit", git("rev-parse", "HEAD^"),
+        "--reviewed", "--evidence", evidence(f), "--boards", json.dumps([{"file": f, "title": "02", "h": 640}]))
+    run("checkpoint")
+    assert "버전 시작" in run("checkpoint", "--at", "HEAD^", fail=True)
+    assert ds.load(out)["version"] == "v2" and not (out / "versions/v2").exists()
 
 print("ok")

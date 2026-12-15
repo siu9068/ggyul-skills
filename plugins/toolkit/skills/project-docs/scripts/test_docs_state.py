@@ -65,6 +65,7 @@ with tempfile.TemporaryDirectory() as root:
     assert rc == 0 and "INIT OK" in out and os.path.isdir(proj), out
     st = json.load(open(state_file))
     assert st == {"version": None, "since": None, "since_tag": None, "dir": "docs/project-docs", "scope": "all",
+                  "screen_base": seed, "screen_dirty": {},
                   "auto_update": False, "versions": [], "docs": {}}, st
     assert not os.path.exists(os.path.join(root, ".artifact"))
 
@@ -79,15 +80,17 @@ with tempfile.TemporaryDirectory() as root:
     assert w[3][-1] == "15" and w[5] == ["03", "16", "22"] and w[6][:4] == ["04", "14", "17", "19"], w
 
     # scope dev: V 문서가 계획에서 빠진다
-    rc, out = run(root, "config", "--scope", "dev", "--auto-update", "yes")
-    assert rc == 0 and out.strip().endswith("CONFIG dir=docs/project-docs scope=dev auto_update=yes"), out
-    assert run(root, "config")[1].strip() == "CONFIG dir=docs/project-docs scope=dev auto_update=yes"
+    for cmd in ("init", "config"):
+        rc, out = run(root, cmd, "--scope", "dev", "--auto-update", "yes")
+        assert rc == 2 and "발행" in out and ds.load(out_dir) == st, out
+    rc, out = run(root, "config", "--scope", "dev", "--auto-update", "no")
+    assert rc == 0 and out.strip().endswith("CONFIG dir=docs/project-docs scope=dev auto_update=no"), out
     p, last = plan(root)
     assert last == "PLAN 26 pass2=26" and not any(k.startswith("V") for k in p["why"]), last
     assert p["pass1"][-1] == [7, ["05"]], p["pass1"][-1]
     assert run(root, "plan", "--only", "V01")[0] == 2
     run(root, "init", "--scope", "all")  # 있으면 설정만 바꾼다
-    assert json.load(open(state_file))["auto_update"] is True
+    assert json.load(open(state_file))["auto_update"] is False
 
     # 2차 검토를 완료한 문서만 대기 목록에서 빠진다
     head = p["head"]
@@ -104,6 +107,8 @@ with tempfile.TemporaryDirectory() as root:
         run(root, "record", "--doc", k, "--status", "자체 승인", "--reviewed",
             "--evidence", evidence(ds.page_id(k) + "-01.dc.html"))
     assert plan(root)[1] == "PLAN 0 pass2=0" and plan(root)[0]["needs"]
+    assert run(root, "config", "--auto-update", "yes")[0] == 0
+    assert run(root, "config")[1].strip().endswith("auto_update=yes")
     assert not any("version" in d for d in json.load(open(state_file))["docs"].values())  # 버전 없이 기록하면 버전 칸이 없다
 
     # 08의 근거 경로가 바뀌면 08과 그 사용처만 다시 쓴다. 2차에는 00이 들어간다
@@ -293,6 +298,7 @@ with tempfile.TemporaryDirectory() as root:
     # written이 없던 상태 파일에서도 영향 없음 기록은 마지막 작성 기준을 보존한다
     st = ds.load(out_dir)
     del st["docs"]["08"]["written"]
+    st["docs"]["08"]["version"] = None
     ds.save(out_dir, st)
     run(root, "record", "--doc", "08", "--status", "자체 승인", "--commit", next_head,
         "--reviewed", "--evidence", evidence("d08-01.dc.html"))
@@ -309,7 +315,7 @@ with tempfile.TemporaryDirectory() as root:
     assert run(root, "stamp")[0] == 0 and run(root, "stamp")[0] == 0
     current = open(os.path.join(proj, "d08-01.dc.html")).read()
     assert current.count("data-doc-version") == 1 and '<td data-doc-version>v1</td></tr><tr><th>기준 릴리스 태그' in current
-    assert "data-doc-version" not in open(os.path.join(proj, "d09-01.dc.html")).read()
+    assert '<td data-doc-version>v1</td>' in open(os.path.join(proj, "d09-01.dc.html")).read()
     assert open(os.path.join(out_dir, "versions/v1/project/d08-01.dc.html")).read() == header
     assert run(root, "report")[1].splitlines()[0] == f"버전: v2 (since {head[:7]}, 이전: v1)"
 

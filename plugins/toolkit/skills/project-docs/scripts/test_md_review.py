@@ -92,6 +92,66 @@ class ReviewTest(unittest.TestCase):
         self.accept("02", "INDEX.md:1")
         self.check("02")
 
+    def test_review_cannot_cite_itself_or_missing_lines(self):
+        self.accept("02")
+        for ref in ("out/md/dev/d02.md:1", "out/md/reviews/d02.md:1", "booking.py:0",
+                    "booking.py:999999", "booking.py:999:4", "booking.py:L1-L2", "booking.py:2-1"):
+            with self.subTest(ref=ref), self.assertRaises(ValueError):
+                self.accept("02", ref)
+        self.accept("02", "booking.py:L1-L1")
+        self.check("02")
+
+    def test_history_needs_source_check_before_reusing_consumers(self):
+        self.accept("10")
+        self.accept("25")
+        history = self.root / ds.HISTORY
+        history.parent.mkdir(parents=True)
+        history.write_text("변경 기록")
+        self.assertEqual(set(md.check_many(self.root, self.out, ["10", "25"])), {"10", "25"})
+        self.accept("10")
+        with self.assertRaises(ValueError):
+            self.check("25")
+        self.accept("25")
+        self.check("25")
+
+    def test_review_note_and_python_comment_do_not_change_dependencies(self):
+        self.accept("01")
+        self.accept("02", "01:FN-001")
+        self.save("01", self.draft("01").replace("반환값 확인", "반환값 확인."))
+        self.check("02")
+        self.code.write_text("def cancel(): pass\n# unrelated comment\n")
+        with self.assertRaises(ValueError):
+            self.check("01")
+        self.accept("01")
+        self.check("02")
+        self.save("01", self.draft("01").replace("일치", "미확인 명시"))
+        with self.assertRaises(ValueError):
+            self.check("02")
+
+    def test_cited_python_comment_and_string_are_evidence(self):
+        for before, after in (("# cited", "# changed"), ("x = '''\n# text\n'''", "x = '''\n# changed\n'''")):
+            self.code.write_text(before)
+            self.accept("01")
+            self.accept("02", "01:FN-001")
+            self.code.write_text(after)
+            self.accept("01")
+            with self.assertRaises(ValueError):
+                self.check("02")
+
+    def test_old_parent_stamp_survives_upgrade(self):
+        self.accept("01")
+        proof = self.draft("02", "01:FN-001")
+        old_parent = (self.out / "md/reviews/d01.md").read_text().splitlines()[0].split()[-1]
+        stamp = md._digest(md.source(self.out, "02").read_text(), {"01": old_parent}, proof, {})
+        (self.out / "md/reviews/d02.md").write_text(f"# 승인 {stamp}\n" + proof)
+        self.check("02")
+        upgrades = {}
+        md.records(self.root, self.out, {"02": [{"file": "d02.dc.html"}]}, upgrades)
+        self.assertEqual(upgrades["02"].split("\n", 1)[1], proof)
+        (self.out / "md/reviews/d02.md").write_text(upgrades["02"])
+        self.save("01", self.draft("01").replace("반환값 확인", "반환값 확인."))
+        self.check("02")
+
     def test_capture_hash_once_per_file_and_board_specific_evidence(self):
         path = md.source(self.out, "05")
         path.parent.mkdir(parents=True)
@@ -159,8 +219,30 @@ class ReviewTest(unittest.TestCase):
         self.check("01")
         self.save("01", proof.replace("조건과", "조건 및"))
         self.check("01")
+        self.check("02")
+        self.save("01", proof + "- 제외: 미확인 항목\n")
         with self.assertRaises(ValueError):
             self.check("02")
+
+    def test_history_changes_require_owner_before_reusing_consumers(self):
+        path = self.root / ds.HISTORY
+        path.parent.mkdir(parents=True)
+        path.write_text("주문 취소")
+        self.accept("10", ds.HISTORY + ":1")
+        self.accept("25", "10:FN-001")
+        self.accept("01")
+        self.accept("11")
+        self.accept("V01", "10:FN-001")
+        path.write_text("주문 취소\n미배포")
+        with self.assertRaises(ValueError):
+            self.check("V01")
+        self.accept("10", ds.HISTORY + ":1")
+        self.check("V01")
+        self.accept("25", "10:FN-001")
+        self.check("25")
+        self.accept("10", ds.HISTORY + ":2")
+        with self.assertRaises(ValueError):
+            self.check("25")
 
     def test_parent_id_index_is_local_and_exact(self):
         review = md._Review(self.root, self.out)
@@ -179,6 +261,18 @@ class ReviewTest(unittest.TestCase):
         dest = self.out / "delivery"
         md.packet(self.root, self.out, "V02", dest)
         self.assertEqual(sorted(p.name for p in dest.iterdir()), ["d01.md", "d02.md", "d03.md"])
+        md.packet(self.root, self.out, "V02", dest)
+        extra = dest / "기타.md"
+        extra.write_text("미승인")
+        with self.assertRaises(ValueError):
+            md.packet(self.root, self.out, "V02", dest)
+        extra.unlink()
+        entry = dest / "d01.md"
+        entry.write_text("오래된 사본")
+        with self.assertRaises(ValueError):
+            md.packet(self.root, self.out, "V02", dest)
+        entry.unlink()
+        entry.symlink_to(md.source(self.out, "01"))
         with self.assertRaises(ValueError):
             md.packet(self.root, self.out, "V02", dest)
         for ref in ("git:HEAD", "booking.py:1", "02:FN-999", "02:FN-00", "기록:QA", "06:FN-001",

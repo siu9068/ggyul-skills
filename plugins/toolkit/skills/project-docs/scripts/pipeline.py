@@ -67,6 +67,8 @@ def validate_input(out, key, root, secrets, cache=None, hints=False):
     cache.update(load_docs(out, [k for k in keys if k not in cache], secrets))
     docs = {k: cache[k] for k in keys}
     md_data.validate(docs, survey(out), key, root, hints=hints)
+    if key in ds.EXEC_DOCS:
+        md_data.execution_history(out, key, docs[key], ds.load(out)["docs"].get(key, {}))
     return docs
 
 
@@ -108,7 +110,28 @@ def fingerprint(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def build(root, out, state, complete, prefix, pdf=False):
+def outputs(state):
+    yield "INDEX.md"
+    yield "html/index.html"
+    yield "project/canvas.json"
+    for key, st in state["docs"].items():
+        for board in st["boards"]:
+            yield "project/" + board["file"]
+        name = build_html.page_filename({"id": ds.page_id(key), "name": ds.page_name(key)})
+        yield "html/" + name
+        if state.get("pdf"):
+            yield "pdf/" + name[:-5] + ".pdf"
+
+
+def stale_outputs(out, state):
+    if not state.get("md_format"):
+        return []
+    saved = state.get("outputs", {})
+    return [name for name in outputs(state) if not (out / name).is_file()
+            or name in saved and fingerprint(out / name) != saved[name]]
+
+
+def build(root, out, state, complete, prefix, pdf=False, screened=None):
     active = [k for k in ds.ORDER if ds.in_scope(state, k) and md_review.source(out, k).exists()]
     required = set(state["docs"])
     if complete:
@@ -119,6 +142,9 @@ def build(root, out, state, complete, prefix, pdf=False):
         raise ValueError("원본 누락 또는 범위 변경 " + ", ".join(sorted(required - set(active))))
     if ds.blocked_docs(state):
         raise ValueError("검토 실패가 남은 실행. 재계획 필요")
+    screen = ds.screening(root, out, state)
+    if screen and screened != screen["digest"]:
+        raise ValueError("미분류 변경. DS plan의 screen을 대조한 뒤 --screened <digest> 필요")
     head = ds.git(root, "rev-parse", "HEAD")
     if not head:
         raise ValueError("기준 커밋 없음")
@@ -134,7 +160,7 @@ def build(root, out, state, complete, prefix, pdf=False):
         raise ValueError("문서 번호 접두어는 영문 대문자로 시작하고 기존 번호를 유지한다")
     if any(ds.id_owner(prefix + "-" + k) != "00" for k in ds.KEYS):
         raise ValueError("문서 번호가 다른 ID와 충돌한다. --prefix 지정 필요")
-    staged = dict(state, docs={}, prefix=prefix)
+    staged = dict(state, docs={}, prefix=prefix, screen_base=head)
     if any(not re.fullmatch(r"[A-Za-z0-9_-]+\.dc\.html", b["file"])
            for st in state["docs"].values() for b in st["boards"]):
         raise ValueError("등록된 보드 이름 오류")
@@ -148,6 +174,8 @@ def build(root, out, state, complete, prefix, pdf=False):
         st = {"page": ds.page_id(key), "boards": [], "status": "자체 승인", "reviewed": True,
               "md_sha": sha, "commit": commit, "written": commit if changed else old["written"],
               "release_tag": tag if changed else old.get("release_tag"), "version": ds.cur_version(state) if changed else old.get("version")}
+        if key in ds.EXEC_DOCS:
+            st["executions"] = md_data.execution_history(out, key, docs[key], old)
         staged["docs"][key] = st
     with tempfile.TemporaryDirectory(dir=out) as tmp:
         work = Path(tmp)
@@ -158,7 +186,8 @@ def build(root, out, state, complete, prefix, pdf=False):
             origins[board["file"]] = board.pop("source")
             staged["docs"][key]["boards"].append(board)
             (project / board["file"]).write_text(raw, encoding="utf-8")
-        proofs = md_review.records(root, out, {k: [{"file": b.name} for b in group] for k, group in docs.items()})
+        upgrades = {}
+        proofs = md_review.records(root, out, {k: [{"file": b.name} for b in group] for k, group in docs.items()}, upgrades)
         for key, (paths, evidence) in proofs.items():
             st = staged["docs"][key]
             st["sources"] = paths
@@ -184,7 +213,11 @@ def build(root, out, state, complete, prefix, pdf=False):
             args.inventory = str(work / "inventory.json")
             Path(args.inventory).write_text(json.dumps({k: v for k, v in inventory.items() if k in active}))
         canvas = out / "project/canvas.json"
-        created = json.loads(canvas.read_text(encoding="utf-8")).get("createdOnFiles") if canvas.is_file() else None
+        try:
+            metadata = json.loads(canvas.read_text(encoding="utf-8")) if canvas.is_file() else {}
+        except ValueError:
+            metadata = {}
+        created = metadata.get("createdOnFiles") if isinstance(metadata, dict) else None
         ds.cmd_canvas(args, created)
         ds.cmd_stamp(args)
         if ds.cmd_verify(args) or ds.cmd_lint(args):
@@ -214,12 +247,21 @@ def build(root, out, state, complete, prefix, pdf=False):
         staged = ds.load(work)
         staged["md_format"] = 1
         staged["pdf"] = pdf or state.get("pdf", False)
-        ds.save(work, staged)
-        if ds.live(out) != state or md_review.check_many(root, out, active) or inventory != survey(out) or any(
+        staged["outputs"] = {name: fingerprint(work / name) for name in outputs(staged)}
+        staged["screen_dirty"] = ds.unmapped(root, out, staged, head)
+        if (ds.live(out) != state or ds.screening(root, out, state) != screen
+                or md_review.check_many(root, out, active) or inventory != survey(out) or any(
                 fingerprint(md_review.source(out, k)) != st["md_sha"] or
                 fingerprint(out / "md/reviews" / md_review.source(out, k).name) != st["review_sha"]
-                for k, st in staged["docs"].items()):
+                for k, st in staged["docs"].items())):
             raise ValueError("빌드 도중 입력 변경")
+        # 검증을 마친 구형 승인만 본문을 보존한 채 발행과 함께 교체한다.
+        for key, upgraded in upgrades.items():
+            path = work / "md/reviews" / md_review.source(out, key).name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(upgraded, encoding="utf-8")
+            staged["docs"][key]["review_sha"] = fingerprint(path)
+        ds.save(work, staged)
         if ds.git(root, "rev-parse", "HEAD") != head or ds.target_commit(root) != (target, tag):
             raise ValueError("빌드 도중 기준 커밋 또는 릴리스 태그 변경. DS plan으로 영향 범위를 다시 확인한다")
         publish(work, out, state)
@@ -229,6 +271,7 @@ def publish(work, out, state):
     """검사가 모두 끝난 후 관리하는 파일만 교체한다. 실패하면 기존 파일을 복원한다."""
     files = [f.relative_to(work) for d in ("project", "html") for f in (work / d).iterdir()]
     files += [f.relative_to(work) for f in (work / "pdf").glob("*.pdf")]
+    files += [f.relative_to(work) for f in (work / "md/reviews").glob("*.md")]
     files += [Path("INDEX.md"), Path("docs-state.json")]
     removed = {Path("project") / b["file"] for st in state["docs"].values() for b in st["boards"]} - set(files)
     backup = work / "previous"
@@ -274,6 +317,7 @@ def main(argv=None):
     p.add_argument("--complete", action="store_true")
     p.add_argument("--prefix")
     p.add_argument("--pdf", action="store_true")
+    p.add_argument("--screened", help="근거로 등록되지 않은 변경을 확인한 DS plan의 screen.digest")
     sub.add_parser("status")
     a = ap.parse_args(argv)
     root = a.root.resolve()
@@ -283,7 +327,7 @@ def main(argv=None):
         if not state.get("md_format") and any(st.get("boards") for st in state["docs"].values()):
             raise ValueError("이전 보드 원본 세트. 별도 출력 폴더에서 Markdown 검토 후 전환한다")
         if a.cmd == "build":
-            build(root, out, state, a.complete, a.prefix, a.pdf)
+            build(root, out, state, a.complete, a.prefix, a.pdf, a.screened)
             print("PUBLISH OK", out / "html/index.html")
         elif a.cmd == "status":
             keys = [k for k in ds.ORDER if ds.in_scope(state, k) and md_review.source(out, k).exists()]
@@ -291,6 +335,13 @@ def main(argv=None):
             if missing:
                 print("미작성", *missing)
             issues = md_review.check_many(root, out, keys)
+            for k in ds.blocked_docs(state).intersection(keys):
+                issues[k] = "검토 실패 또는 상위 문서 대기"
+            stale = stale_outputs(out, state)
+            if stale:
+                print("재발행 필요", len(stale), *stale[:3])
+            elif state.get("md_format") and "outputs" not in state:
+                print("재발행 필요 기존 승인과 파생물 지문 전환")
             for k in state["docs"].keys() - set(keys):
                 issues[k] = "기존 문서 원본 누락 또는 범위 변경"
                 print(k, issues[k])

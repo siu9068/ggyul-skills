@@ -17,9 +17,9 @@
                                  --version을 주면 버전 관리를 켜고 since=HEAD
   config [--scope dev|all] [--auto-update yes|no] 값을 바꾸고 현재 값을 출력한다
   checkpoint [--version v2] [--at 커밋|태그]  현재 세트를 versions/<버전>/에 동결하고 새 버전으로 잇는다
-  begin  [--new]                 실행을 시작하거나 이어간다. 새 사용자 요청에서만 --new로 수정 횟수와 실패 잠금을 초기화한다
+  begin  [--new]                 실행을 시작하거나 이어간다. --new는 실패 잠금만 풀고 미해결 수정 횟수를 유지한다
   plan   [--existing] [--only K,K | --all | --since SHA]  이번에 쓸 문서를 웨이브별로 낸다. 1차와 2차 목록, 문서별 이유, changed_files.
-                                 scope가 dev면 V 문서를 뺀다. --since는 그 커밋 뒤 바뀐 경로를 근거로 쓰는 문서와 그 사용처를 낸다
+                                 Markdown은 직접 변경을 먼저 확인하고 상위 승인 후 사용처를 다시 판정한다. screen은 미분류 변경이다
   record --doc K --status S [--reviewed --evidence JSON] [--commit SHA] [--sources JSON배열|a,b] [--boards JSON] [--note T] [--page ID] [--version V]
                                  --boards current는 링크만 고쳐 기존 목록을 유지할 때 쓴다. --boards를 주면 written과 version을 함께 올린다
                                  --writer-result 파일은 --boards와 --sources를, --evidence-file 파일은 --evidence를 대신한다
@@ -51,6 +51,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from html import escape
 from html.parser import HTMLParser
 
@@ -277,10 +278,17 @@ def affected(keys):
     return result
 
 
+def review_round(st):
+    # 회차 도입 전에 남은 미해결 지적도 새 양식으로만 해제한다.
+    return st.get("review_round") or ("pending" if st.get("status") in ("수정 중", "검토 실패", "작성 실패") else None)
+
+
 def cmd_begin(args):
     state = live(args.out)
     if args.new or not state.get("run"):
-        state["run"] = {"id": uuid.uuid4().hex, "repairs": {}, "closed": []}
+        repairs = {k: n for k, n in state.get("run", {}).get("repairs", {}).items()
+                   if review_round(state["docs"].get(k, {}))}
+        state["run"] = {"id": uuid.uuid4().hex, "repairs": repairs, "closed": []}
         save(args.out, state)
     print(json.dumps({k: state["run"][k] for k in ("id", "repairs", "closed")}, ensure_ascii=False))
 
@@ -389,6 +397,30 @@ def pending_reviews(state, proj, root):
     return pending
 
 
+def unmapped(root, out, state, base):
+    """등록한 근거와 출력 폴더를 제외한 변경. 미커밋 변경의 취소도 비교한다."""
+    known = {p for k, st in state["docs"].items() for p in sources(root, k, st)}
+    paths = source_changes(root, project_dir(out), base, [])
+    if paths is None:
+        raise Fail("변경 목록 조회 실패. 기준 커밋 확인 필요")
+    # 검사 전용 복사본에서도 저장소 안의 원래 문서 폴더는 변경 대상에서 제외한다.
+    original = state["dir"].rstrip("/") + "/"
+    return {p: source_digest(root, p) for p in paths if p not in known and not p.startswith(original)}
+
+
+def screening(root, out, state):
+    if not state.get("md_format") and not (state.get("screen_base") and (Path(out) / "md").is_dir()):
+        return None
+    base = state.get("screen_base") or oldest(root, [s["commit"] for s in state["docs"].values() if s.get("commit")])
+    previous = state.get("screen_dirty", {})
+    current = unmapped(root, out, state, base)
+    files = sorted(p for p in current.keys() | previous.keys()
+                   if p not in current or p not in previous or current[p] != previous[p])
+    if files:
+        digest = hashlib.sha256(json.dumps([base, previous, current], sort_keys=True).encode()).hexdigest()
+        return {"files": files, "digest": digest}
+
+
 def cmd_plan(args):
     state = live(args.out)
     proj = project_dir(args.out)
@@ -410,7 +442,7 @@ def cmd_plan(args):
             st = state["docs"].get(k)
             r = "전체 재작성" if args.all else reason(args.root, proj, k, st, target, tag, args.since)
             up = [d for d in deps if d in why and why[d] != "버전 시작"]
-            if up and not r:
+            if up and not r and not state.get("md_format"):
                 r = "근거 문서 재작성: " + ", ".join(up)
             if ver and k in VERSION_DOCS and st and st.get("version") != ver:
                 # 버전만 바뀌면 전파하지 않는다. 릴리스나 근거 변경이 겹치면 사용처도 갱신한다.
@@ -422,11 +454,20 @@ def cmd_plan(args):
     run = state.get("run", {})
     resume = [k for k in why if k in run.get("submitted", {})
               and state["docs"][k].get("status") == "검토 중" and state["docs"][k].get("boards")]
-    pending = pending_reviews(state, proj, args.root)
-    recheck = affected(why if args.only else pending)
+    if state.get("md_format"):
+        # 상위 승인 전에는 사용처의 검토를 예약하지 않는다. 재승인 후 실제로 달라진 입력만 대조한다.
+        import md_review
+        issues = md_review.check_many(args.root, args.out, state["docs"])
+        pending = {k for k in issues if not set(md_review.DEPS[k]).intersection(issues)}
+        if issues.keys() - {NEEDS}:
+            pending.discard(NEEDS)
+        recheck = pending
+    else:
+        pending = pending_reviews(state, proj, args.root)
+        recheck = affected(why if args.only else pending)
     second = set(why) | {k for k, _, _, _ in docs if k in recheck and state["docs"].get(k, {}).get("boards")}
     written = set(why) | {k for k, s in state["docs"].items() if s.get("boards")}  # 한 번도 안 쓴 문서는 2차에 넣지 않는다
-    if why:
+    if why and not state.get("md_format"):
         second |= {"00"} & written  # ID 형식 예시와 작성 상태가 바뀐다
     second -= blocked
     for k in resume:
@@ -443,6 +484,14 @@ def cmd_plan(args):
            "resume": resume, "blocked": sorted(blocked.intersection({d[0] for d in docs} | state["docs"].keys())),
            "needs": not blocked and (NEEDS in pending or needs_pending(state, proj) or ("00" in why and "00" not in state["docs"])),
            "base_commit": base, "changed_files": files}
+    screen = screening(args.root, args.out, state)
+    if screen:
+        out["screen"] = screen
+        if args.files_out:
+            first = screen.pop("files")
+            screen["first_count"] = len(first)
+            files = first + sorted(set(files) - set(first))
+            out["changed_files"] = files
     if args.files_out:
         try:
             Path(args.files_out).write_text(json.dumps(out.pop("changed_files"), ensure_ascii=False), encoding="utf-8")
@@ -481,6 +530,8 @@ def read_result(path):
 
 def cmd_record(args):
     state = live(args.out)
+    if state.get("md_format") and (args.reviewed or args.boards or args.writer_result):
+        raise Fail("Markdown 세트는 PD approve와 PD build로만 승인하고 발행한다")
     if args.doc not in KEYS + [NEEDS]:
         raise Fail(f"모르는 문서 키: {args.doc}")
     run = state.get("run")
@@ -500,6 +551,8 @@ def cmd_record(args):
     if run and args.status in ("검토 실패", "작성 실패"):
         run["closed"].append(args.doc)
     st = state["docs"].setdefault(args.doc, {"boards": [], "sources": []})
+    if args.status in ("수정 중", "검토 실패", "작성 실패"):
+        st["review_round"] = uuid.uuid4().hex
     if args.writer_result:
         result = read_result(args.writer_result)
         if (args.boards is not None or args.sources is not None or result.get("doc") != args.doc
@@ -596,7 +649,8 @@ def cmd_record(args):
         for k in affected([args.doc]) & state["docs"].keys():
             item = state["docs"][k]
             item["reviewed"] = False
-            item.pop("evidence", None)
+            if not state.get("md_format"):
+                item.pop("evidence", None)
     if args.boards is not None:
         for old in st.get("boards", []):  # 다시 쓰면서 줄어든 보드는 파일도 지운다. canvas가 목록에서 뺀다
             p = os.path.join(proj, old["file"])
@@ -609,6 +663,7 @@ def cmd_record(args):
             state["docs"][NEEDS]["pending"] = True
     if args.reviewed:
         st["reviewed"] = True
+        st.pop("review_round", None)
         st["evidence"] = evidence
         st.pop("note", None)
     if args.note is not None:  # --note 없이 기록하면 남은 지적 요약을 지우지 않는다
@@ -704,9 +759,14 @@ def add_version_row(text):
     rows = list(re.finditer(r"<tr\b[^>]*>\s*<t[hd]\b[^>]*>\s*([^<]+?)\s*</t[hd]>", table.group(1)))
     if rows and rows[0].group(1) == "항목":
         rows = rows[1:]
-    if [r.group(1) for r in rows] != ["문서 번호", "기준 릴리스 태그", "기준 커밋", "근거 문서", "사용처"]:
+    labels = [r.group(1) for r in rows]
+    # 09는 릴리스 정보 자체가 본문이라 머리 표에 문서 번호만 있다.
+    if labels not in (["문서 번호"], ["문서 번호", "기준 릴리스 태그", "기준 커밋", "근거 문서", "사용처"]):
         return text
-    pos = table.start(1) + rows[1].start()
+    end = table.group(1).find("</tr>", rows[0].end())
+    if end < 0:
+        return text
+    pos = table.start(1) + end + len("</tr>")
     return text[:pos] + "<tr><th>문서 버전</th><td data-doc-version></td></tr>" + text[pos:]
 
 
@@ -1143,6 +1203,8 @@ def cmd_verify(args):
     errors = []
     if not state["docs"]:
         raise Fail("검사할 문서가 없다")
+    if state.get("md_format") and not state.get("frozen") and screening(args.root, args.out, state):
+        errors.append("FAIL 미분류 변경. DS plan의 screen 확인 필요")
     inventory = None
     if args.complete and not args.inventory and state["docs"].keys() & check_coverage.COLUMNS.keys():
         errors.append("FAIL 조사목록 전체 검증에는 --inventory가 필요하다")
@@ -1273,6 +1335,9 @@ def cmd_init(args):
     else:
         state = {"version": None, "since": None, "since_tag": None, "dir": os.path.relpath(args.out, args.root).replace(os.sep, "/"),
                  "scope": args.scope, "auto_update": False, "versions": [], "docs": {}}
+        head = git(args.root, "rev-parse", "HEAD")
+        if head:
+            state.update(screen_base=head, screen_dirty=unmapped(args.root, args.out, state, head))
     if args.version is not None and not SEG_RE.fullmatch(args.version):
         raise Fail(f"버전 이름 규칙 위반: {args.version}")
     if args.version and args.version != cur_version(state):
@@ -1291,6 +1356,9 @@ def cmd_config(args, state=None, head="CONFIG OK"):
     if args.scope:
         state["scope"] = args.scope
     if args.auto_update:
+        if args.auto_update == "yes" and not any(k in KEYS and in_scope(state, k) and st.get("boards")
+                                                 for k, st in state["docs"].items()):
+            raise Fail("자동 갱신 전 문서를 먼저 발행한다")
         state["auto_update"] = args.auto_update == "yes"
     if args.scope or args.auto_update or head == "INIT OK":
         save(args.out, state)
@@ -1318,6 +1386,8 @@ def cmd_checkpoint(args):
     tag = args.at if args.at and git(args.root, "rev-parse", "--verify", "-q", "refs/tags/" + args.at) else None
     if git(args.root, "merge-base", "--is-ancestor", until, "HEAD") is None:
         raise Fail(f"체크포인트가 현재 이력에 없다: {at}")
+    if state.get("since") and git(args.root, "merge-base", "--is-ancestor", state["since"], until) is None:
+        raise Fail(f"체크포인트 이력에 현재 버전 시작 커밋이 없다: {at}")
     # 작성된 내용만 검사한다. 영향 없음으로 검토 기준만 옮긴 문서는 그대로 동결할 수 있다.
     written = {k: d.get("written") or d.get("commit") for k, d in state["docs"].items() if d.get("boards")}
     later = {sha for sha in set(written.values()) if sha and sha != until
@@ -1339,18 +1409,39 @@ def cmd_checkpoint(args):
         reviews[NEEDS] = "정보 갱신 필요"
     if not state["docs"] or reviews:
         raise Fail("동결 전 정확성 검토 필요: " + ", ".join(reviews))
-    os.makedirs(dest)
-    for d in ("project", "html", "md", "pdf"):
-        if os.path.isdir(os.path.join(args.out, d)):
-            shutil.copytree(os.path.join(args.out, d), os.path.join(dest, d))
-    save(dest, dict(state, frozen=True))
+    if state.get("md_format"):
+        from pipeline import stale_outputs
+        if until == git(args.root, "rev-parse", "HEAD") and screening(args.root, args.out, state):
+            raise Fail("동결 전 미분류 변경 확인 필요")
+        if stale_outputs(Path(args.out), state):
+            raise Fail("동결 전 재발행 필요")
     for st in state["docs"].values():
-        if st.get("boards"):
-            st.setdefault("version", frozen)
-    state.setdefault("versions", []).append({"version": frozen, "since": state.get("since"), "until": until, "until_tag": tag,
-                                             "date": datetime.date.today().isoformat(), "dir": rel})
-    state.update(version=new, since=until, since_tag=tag)
-    save(args.out, state)
+        if st.get("boards") and not st.get("version"):
+            st["version"] = frozen
+    try:
+        with tempfile.TemporaryDirectory(dir=args.out) as tmp:
+            snapshot = Path(tmp) / "snapshot"
+            snapshot.mkdir()
+            if (Path(args.out) / "INDEX.md").is_file():
+                shutil.copy2(Path(args.out) / "INDEX.md", snapshot)
+            for d in ("project", "html", "md", "pdf"):
+                src = Path(args.out) / d
+                if src.is_dir():
+                    shutil.copytree(src, snapshot / d)
+            save(snapshot, dict(state, version=frozen, frozen=True))
+            state.setdefault("versions", []).append({"version": frozen, "since": state.get("since"), "until": until,
+                                                     "until_tag": tag, "date": datetime.date.today().isoformat(), "dir": rel})
+            state.update(version=new, since=until, since_tag=tag)
+            save(tmp, state)
+            Path(dest).parent.mkdir(exist_ok=True)
+            snapshot.rename(dest)
+            try:
+                os.replace(state_path(tmp), state_path(args.out))
+            except BaseException:
+                os.rename(dest, snapshot)
+                raise
+    except OSError as error:
+        raise Fail(f"동결 실패: {error}") from error
     print(f"CHECKPOINT OK frozen={frozen} dir={rel} current={new} since={until[:7]}")
 
 

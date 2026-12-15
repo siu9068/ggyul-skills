@@ -2,6 +2,7 @@
 
 ego-browser skill 확인 후 python3 -B evals/markdown_pipeline.py
 """
+import json
 import re
 import subprocess
 import sys
@@ -85,10 +86,10 @@ def evaluate(root):
                                   "commit", "--allow-empty", "-qm", "fixture"]):
         subprocess.run(["git", *args], cwd=root, check=True)
     args = ["--root", str(root), "--out", str(out)]
+    (root / "sample.png").write_bytes(png())
     if ds.main(args + ["init", "--scope", "all"]):
         raise RuntimeError("합성 세트 초기화 실패")
     (out / "md").mkdir(exist_ok=True)
-    (root / "sample.png").write_bytes(png())
     (out / "md/inventory.md").write_text("".join(f"## {k}\n- {v}\n" + ("- users\n" if k == "07" else "")
                                                   for k, v in SURVEY.items()))
     for key in [*ds.KEYS, "needs"]:
@@ -158,6 +159,24 @@ def evaluate(root):
     for report, expected in (("v07", "설치 완료"), ("v09", "목록 표시"), ("v11", "목록 표시")):
         html = next(html for name, html in files.items() if name.startswith(report + "-"))
         assert f"<td>{expected}</td>" + "<td></td>" * 5 in html, report
+    def plan():
+        raw = subprocess.check_output([sys.executable, "-B", ds.__file__, *args, "plan", "--existing"], text=True)
+        return json.JSONDecoder().raw_decode(raw)[0]
+
+    assert not plan()["pass2"]
+    review = out / "md/reviews/d01.md"
+    original = review.read_text()
+    proof.write_text(original.split("\n", 1)[1].replace("검토 모의", "검토 모의."))
+    md_review.approve(root, out, "01", proof)
+    assert original != review.read_text() and not md_review.check_many(root, out, ds.ORDER)
+    assert not plan()["pass2"]
+    review.write_text(original)
+    history = root / ds.HISTORY
+    history.parent.mkdir(exist_ok=True)
+    history.write_text("변경 기록")
+    assert set(plan()["why"]) == {"10", "25"}
+    assert set(md_review.check_many(root, out, ["10", "25"])) == {"10", "25"}
+    history.unlink()
     print(f"SYNTHETIC OK documents={len(files)-1} links={links} svg={svg} 실제 내용 평가 제외")
 
 

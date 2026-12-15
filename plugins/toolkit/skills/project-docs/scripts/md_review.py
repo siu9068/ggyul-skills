@@ -1,7 +1,9 @@
 """Markdown 검토 양식, 원본 지문과 승인된 문서만 담은 CSV 입력 묶음."""
 import hashlib
+import io
 import json
 import re
+import tokenize
 from pathlib import Path
 
 import docs_state as ds
@@ -23,6 +25,20 @@ def source(out, key):
 
 def _digest(*values):
     return hashlib.sha256(json.dumps(values, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+
+
+def _python_input(raw, last):
+    """마지막 인용 뒤의 일반 주석만 지운다. 코드 위치와 지시문은 보존한다."""
+    lines = raw.split(b"\n")
+    try:
+        for token in tokenize.tokenize(io.BytesIO(raw).readline):
+            line, col = token.start
+            if (token.type == tokenize.COMMENT and line > last and not token.line[:col].strip()
+                    and not re.search(r"#!|coding[:=]|noqa|type:|pragma|fmt:|pylint|pyright|ruff", token.string, re.I)):
+                lines[line - 1] = b""
+    except (tokenize.TokenError, SyntaxError, UnicodeError):
+        return hashlib.sha256(raw).hexdigest()
+    return hashlib.sha256(b"\n".join(lines).rstrip(b"\r\n")).hexdigest()
 
 
 def _worktree(root, out):
@@ -58,9 +74,12 @@ class _Review:
     def __init__(self, root, out):
         self.root, self.out = Path(root).resolve(), Path(out).resolve()
         self.valid, self.origins = {}, {}
+        self.facts, self.files = {}, {}
+        self.upgrades = {}
         self.reference_ids = {}
         state = ds.load(self.out) if Path(ds.state_path(self.out)).is_file() else {}
         self.version = [ds.cur_version(state), state.get("since"), state.get("since_tag")]
+        self.rounds = {k: ds.review_round(d) for k, d in state.get("docs", {}).items() if ds.review_round(d)}
 
     def path(self, key, review=False):
         path = source(self.out, key)
@@ -79,7 +98,11 @@ class _Review:
     def header(self, key, text, parents):
         tree = None if key.startswith("V") else _worktree(self.root, self.out)
         version = self.version if key in ds.VERSION_DOCS else None
-        return f"# 검토 {key} {_digest(text, parents, tree, version)}"
+        suffix = " " + self.rounds[key] if key in self.rounds else ""
+        return f"# 검토 {key} {_digest(text, parents, tree, version)}" + suffix
+
+    def current(self, key, proof):
+        return key not in self.rounds or proof.partition("\n")[0].endswith(" " + self.rounds[key])
 
     def has_reference(self, owner, location):
         text = self.valid[owner][1]
@@ -125,7 +148,30 @@ class _Review:
         return {"source": approved[0], "inputs": approved[1:], "result": fields["- 판정"],
                 "checked": ", ".join([fields["- 대조"], *omissions])}
 
-    def validate(self, key, proof, issuing):
+    def input_origins(self, key, origins, locations):
+        basis = dict(origins)
+        for path, refs in locations.items():
+            numbers = [re.fullmatch(r"L?(\d+)(?:[-~]L?(\d+))?(?::\d+)?", loc.strip()) for loc in refs]
+            if any(numbers):
+                if path not in self.files:
+                    raw = (self.root / path).read_bytes()
+                    if hashlib.sha256(raw).hexdigest() != origins[path]:
+                        raise ValueError(f"{key} 검토 중 근거 변경 {path}")
+                    self.files[path] = len(raw.splitlines()), raw if path.endswith(".py") else None
+                count, python = self.files[path]
+                end = 0
+                for match in filter(None, numbers):
+                    first, last = int(match[1]), int(match[2] or match[1])
+                    if not 1 <= first <= last <= count:
+                        raise ValueError(f"{key} 근거 줄 범위 오류 {path}:{match[0]}")
+                    end = max(end, last)
+                if python and all(numbers):
+                    basis[path] = _python_input(python, end)
+            if key in ds.HISTORY_DOCS and path == ds.HISTORY:
+                basis.pop(path)
+        return basis
+
+    def validate(self, key, proof, issuing, previous=None):
         text = _read(self.path(key))
         parents = self.parents(key)
         header, rows = _sections(proof)
@@ -144,17 +190,20 @@ class _Review:
                     if "증적" in fields and fields.get("판정") not in (None, "", "미수행"):
                         if fields["증적"] not in records:
                             raise ValueError(f"{key} {data[0]} 수행 증적과 일치하는 기록:식별자 필요")
-        origins = {}
+        origins, locations = {}, {}
         for row in evidence:
             for ref in [row["source"], *row["inputs"]]:
-                owner = ref.partition(":")[0]
+                owner, _, location = ref.partition(":")
                 if owner == "기록":
                     continue
+                if owner != "git":
+                    locations.setdefault(owner, []).append(location)
                 path = ref if owner == "git" else owner
                 if path not in self.origins:
                     if owner != "git":
                         file = (self.root / path).resolve()
                         if (file in (self.out / "docs-state.json", self.out / "INDEX.md", self.out / "project/canvas.json")
+                                or file.is_relative_to(self.out / "md") and file.suffix == ".md"
                                 or file.parent == self.out / "project" and file.name.endswith(".dc.html")
                                 or file.parent == self.out / "html" and file.suffix == ".html"
                                 or file.parent == self.out / "pdf" and file.suffix == ".pdf"):
@@ -163,6 +212,9 @@ class _Review:
                 if not self.origins[path]:
                     raise ValueError(f"{key} 근거 파일 또는 Git 기준 없음 {ref}")
                 origins[path] = self.origins[path]
+        if key in ds.HISTORY_DOCS and (self.root / ds.HISTORY).is_file():
+            origins[ds.HISTORY] = ds.source_digest(self.root, ds.HISTORY)
+            locations.setdefault(ds.HISTORY, [])
         if key == "05":
             for board, row in zip(md_data.parse(key, text), evidence):
                 paths = {ref.partition(":")[0] for ref in [row["source"], *row["inputs"]]}
@@ -171,20 +223,32 @@ class _Review:
                         raise ValueError(f"05 {board.title} 검토 근거에 원본 PNG와 같은 파일 필요")
         if issuing and header != self.header(key, text, parents):
             raise ValueError(f"{key} 검토 양식 발행 후 입력 변경")
-        inputs = [text, parents, proof, origins]
+        # 자체 승인은 검토표와 원본 전체를 봉인한다. 사용처에는 검증된 사실만 전파한다.
+        inputs = []
         if key in ds.VERSION_DOCS:
             inputs.append(self.version)
         if key in {"01", "05", "15"} or key in md_data.OVERVIEWS:
             inputs.append((md_data.TEMPLATES / "documents" / self.path(key).name).read_text(encoding="utf-8"))
-        stamp = _digest(*inputs)
+        inherited = {k: self.facts[k] for k in parents}
+        basis = self.input_origins(key, origins, locations)
+        facts = [[line.strip() for line in body.splitlines() if line.strip().startswith(("- 근거:", "- 판정:", "- 제외:"))]
+                 for _, body in rows]
+        self.facts[key] = _digest(text, inherited, facts, basis, *inputs)
+        stamp = _digest(text, inherited, proof, origins, *inputs)
+        # 기존 승인은 저장 당시 사용한 상위 승인 전체와도 대조한다.
+        if previous and previous != "# 승인 " + stamp and parents:
+            legacy = _digest(text, parents, proof, origins, *inputs)
+            if previous == "# 승인 " + legacy:
+                self.upgrades[key] = "# 승인 " + stamp + "\n" + proof
+            stamp = legacy
         return stamp, text, evidence, list(origins)
 
     def verify(self, key):
         if key not in self.valid:
             stamp, _, proof = _read(self.path(key, review=True)).partition("\n")
-            if not stamp.startswith("# 승인 "):
+            if not stamp.startswith("# 승인 ") or not self.current(key, proof):
                 raise ValueError(f"{key} 재검토 필요")
-            result = self.validate(key, proof, False)
+            result = self.validate(key, proof, False, stamp)
             if stamp != "# 승인 " + result[0]:
                 raise ValueError(f"{key} 검토 후 본문, 근거 또는 상위 문서 변경")
             self.valid[key] = result
@@ -214,9 +278,9 @@ def approve(root, out, key, review_path):
     if path.is_file():
         # 발급 시점만 달라진 유효한 승인본은 보존해 사용처의 재검토를 피한다.
         previous, _, saved = _read(path).partition("\n")
-        if (previous.startswith("# 승인 ") and saved.startswith(f"# 검토 {key} ")
+        if (previous.startswith("# 승인 ") and saved.startswith(f"# 검토 {key} ") and review.current(key, saved)
                 and saved.partition("\n")[2] == proof.partition("\n")[2]
-                and previous == "# 승인 " + review.validate(key, saved, False)[0]):
+                and previous == "# 승인 " + review.validate(key, saved, False, previous)[0]):
             return
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(f"# 승인 {stamp}\n" + proof, encoding="utf-8")
@@ -241,14 +305,22 @@ def packet(root, out, key, dest):
     source(out, key)
     parents = review.parents(key)
     folder = Path(dest)
-    if folder.is_symlink() or folder.exists() and (not folder.is_dir() or any(folder.iterdir())):
+    if folder.is_symlink() or folder.exists() and not folder.is_dir():
         raise ValueError("자료 전달용 빈 폴더 필요")
     folder.mkdir(parents=True, exist_ok=True)
-    for parent in parents:
-        (folder / source(out, parent).name).write_text(review.valid[parent][1], encoding="utf-8")
+    files = {folder / source(out, k).name: review.valid[k][1].encode() for k in parents}
+    existing = set(folder.iterdir())
+    if existing:
+        if existing != files.keys() or any(p.is_symlink() or not p.is_file() or p.stat().st_nlink != 1
+                                           or p.read_bytes() != files[p] for p in existing):
+            raise ValueError("기존 입력이 달라 새 빈 폴더 필요")
+        return
+    for path, content in files.items():
+        with path.open("xb") as handle:
+            handle.write(content)
 
 
-def records(root, out, boards_by_key):
+def records(root, out, boards_by_key, upgrades=None):
     review, result = _Review(root, out), {}
     for key, boards in boards_by_key.items():
         _, _, rows, paths = review.verify(key)
@@ -256,6 +328,8 @@ def records(root, out, boards_by_key):
             raise ValueError(f"{key} 검토 보드 수 불일치")
         result[key] = ([p for p in paths if not p.startswith("git:")],
                        {b["file"]: row for b, row in zip(boards, rows)})
+    if upgrades is not None:
+        upgrades.update(review.upgrades)
     return result
 
 

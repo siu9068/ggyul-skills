@@ -55,14 +55,14 @@ def rollups(key, documents):
             if counts:
                 yield Table([col, "행 수"], [[v, str(n)] for v, n in counts.items()])
     if key == "V12":
-        from check_consistency import deleted_test
+        from check_consistency import deleted_test, past_test
 
         rows = []
         for report, unit in (("V07", "IQ 점검"), ("V09", "OQ TC"), ("V11", "PQ 단계")):
             counts = Counter(row[h.index("판정")] or "미수행"
                              for b in documents[report] for h, row, _ in b.rows
                              if "판정" in h and re.fullmatch(unit[:2] + r"-\d+", row[0])
-                             and not deleted_test(dict(zip(h, row))))
+                             and not past_test(h) and not deleted_test(dict(zip(h, row))))
             rows.extend([unit, label, str(counts[label])] for label in sorted(set(counts) | {"미수행"}))
         yield Table(["시험 단위", "판정", "수"], rows)
 

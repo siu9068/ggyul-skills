@@ -16,7 +16,7 @@ allowed-tools:
 
 이 규칙을 읽고 스킬을 쓸 수 있는 에이전트가 개발 작업을 마칠 때 갱신한다. 파일 감시기나 Git 훅을 설치하지 않는다.
 
-`ROOT`는 레포 루트, `BASE`는 이 스킬 옆의 `../project-docs`다. `OUT`은 명시한 `--out` 또는 [상위 절차](../project-docs/SKILL.md)의 문서 폴더다.
+`ROOT`는 레포 루트, `BASE`는 이 스킬 옆의 `../project-docs`다. `OUT`은 [공통 경로 규칙](../project-docs/references/output.md)에 따라 정한다.
 `DS`는 `python3 <BASE>/scripts/docs_state.py --root <ROOT> --out <OUT>`이다. 명령의 경로는 절대경로로 쓴다.
 규칙 파일은 사용자가 지정한 파일을 우선한다. 없으면 현재 에이전트의 루트 지침 파일을 쓴다. Claude는 `CLAUDE.md`, Codex는 `AGENTS.md`다.
 끄거나 갱신할 때는 해당 문서 폴더의 기존 절이 있는 파일을 먼저 찾는다. 다른 문서 폴더를 관리하는 절은 덮어쓰지 않는다. 양쪽에 있으면 두 파일을 함께 보여 주고 선택한 범위만 고친다.
@@ -27,7 +27,7 @@ allowed-tools:
 
 | 상황 | 할 일 |
 |---|---|
-| 켜기인데 `OUT/docs-state.json`이 없다 | `SETUP BLOCKED 문서 없음, /project-docs 먼저`. 갱신할 문서가 없는데 규칙만 넣으면 변경마다 헛돈다 |
+| 켜기인데 `OUT/docs-state.json`이 없거나 현재 범위에 발행된 문서가 없다 | 규칙을 쓰지 않고 `SETUP BLOCKED 문서 없음, /project-docs 먼저`. 초기화만 했거나 needs만 있으면 켤 수 없다 |
 | 켜기인데 절이 이미 아래 문구와 같다 | `DS config --auto-update yes`만 하고 `SETUP NOOP 이미 켜져 있다` |
 | 끄기인데 절이 없다 | 상태 파일이 있으면 `DS config --auto-update no`만 하고 `SETUP NOOP 이미 꺼져 있다` |
 | 그 밖 | 2로 |

@@ -180,6 +180,10 @@ def deleted_test(fields):
     return fields.get("기대 결과", fields.get("기대값")) == "삭제됨"
 
 
+def past_test(head):
+    return "당시 기대값" in head or "당시 기대 결과" in head
+
+
 def result_counts(rows, keys, errors):
     """실행표의 판정을 보고서와 추적표, 요약 보고서의 같은 시험 단위와 비교한다."""
     recorded = defaultdict(set)
@@ -200,14 +204,18 @@ def result_counts(rows, keys, errors):
             if verdict not in VERDICTS:
                 errors.append(f"FAIL 판정값 {file} {row[0]} {verdict}")
                 continue
-            results[row[0]].append(verdict)
+            past = past_test(head)
+            if not past:
+                results[row[0]].append(verdict)
+            elif verdict == "미수행" or fields.get("당시 기대값", fields.get("당시 기대 결과")) in ("", "삭제됨"):
+                errors.append(f"FAIL 과거 수행 기록 {file} {row[0]} 당시 기대값과 수행 판정 필요")
             if verdict != "미수행":
                 actual = "실측값" if prefix == "IQ" else "실제 결과"
                 missing = [c for c in (actual, "증적", "수행자", "일자")
                            if fields.get(c, "") in NO_EVIDENCE]
                 if missing:
                     errors.append(f"FAIL 수행근거 {file} {row[0]} {verdict} 근거 누락 " + ", ".join(missing))
-                else:
+                elif not past:
                     recorded[row[0]].add(verdict)
         steps = Counter(v for values in results.values() for v in values)
         # 혼합 판정의 시나리오 집계는 레포마다 수용 기준이 다르므로 임의로 결정하지 않는다.

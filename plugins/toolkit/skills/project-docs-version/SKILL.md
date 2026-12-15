@@ -20,13 +20,13 @@ allowed-tools:
 문서 세트는 버전 없이 계속 쓸 수 있다. 릴리스 단위로 문서를 따로 남기고 싶을 때만 이 스킬로 체크포인트를 둔다.
 체크포인트를 두면 그때까지의 세트는 동결되고, 그 시점부터 새 버전이 이어서 기록된다.
 
-`ROOT`는 레포 루트, `BASE`는 `../project-docs`(이 스킬 옆 project-docs 디렉터리), `OUT`은 명시한 `--out` 또는 `<ROOT>/docs/*/docs-state.json`이 있는 폴더(기본 `<ROOT>/docs/project-docs`)다. 모두 절대경로다.
+`ROOT`는 레포 루트, `BASE`는 이 스킬 옆의 `../project-docs`다. `OUT`은 [공통 경로 규칙](../project-docs/references/output.md)에 따라 정한다. 모두 절대경로다.
 `DS`는 `python3 <BASE>/scripts/docs_state.py --root <ROOT> --out <OUT>`이다.
 
 ## 1. 준비
 
 `OUT/docs-state.json`이 없으면 `VERSION BLOCKED 문서 없음, /project-docs 먼저`로 끝낸다.
-[Markdown 검토](../project-docs/references/markdown.md)의 `PD status`로 미발행과 승인 대기가 없는지 확인한다. `DS verify`와 `DS lint`가 통과하고 현재 원본의 HTML과 Markdown이 최신인지 확인한다. 오류가 있으면 동결하지 않고 `VERSION BLOCKED <이유>`로 보고한다.
+[Markdown 검토](../project-docs/references/markdown.md)의 `PD status`로 미발행, 재발행과 승인 대기가 없는지 확인한다. `DS verify`와 `DS lint`가 통과하고 현재 원본의 HTML과 Markdown이 최신인지 확인한다. 오류가 있으면 동결하지 않고 `VERSION BLOCKED <이유>`로 보고한다.
 `DS config`로 지금 버전을 본다. 버전 관리를 안 쓰던 세트면 지금 세트가 v1으로 동결된다.
 
 체크포인트 지점:
@@ -36,7 +36,7 @@ allowed-tools:
 | 태그나 커밋을 말했다 ("v1.1.0 기준") | 그 태그나 커밋. `git -C <ROOT> rev-parse <값>`이 실패하면 `VERSION BLOCKED 지점 없음` |
 | 말하지 않았다 | HEAD |
 
-동결본은 현재 폴더의 문서를 그대로 복사한다. 지정한 커밋은 현재 브랜치 이력에 있어야 하고, 문서별 작성 커밋인 `written`도 그 지점까지의 이력에 있어야 한다. 이전 상태 파일에 `written`이 없으면 `commit`을 본다.
+동결본은 현재 폴더의 문서를 그대로 복사한다. 지정한 커밋은 현재 브랜치 이력에 있어야 한다. 그 지점까지의 이력에 현재 버전 시작 커밋 `since`와 각 문서의 작성 커밋 `written`이 포함돼야 한다. 버전 시작 전이면 `since` 검사를 생략하고, 이전 상태 파일에 `written`이 없으면 `commit`을 본다.
 이후 변경을 반영한 문서가 있으면 동결을 중단하고 해당 문서 번호를 보고한다. 과거 버전이 필요하면 해당 태그의 별도 작업 폴더에서 문서를 생성한 뒤 동결한다. 현재 문서 폴더를 덮어쓰지 않는다.
 
 새 버전 이름은 인자로 오면 그 값, 아니면 지금 버전 다음 번호(v1 다음 v2)다. 영문, 숫자, 밑줄로 시작하고 이후에는 마침표와 하이픈도 쓸 수 있다.
@@ -49,7 +49,7 @@ allowed-tools:
 
 ## 3. 체크포인트
 
-동결 대상의 검토 실패, 보드별 근거 누락이나 검토 후 변경이 있으면 동결하지 않는다. 지정한 지점의 원본을 기준으로 [정확성 검토](../project-docs/references/run.md#정확성-판정과-평가)를 마친 뒤 재개한다. 현재 HEAD 기준의 증거를 과거 릴리스의 증거로 옮기지 않는다.
+동결 대상의 검토 실패, 보드별 근거 누락이나 검토 후 변경이 있으면 동결하지 않는다. 지정한 지점의 원본을 기준으로 [정확성 검토](../project-docs/references/accuracy.md)를 마친 뒤 재개한다. 현재 HEAD 기준의 증거를 과거 릴리스의 증거로 옮기지 않는다.
 
 ```bash
 DS checkpoint --version <새 버전> --at <지점>

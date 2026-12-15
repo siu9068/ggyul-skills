@@ -71,6 +71,94 @@ class PipelineTest(unittest.TestCase):
         self.call("approve", "02", str(proof))
         proof.unlink()
 
+    def plan(self, *args):
+        log = io.StringIO()
+        with contextlib.redirect_stdout(log):
+            self.assertEqual(ds.main(self.args + ["plan", "--existing", *args]), 0)
+        return json.loads(log.getvalue().rsplit("PLAN ", 1)[0])
+
+    @patch("pipeline.measure")
+    def test_repair_invalidates_approval_across_runs(self, measure):
+        self.approve()
+        self.call("build")
+        saved = self.out / "old-form.md"
+        self.call("form", "02", str(saved))
+        saved.write_text((self.out / "md/reviews/d02.md").read_text().split("\n", 1)[1])
+        ds.main(self.args + ["begin"])
+        repair = self.args + ["record", "--doc", "02", "--status", "수정 중", "--note", "조건 누락"]
+        self.assertEqual(ds.main(repair), 0)
+        self.assertNotIn("02 검토 완료", self.call("status", ok=False))
+        self.call("build", ok=False)
+        self.call("approve", "02", str(saved), ok=False)
+        self.assertEqual(ds.main(self.args + ["begin", "--new"]), 0)
+        self.assertEqual(ds.main(repair), 0)
+        self.assertNotEqual(ds.main(repair), 0)
+        self.call("build", ok=False)
+        ds.main(self.args + ["begin", "--new"])
+        self.call("build", ok=False)
+        self.assertEqual(ds.load(self.out)["run"]["repairs"]["02"], 2)
+        self.approve()
+        self.call("build")
+        self.assertIn("02 검토 완료", self.call("status"))
+        self.assertFalse(self.plan()["pass2"])
+
+    @patch("pipeline.measure")
+    def test_legacy_repairs_need_new_form(self, measure):
+        self.approve()
+        self.call("build")
+        state = ds.load(self.out)
+        state["docs"]["02"].update(status="수정 중", reviewed=False)
+        state["run"] = {"repairs": {"02": 2}, "closed": []}
+        ds.save(self.out, state)
+        ds.main(self.args + ["begin", "--new"])
+        self.call("build", ok=False)
+        self.assertEqual(ds.load(self.out)["run"]["repairs"]["02"], 2)
+        self.approve()
+        self.call("build")
+
+    @patch("pipeline.measure")
+    def test_changes_before_first_publish(self, measure):
+        self.approve()
+        (self.root / "export.py").write_text("print(1)")
+        self.call("build", ok=False)
+        self.call("build", "--screened", self.plan()["screen"]["digest"])
+
+    @patch("pipeline.measure")
+    def test_unmapped_change_needs_screening(self, measure):
+        self.approve()
+        self.call("build")
+        new = self.root / "export_orders.py"
+        new.write_text("def export(): return []")
+        screen = self.plan()["screen"]
+        self.assertEqual(screen["files"], [new.name])
+        self.assertNotEqual(ds.main(self.args + ["checkpoint"]), 0)
+        self.call("build", ok=False)
+        new.write_text("def export(): return [1]")
+        self.call("build", "--screened", screen["digest"], ok=False)
+        self.call("build", "--screened", self.plan()["screen"]["digest"])
+        self.assertNotIn("screen", self.plan())
+        subprocess.run(["git", "add", new.name], cwd=self.root, check=True)
+        subprocess.run(["git", "-c", "user.email=t@example.org", "-c", "user.name=t",
+                        "commit", "-qm", "export"], cwd=self.root, check=True)
+        self.assertNotIn("screen", self.plan())
+        new.unlink()
+        self.assertIn(new.name, self.plan()["screen"]["files"])
+
+    @patch("pipeline.measure")
+    def test_missing_or_edited_outputs_only_need_build(self, measure):
+        self.approve()
+        self.call("build")
+        for file in [self.html, self.out / "html/index.html", self.out / "INDEX.md"]:
+            file.unlink()
+            self.assertIn("재발행", self.call("status"))
+            self.call("build")
+            self.assertTrue(file.is_file())
+        self.html.write_text("잘못된 내용")
+        (self.out / "project/canvas.json").write_text("{")
+        self.assertIn("재발행", self.call("status"))
+        self.call("build")
+        self.assertNotIn("재발행", self.call("status"))
+
     def test_invalid_markdown(self):
         for text in (FUNCTION.replace("빈 목록", "빈 | 목록"), FUNCTION.replace("조회", "조회한다. 반환한다."),
                      FUNCTION.replace("### 기능 목록", "### 다른 절"), FUNCTION.replace("FN-001-AC01", "FN-002-AC01"),
