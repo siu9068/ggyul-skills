@@ -1,11 +1,12 @@
 # report.html and report.md
 
 Always use `suite.py report`. It fills the bundled HTML and CSS templates offline, using the
-same result rows as Markdown. Never write HTML by hand. The optional JSON field `summary` is a
-short plain-language finding. For measured checks add `measurements` rows with `case`, `metric`,
+same result rows as Markdown. Below the title, HTML shows only the date of the latest
+`runs[].at` in its recorded time zone, followed by metrics and results. Omit the date if no
+valid timestamp exists. Keep analysis and rerun notes in Markdown only.
+For measured checks add `measurements` rows with `case`, `metric`,
 `value` including units, `criterion`, `environment` and `log` under the current runs directory.
-Refresh these fields on rerun. After writing notes, regenerate so the HTML includes the latest
-analysis. Open the HTML as a local file. No server or external assets are needed.
+Refresh these fields on rerun. Open the generated HTML as a local file. Never edit it by hand.
 
 `suite.py report` writes the tables between `<!-- suite:begin -->` and `<!-- suite:end -->` and
 leaves everything else in the file alone. You write the rest, in the language of `plan.json`'s

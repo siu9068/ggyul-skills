@@ -20,8 +20,7 @@ header p { margin: 0; }
 .project { color: var(--teal); font-weight: 700; }
 h1, h2 { line-height: 1.25; letter-spacing: -.035em; text-wrap: balance; }
 h1 { margin: .35em 0; font-size: clamp(2rem, 5vw, 3.25rem); }
-.scope { color: var(--muted); font-size: .9rem; }
-.summary { margin-top: 1.25rem; font-size: 1.1rem; }
+.date { color: var(--muted); font-size: .9rem; }
 header p:empty, .metrics:empty { display: none; }
 .metrics {
   display: grid;
@@ -51,8 +50,6 @@ th, td {
   vertical-align: top;
 }
 th { background: #f1f5f7; border-top: 1px solid var(--ink); }
-pre, code { font: .9em/1.55 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
-pre { background: #f1f5f7; padding: 1rem; border-left: 3px solid var(--teal); }
 
 @media print {
   @page { margin: 15mm; }

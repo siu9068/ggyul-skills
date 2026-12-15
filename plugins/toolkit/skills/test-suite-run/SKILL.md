@@ -54,7 +54,7 @@ ids, `levels`, `deferred` and empty `runs`. Run step 2 with this file. For a mis
 the reason in `deferred`. Use the runner's JUnit XML or cargo output. Run
 `python3 <this skill>/../test-suite-plan/scripts/suite.py report --plan <dir>/run.json`
 to count the raw results. Classify failures and add notes in report.md outside the markers.
-State that inventory coverage was not checked. Regenerate both reports with the same command.
+State in report.md that inventory coverage was not checked.
 Skip ingest, plan gates and stamp. Return `RUN OK (no plan)` only after classifying the results.
 
 ### 2. Run selected levels
@@ -134,7 +134,7 @@ If coverage exceeds approved limits, requires a broader run or no tool is availa
 ### 6. Report and gate
 
 Read [references/report.md](references/report.md). After the last ingest, generate the tables,
-write the sections around them in report.md and **run report again** to refresh report.html.
+then write the analysis and rerun notes only in report.md outside the markers.
 Keep the generated HTML and CSS intact. Use the commands below for planned runs:
 
 ```bash

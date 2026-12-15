@@ -17,6 +17,7 @@ Exit 0 when clean, 1 with one line per problem. Schema: references/schema.md. Se
 import argparse, hashlib, json, os, re, subprocess, sys
 import xml.etree.ElementTree as ET
 from collections import Counter
+from datetime import datetime
 from pathlib import Path
 from html import escape
 from string import Template
@@ -491,7 +492,17 @@ def report(d):
     return BEGIN + "\n" + "\n".join(blocks) + END, t["title"]
 
 
-def render_html(d, notes):
+def run_date(runs, lang):
+    times = []
+    for run in runs:
+        try: times.append(datetime.fromisoformat(str(run.get("at")).replace("Z", "+00:00")))
+        except ValueError: continue
+    if not times: return ""
+    day = max(times, key=datetime.timestamp).date()
+    return f"{day.year}년 {day.month}월 {day.day}일" if lang == "ko" else day.isoformat()
+
+
+def render_html(d):
     lang = "ko" if d.get("lang") == "ko" else "en"
     templates = Path(__file__).resolve().parent.parent / "templates"
     sections = []
@@ -507,17 +518,14 @@ def render_html(d, notes):
             sections.append(f"<section><details><summary>{title} ({len(rows)})</summary>{table_html}</details></section>")
         else:
             sections.append(f"<section><h2>{title}</h2>{table_html}</section>")
-    if notes:
-        heading = "분석 및 재실행 안내" if lang == "ko" else "Analysis and rerun notes"
-        sections.append(f"<section><h2>{heading}</h2><pre>{escape(notes)}</pre></section>")
     totals.append(sum(not live(c) for c in d.get("cases", [])))
     labels = ["대상", "통과", "실패", "환경 오류", "건너뜀"] if lang == "ko" else ["Active", "Passed", "Failed", "Environment", "Skipped"]
     metrics = "".join(f'<div class="metric {k}"><span>{label}</span><strong>{n}</strong></div>'
                       for k, label, n in zip(("total", "pass", "fail", "env", "skip"), labels, totals))
     return Template((templates / "report.html").read_text(encoding="utf-8")).substitute(
         lang=lang, title=L[lang]["title"], css=(templates / "report.css").read_text(encoding="utf-8"),
-        project=escape(d.get("project", {}).get("name") or ""), scope=escape(", ".join(d.get("levels", LEGACY))),
-        summary=escape(d.get("summary", "")), metrics=metrics, sections="\n".join(sections))
+        project=escape(d.get("project", {}).get("name") or ""), date=run_date(d.get("runs", []), lang),
+        metrics=metrics, sections="\n".join(sections))
 
 
 def standalone_cases(d, root):
@@ -657,9 +665,7 @@ def main(argv=None):
         print(f"FAIL {out} needs exactly one {BEGIN} line followed by one {END} line; fix the markers and run again")
         return 1
     new = old[:old.index(BEGIN)] + block + old[old.index(END) + len(END):]
-    before, after = new.split(BEGIN, 1)[0], new.split(END, 1)[1]
-    notes = (before.removeprefix(f"# {title}").strip() + "\n\n" + after.strip()).strip()
-    page = render_html(d, notes)
+    page = render_html(d)
     if Path(out).is_symlink() or (folder / "report.html").is_symlink():
         print("FAIL report files must not be symlinks"); return 1
     open(out, "w", encoding="utf-8").write(new)

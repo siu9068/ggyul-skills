@@ -295,14 +295,21 @@ with tempfile.TemporaryDirectory() as root:
     assert suite.main(["report", "--root", root]) == 0
     page = os.path.join(root, "docs/tests/report.html")
     assert os.path.isfile(page)
+    assert suite.run_date([], "ko") == ""
+    assert suite.run_date([{"at": "2026-12-15T01:00+09:00"}, {"at": "2026-12-14T23:00Z"}, {}], "ko") == "2026년 12월 14일"
     f["project"]["name"] = "A & B <script>alert(1)</script>"
+    f["summary"] = "3,466건 모두 통과했습니다."
+    f["runs"][0]["at"] = "2026-12-15T00:30:00+09:00"
     json.dump(f, open(plan, "w"))
     rep = os.path.join(root, "docs/tests/report.md")
     open(rep, "a").write("\n## 분석\n손으로 쓴 글\n")
     assert suite.main(["--root", root, "report"]) == 0
     html = open(page).read()
     assert "A &amp; B &lt;script&gt;" in html and "<script>" not in html
-    assert all(s in html for s in ("손으로 쓴 글", "409 대신 500", "<style", "<table", "test_app.py"))
+    header = html.split("<header>")[1].split("</header>")[0]
+    assert "2026년 12월 15일" in header and "unit, integration" not in header
+    assert all(s not in html for s in (f["summary"], "손으로 쓴 글", "분석 및 재실행 안내"))
+    assert all(s in html for s in ("종류별 결과", "409 대신 500", "<style", "<table", "test_app.py"))
     assert suite.main(["report", "--root", root]) == 0 and open(page).read() == html
     text = open(rep).read()
     assert all(s in text for s in ("손으로 쓴 글", "409 대신 500", "liveness only", "TC-5 TC-5")) and text.count(suite.BEGIN) == 1
@@ -316,12 +323,13 @@ with tempfile.TemporaryDirectory() as root:
     os.makedirs(runs)
     runfile = os.path.join(folder, "run.json")
     raw = {"version": 2, "lang": "en", "levels": ["unit"], "project": {"name": "test"},
-           "runs": [dict(unit["runs"][0], log="docs/tests/unit/runs/example.xml")]}
+           "runs": [dict(unit["runs"][0], at="2026-12-15T10:00Z", log="docs/tests/unit/runs/example.xml")]}
     open(os.path.join(runs, "example.xml"), "w").write(junit({"test_ok": "pass", "test_problem": "fail", "test_off": "skip"}))
     json.dump(raw, open(runfile, "w"))
     command = ["report", "--root", root, "--plan", "docs/tests/unit/run.json"]
     assert suite.main(command) == 0
     html = open(os.path.join(folder, "report.html")).read()
+    assert "2026-12-15" in html and "Analysis and rerun notes" not in html
     assert 'lang="en"' in html and "test_problem" in html and "test_off" in html and "test_ok" in html
     open(os.path.join(runs, "example.xml"), "w").write(junit({"test_off": "skip"}))
     assert suite.main(command) == 0
