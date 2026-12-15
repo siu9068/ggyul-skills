@@ -18,22 +18,22 @@ def junit(states):  # {"test_borrow_ok": "pass" | "fail" | "skip"}
 
 
 def base(root):
-    for d in ("src", "tests", "docs/test/runs"): os.makedirs(os.path.join(root, d))
-    for n in ("plan.md", "report.md"): open(os.path.join(root, "docs/test", n), "w").write("# x\n\n" + suite.BEGIN + "\n" + suite.END + "\n")
+    for d in ("src", "tests", "docs/tests/runs"): os.makedirs(os.path.join(root, d))
+    for n in ("plan.md", "report.md", "report.html"): open(os.path.join(root, "docs/tests", n), "w").write("# x\n\n" + suite.BEGIN + "\n" + suite.END + "\n")
     open(os.path.join(root, "src/app.py"), "w").write("x = 1\n")
     open(os.path.join(root, "tests/test_app.py"), "w").write(
         "".join(f"def {n}():\n    assert call() == 409\n" for n in TESTS) + "# test_only_in_a_comment_x\n"
         "def test_empty(): pass\ndef test_trivial():\n    assert True\n    assert 1 == 1  # ok\ndef test_green():\n    assert call()\n")
-    os.makedirs(os.path.join(root, "docs/test/runs/red"))
-    red = lambda name, states: open(os.path.join(root, "docs/test/runs/red", name), "w").write(junit(states))
+    os.makedirs(os.path.join(root, "docs/tests/runs/red"))
+    red = lambda name, states: open(os.path.join(root, "docs/tests/runs/red", name), "w").write(junit(states))
     red("api.xml", {**{n: "fail" for n in TESTS}, "test_green": "pass"})
     red("all.xml", {n: "fail" for n in TESTS})
-    open(os.path.join(root, "docs/test/runs/api.xml"), "w").write(junit({n: "pass" for n in TESTS}))
+    open(os.path.join(root, "docs/tests/runs/api.xml"), "w").write(junit({n: "pass" for n in TESTS}))
     survey = {k: {"count": 0, "how": "grep"} for k in suite.KINDS}
     survey.update(endpoint={"count": 3, "how": "grep @app"}, flow={"count": 1, "how": "traced"}, rule={"count": 1, "how": "read"})
     case = lambda i, lvl, intent, covers, name, **k: dict(
         id=i, level=lvl, intent=intent, title=i, covers=covers, stack="api", status="written", path="tests/test_app.py",
-        test_name=name, result="pass", red={"log": "docs/test/runs/red/api.xml", "break": "dropped the guard"}, **k)
+        test_name=name, result="pass", red={"log": "docs/tests/runs/red/api.xml", "break": "dropped the guard"}, **k)
     return {
         "lang": "ko", "project": {"stacks": [{"id": "api", "language": "python", "path": ".",
                                               "commands": {"unit": "pytest", "integration": "pytest", "scenario": "pytest"}}]}, "survey": survey,
@@ -53,7 +53,7 @@ def base(root):
             case("TC-5", "unit", "edge", ["RU-1"], "test_fee"),
             case("TC-6", "integration", "happy", ["EP-3"], "test_version"),
         ],
-        "runs": [{"stack": "api", "level": "integration", "command": "pytest", "exit": 0, "log": "docs/test/runs/api.xml"}],
+        "runs": [{"stack": "api", "level": "integration", "command": "pytest", "exit": 0, "log": "docs/tests/runs/api.xml"}],
     }
 
 
@@ -75,8 +75,21 @@ with tempfile.TemporaryDirectory() as root:
     # 선택한 레벨만 조사하고, 실행 기록과 보고서까지 같은 범위로 제한한다.
     for levels in (None, [], "unit", ["unit", "unit"], ["browser"], [[]]):
         broken(d, root, lambda x: x.update(levels=levels), "levels", "plan")
+    expected = "unit api integration e2e regression acceptance security accessibility compatibility performance load-stress smoke recovery".split()
+    assert suite.LEVELS == expected
+    for n in range(1, len(expected) + 1):
+        for levels in itertools.combinations(expected, n):
+            names = list(levels)
+            directory = "docs/tests" if n == 13 else "docs/tests/" + "-".join(names)
+            assert suite.select(names[::-1]) == (names, directory)
+    assert suite.select(["01,02", "08", "11", "13", "api"])[0] == ["unit", "api", "accessibility", "load-stress", "recovery"]
+    assert suite.select(["A", "B", "C", "D"]) == suite.select(["all"]) == (expected, "docs/tests")
+    for bad in ([], ["00"], ["14"], ["scenario"], ["api", "unknown"]):
+        try: suite.select(bad); raise AssertionError(bad)
+        except ValueError: pass
+
     for n in range(1, 5):
-        for levels in itertools.combinations(suite.LEVELS, n):
+        for levels in itertools.combinations(["unit", "integration", "e2e", "scenario"], n):
             subset = copy.deepcopy(d)
             subset["levels"] = list(levels)
             subset["survey"] = {k: v for k, v in subset["survey"].items() if suite.NEEDS[k].intersection(levels)}
@@ -95,13 +108,41 @@ with tempfile.TemporaryDirectory() as root:
             for level in levels:
                 names = [suite.leaf(c["test_name"]) for c in subset["cases"] if c["level"] == level]
                 if not names: continue
-                log = f"docs/test/runs/{level}.xml"
+                log = f"docs/tests/runs/{level}.xml"
                 open(os.path.join(root, log), "w").write(junit({name: "pass" for name in names}))
                 subset["runs"].append(dict(stack="api", level=level, command=stack["commands"][level], exit=0, log=log))
             for stage in ("plan", "code", "results"):
                 assert not errs(subset, root, stage), (levels, errs(subset, root, stage))
             if levels == ("unit",): unit = subset
             if levels == ("unit", "integration"): pair = subset
+    # 각 유형을 단독으로 계획하고 실제 러너 형식의 결과로 검증한다.
+    for level in expected:
+        single = copy.deepcopy(unit)
+        single.update(version=2, levels=[level])
+        single["survey"] = {k: {"count": 0, "how": "checked"} for k in suite.KINDS if level in suite.NEEDS[k]}
+        kind = {"accessibility": "screen", "api": "endpoint", "recovery": "data"}.get(level, "rule")
+        single["inventory"][0].update(kind=kind, no_failure="only version info")
+        single["survey"][kind]["count"] = 1
+        single["cases"][0].update(level=level, intent="happy")
+        single["project"]["stacks"][0]["commands"] = {level: "pytest tests/" + level}
+        single["runs"][0].update(level=level, command="pytest tests/" + level)
+        assert suite.ingest(single, [single["runs"][0]["log"]], root)[1] == 1
+        assert not errs(single, root), (level, errs(single, root))
+        assert f"| {level} | 1 | 1 |" in suite.report(single)[0]
+    partial = copy.deepcopy(unit)
+    partial.update(version=2, levels=["unit", "recovery"])
+    partial["survey"].update({k: {"count": 0, "how": "checked"} for k in suite.KINDS if k not in partial["survey"]})
+    broken(partial, root, lambda x: None, "recovery", "plan")
+    partial["deferred"] = {"recovery": "복구 대상 없음"}
+    assert not errs(partial, root), errs(partial, root)
+    assert "복구 대상 없음" in suite.report(partial)[0]
+    broken(partial, root, lambda x: x["deferred"].update(unit="also run"), "deferred", "plan")
+    broken(partial, root, lambda x: x["deferred"].update(recovery=""), "deferred", "plan")
+    broken(partial, root, lambda x: x["runs"][0].update(level="recovery"), "deferred")
+    broken(partial, root, lambda x: x["project"]["stacks"][0]["commands"].update(recovery="restore"), "deferred", "plan")
+    broken(partial, root, lambda x: x.pop("version"), "levels", "plan")
+    broken(partial, root, lambda x: x.pop("levels"), "levels", "plan")
+    broken(partial, root, lambda x: x.update(levels=["scenario"]), "levels", "plan")
     broken(unit, root, lambda x: x["survey"].pop("module"), "survey.module", "plan")
     broken(unit, root, lambda x: x["cases"][0].update(level="integration"), "outside", "plan")
     broken(unit, root, lambda x: x["project"]["stacks"][0]["commands"].update(e2e="playwright test"), "outside", "plan")
@@ -115,7 +156,7 @@ with tempfile.TemporaryDirectory() as root:
     broken(pair, root, lambda x: case(x, "TC-5")["covers"].append("EP-1"), "cannot cover", "plan")
     # 다른 레벨의 동명 결과는 반영하지 않고, 수집되지 않은 과거 통과 결과도 지운다.
     mixed = copy.deepcopy(pair)
-    alien = "docs/test/runs/other.xml"
+    alien = "docs/tests/runs/other.xml"
     open(os.path.join(root, alien), "w").write(junit({"test_fee": "fail"}))
     mixed["runs"].append(dict(mixed["runs"][1], log=alien))
     logs = [os.path.join(root, r["log"]) for r in mixed["runs"]]
@@ -129,13 +170,13 @@ with tempfile.TemporaryDirectory() as root:
     block = suite.report(unit)[0]
     assert "unit" in block and all(l not in block for l in ("integration", "e2e", "scenario"))
     # --plan이 가리키는 폴더 안의 문서만 인정한다.
-    folder = os.path.join(root, "docs/test/unit")
+    folder = os.path.join(root, "docs/tests/unit")
     os.makedirs(folder)
-    scoped = ["--root", root, "--plan", "docs/test/unit/plan.json"]
+    scoped = ["--root", root, "--plan", "docs/tests/unit/plan.json"]
     json.dump(unit, open(os.path.join(folder, "plan.json"), "w"))
     assert suite.main(["check", "--stage", "results", *scoped]) == 1
     open(os.path.join(folder, "plan.md"), "w").write("# unit")
-    assert suite.main(["ingest", *scoped, unit["runs"][0]["log"]]) == 0
+    assert suite.main(["ingest", *scoped]) == 0
     assert suite.main(["report", *scoped]) == 0
     assert suite.main(["check", "--stage", "results", *scoped]) == 0
     assert os.path.isfile(os.path.join(folder, "report.md"))
@@ -187,7 +228,7 @@ with tempfile.TemporaryDirectory() as root:
     broken(d, root, lambda x: case(x, "TC-1").pop("red"), "no red proof", "code")                              # 실패하는 것을 본 적이 없다
     broken(d, root, lambda x: case(x, "TC-1")["red"].update({"break": ""}), "no red proof", "code")
     broken(d, root, lambda x: case(x, "TC-1").update(test_name="test_green"), "did not fail", "code")          # 제품을 깨도 통과한다
-    broken(d, root, lambda x: case(x, "TC-1")["red"].update(log="docs/test/runs/red/all.xml"), "stopped the program", "code")  # 통째로 깨뜨렸다
+    broken(d, root, lambda x: case(x, "TC-1")["red"].update(log="docs/tests/runs/red/all.xml"), "stopped the program", "code")  # 통째로 깨뜨렸다
     broken(d, root, lambda x: case(x, "TC-1")["red"].update(log="src/app.py"), "holds no test results", "code")
     # 결과 단계: 돌리지 않았거나, 손으로 적었거나, 분류하지 않았다
     broken(d, root, lambda x: case(x, "TC-1").pop("result"), "results are never typed in")
@@ -198,7 +239,7 @@ with tempfile.TemporaryDirectory() as root:
     broken(d, root, lambda x: case(x, "TC-1").update(result="fail", failure={"class": "env", "note": "no docker"}), "exited non-zero")
 
     # 실제 실패가 있는 실행: 분류해야 통과한다
-    log = os.path.join(root, "docs/test/runs/api.xml")
+    log = os.path.join(root, "docs/tests/runs/api.xml")
     open(log, "w").write(junit({**{n: "pass" for n in TESTS}, "test_borrow_twice": "fail"}))
     f = copy.deepcopy(d); f["runs"][0]["exit"] = 1
     for c in f["cases"]: c.pop("result")
@@ -210,8 +251,8 @@ with tempfile.TemporaryDirectory() as root:
     case(f, "TC-2")["failure"].update({"class": "product_bug", "note": "409 대신 500"})
     assert errs(f, root) == [], errs(f, root)
     suite.ingest(f, [log]); assert case(f, "TC-2")["failure"]["class"] == "product_bug"                      # 분류는 다시 읽어도 남는다
-    g = copy.deepcopy(f); green = os.path.join(root, "docs/test/runs/green.xml")
-    open(green, "w").write(junit({n: "pass" for n in TESTS})); g["runs"][0].update(exit=0, log="docs/test/runs/green.xml")
+    g = copy.deepcopy(f); green = os.path.join(root, "docs/tests/runs/green.xml")
+    open(green, "w").write(junit({n: "pass" for n in TESTS})); g["runs"][0].update(exit=0, log="docs/tests/runs/green.xml")
     suite.ingest(g, [green]); assert case(g, "TC-2")["turned"] == "assert 500 == 409"
     broken(g, root, lambda x: None, "now passes")                                                             # 실패가 사라졌는데 설명이 없다
     broken(g, root, lambda x: case(x, "TC-2").update(fix={"what": "기대값을 500으로 바꿈"}), "now passes")     # 근거가 없다
@@ -219,8 +260,8 @@ with tempfile.TemporaryDirectory() as root:
     assert errs(g, root) == [], errs(g, root)
     env = copy.deepcopy(f); case(env, "TC-6").update(result="fail", failure={"class": "env", "note": "브라우저 없음"})
     assert errs(env, root) == [], errs(env, root)                                                             # 시작하지 못한 레벨
-    open(os.path.join(root, "docs/test/runs/e2e.log"), "w").write("Error: browser not installed\n")
-    env["runs"].append({"stack": "api", "level": "e2e", "command": "playwright test", "exit": 1, "log": "docs/test/runs/e2e.log"})
+    open(os.path.join(root, "docs/tests/runs/e2e.log"), "w").write("Error: browser not installed\n")
+    env["runs"].append({"stack": "api", "level": "e2e", "command": "playwright test", "exit": 1, "log": "docs/tests/runs/e2e.log"})
     assert errs(env, root) == [], errs(env, root)                                                             # 그 레벨의 로그는 콘솔 출력이다
 
     # ingest: 이름은 통째로 맞추고, 같은 이름이 두 곳에 있으면 거부한다
@@ -248,19 +289,52 @@ with tempfile.TemporaryDirectory() as root:
     except ValueError as e: assert "bad.xml" in str(e)
 
     # report: 표를 다시 써도 표시 밖의 글은 남고, 표시가 깨졌으면 손대지 않는다
-    plan = os.path.join(root, "docs/test/plan.json")
+    plan = os.path.join(root, "docs/tests/plan.json")
     case(f, "TC-5")["characterization"] = True; f["open_questions"] = ["RU-1 연체료 기준이 문서에 없다"]
     json.dump(f, open(plan, "w"), ensure_ascii=False)
     assert suite.main(["report", "--root", root]) == 0
-    rep = os.path.join(root, "docs/test/report.md")
+    page = os.path.join(root, "docs/tests/report.html")
+    assert os.path.isfile(page)
+    f["project"]["name"] = "A & B <script>alert(1)</script>"
+    json.dump(f, open(plan, "w"))
+    rep = os.path.join(root, "docs/tests/report.md")
     open(rep, "a").write("\n## 분석\n손으로 쓴 글\n")
     assert suite.main(["--root", root, "report"]) == 0
+    html = open(page).read()
+    assert "A &amp; B &lt;script&gt;" in html and "<script>" not in html
+    assert all(s in html for s in ("손으로 쓴 글", "409 대신 500", "<style", "<table", "test_app.py"))
+    assert suite.main(["report", "--root", root]) == 0 and open(page).read() == html
     text = open(rep).read()
     assert all(s in text for s in ("손으로 쓴 글", "409 대신 500", "liveness only", "TC-5 TC-5")) and text.count(suite.BEGIN) == 1
     assert suite.main(["check", "--stage", "results", "--root", root]) == 0
     assert suite.main(["ingest", "--root", root, log]) == 0
     open(rep, "w").write(text.replace(suite.END, ""))
     assert suite.main(["report", "--root", root]) == 1 and "손으로 쓴 글" in open(rep).read()
+
+    # 계획 없는 실행은 실제 러너 로그를 집계하고 다른 범위의 로그를 거절한다.
+    runs = os.path.join(folder, "runs")
+    os.makedirs(runs)
+    runfile = os.path.join(folder, "run.json")
+    raw = {"version": 2, "lang": "en", "levels": ["unit"], "project": {"name": "test"},
+           "runs": [dict(unit["runs"][0], log="docs/tests/unit/runs/example.xml")]}
+    open(os.path.join(runs, "example.xml"), "w").write(junit({"test_ok": "pass", "test_problem": "fail", "test_off": "skip"}))
+    json.dump(raw, open(runfile, "w"))
+    command = ["report", "--root", root, "--plan", "docs/tests/unit/run.json"]
+    assert suite.main(command) == 0
+    html = open(os.path.join(folder, "report.html")).read()
+    assert 'lang="en"' in html and "test_problem" in html and "test_off" in html and "test_ok" in html
+    open(os.path.join(runs, "example.xml"), "w").write(junit({"test_off": "skip"}))
+    assert suite.main(command) == 0
+    assert "test_off" in open(os.path.join(folder, "report.html")).read()
+    open(os.path.join(runs, "err.log"), "w").write("runtime unavailable")
+    raw["runs"][0].update(log="docs/tests/unit/runs/err.log", exit=1, startup_failure=True)
+    json.dump(raw, open(runfile, "w"))
+    assert suite.main(command) == 0
+    assert "Commands that could not start" in open(os.path.join(folder, "report.html")).read()
+    raw["runs"][0].update(log="docs/tests/runs/api.xml")
+    json.dump(raw, open(runfile, "w"))
+    assert suite.main(command) == 1
+    assert suite.main(["report", "--root", root, "--plan", "docs/test/plan.json"]) == 1
 
     # stamp, changed: 바뀐 파일에 걸린 케이스만 red를 잃는다
     assert suite.main(["changed", "--root", root]) == 1                                   # git 저장소가 아니다
@@ -271,8 +345,11 @@ with tempfile.TemporaryDirectory() as root:
     readme = os.path.join(root, "README.md"); open(readme, "w").write("# x\n연체료는 하루 100원\n배송비 3000원\n")
     item(f, "RU-1")["source"] = "README.md:2"; case(f, "TC-6")["covers"] = ["EP-3", "RU-1"]
     json.dump(f, open(plan, "w"), ensure_ascii=False)
+    os.makedirs(os.path.join(root, "docs/test"))
+    open(os.path.join(root, "docs/test/plan.json"), "w").write("legacy")
+    assert not any(p.startswith(("docs/tests/", "docs/test/")) for p in suite.listing(root))
     assert suite.main(["stamp", "--root", root]) == 0
-    old, c = json.load(open(os.path.join(root, "docs/test/stamp.json"))), copy.deepcopy(f)
+    old, c = json.load(open(os.path.join(root, "docs/tests/stamp.json"))), copy.deepcopy(f)
     assert old["lines"] == {"RU-1": "연체료는 하루 100원"}, old["lines"]
     now = lambda: suite.listing(root)
     assert suite.changed(c, old, now(), root) == [] and all(x.get("red") for x in c["cases"])

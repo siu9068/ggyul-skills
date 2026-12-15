@@ -59,19 +59,19 @@ Four optional fields each hold a reason, and the gate accepts the item because o
 - `standalone`: an endpoint, screen or command that belongs to no journey, such as a health check or
   a version command. It need not appear in a scenario.
 
-## Out of scope
+## Selected properties
 
-This suite proves that the product does what it says. It does not attempt load and capacity
-testing, penetration testing, or an accessibility audit, and plan.md says so in one line. What the
-product states as a promise is in scope and becomes a `rule`: a response time budget, a rate limit,
-an audit record that must be written, tenant isolation, keyboard operation of a core screen.
+Follow [types.md](types.md) for the evidence and execution limits of each active type. Survey
+the relevant promises in specs, issue reproductions, supported environment lists, performance
+budgets and recovery instructions. Ignore generated artifacts under `docs/tests/` and legacy
+`docs/test/` as sources of product requirements.
 
 ## Choosing tools for a level that has none
 
 Prefer what the project already uses. A project with no dependencies stays that way when the
 language ships a runner: `node --test`, `cargo test`, `go test`, `unittest`. Otherwise:
 
-| Stack | Unit and integration | HTTP and scenario | Browser E2E |
+| Stack | Unit and integration | HTTP and API | Browser E2E |
 |---|---|---|---|
 | Python | pytest | httpx or the framework test client | playwright for Python |
 | Node, TypeScript | vitest, or jest when the framework ships it (NestJS, older CRA), or `node --test` in a dependency free project | supertest or the framework inject, or `fetch` against a server on port 0 | @playwright/test |
@@ -84,7 +84,7 @@ A stack in `project.stacks`:
 
 ```json
 {"id": "api", "path": "apps/api", "language": "typescript", "framework": "nestjs",
- "tools": {"unit": {"name": "jest"}, "integration": {"name": "jest"}, "scenario": {"name": "supertest", "install": true},
+ "tools": {"unit": {"name": "jest"}, "integration": {"name": "jest"}, "api": {"name": "supertest", "install": true},
            "coverage": {"name": "jest --coverage"}},
  "commands": {"unit": "pnpm --filter api test"}}
 ```

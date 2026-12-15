@@ -14,7 +14,7 @@ not install cargo subcommands without asking.
 - unit: `#[cfg(test)] mod tests` appended at the bottom of the file under test, the house style for
   Rust and the only way to reach private functions. This is the one edit to a product file the
   skill allows: add the module at the end and change nothing above it.
-- integration and scenario: files under `tests/`, one per area, with shared helpers in
+- integration and acceptance: files under `tests/`, one per area, with shared helpers in
   `tests/common/mod.rs`. Each file is its own crate and sees only the public API, so the app needs a
   `lib.rs` that exposes the router or the command entry. If it has only `main.rs`, test it from
   outside by running the built binary or the started server, and, when selected, put unit tests inside `main.rs`.

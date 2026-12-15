@@ -2,32 +2,57 @@
 """Gate for the test-suite skills. Pass --plan <dir>/plan.json for the selected levels.
 plan.md, report.md and stamp.json live beside the plan. Log paths are relative to the project root.
 
+  suite.py select 01,02 smoke     print selected levels and artifact directory without changing files
   suite.py check --stage plan      every surveyed item is covered, before any test code exists
   suite.py check --stage code      every planned case points at a test that exists, asserts, and was seen failing
   suite.py check --stage results   every written case has a result that came from a run
   suite.py ingest <files...>       read results from JUnit XML or `cargo test` output into plan.json
-  suite.py report                  write the tables of report.md from plan.json
+  suite.py report                  write report.md and report.html from plan.json or run.json
   suite.py stamp                   remember every file's content after a finished run, in stamp.json
   suite.py changed                 list what changed since the stamp, and drop the red proof of the cases it touches
 
-Options: --plan <path> (default docs/test/plan.json), --root <dir> (default the current directory).
+Options: --plan <path> (default docs/tests/plan.json), --root <dir> (default the current directory).
 Exit 0 when clean, 1 with one line per problem. Schema: references/schema.md. Self-test: evals/test_suite.py.
 """
 import argparse, hashlib, json, os, re, subprocess, sys
 import xml.etree.ElementTree as ET
 from collections import Counter
+from pathlib import Path
+from html import escape
+from string import Template
 
 KINDS = ["endpoint", "screen", "command", "job", "event", "module", "rule", "state", "role", "flow", "external",
          "data", "config"]
-LEVELS = ["unit", "integration", "e2e", "scenario"]
-INTENTS = {"happy", "failure", "edge", "permission"}
-REAL = {"integration", "e2e", "scenario"}
-# The levels that count as covering each kind. A unit test of a handler does not show the endpoint works.
-NEEDS = {
-    "endpoint": REAL, "screen": REAL, "command": REAL, "job": REAL, "event": REAL, "role": REAL, "data": REAL,
-    "module": {"unit"}, "flow": {"e2e", "scenario"},
-    "rule": set(LEVELS), "state": set(LEVELS), "external": set(LEVELS), "config": set(LEVELS),
+GROUPS = {
+    "A": ["unit"],
+    "B": ["api", "integration", "e2e", "regression", "acceptance"],
+    "C": ["security", "accessibility", "compatibility", "performance", "load-stress"],
+    "D": ["smoke", "recovery"],
 }
+LEVELS = [level for group in GROUPS.values() for level in group]
+LEGACY = ["unit", "integration", "e2e", "scenario"]
+INTENTS = {"happy", "failure", "edge", "permission"}
+REAL = {"integration", "e2e", "scenario", "acceptance"}
+NEEDS = {
+    "endpoint": REAL | {"api"}, "screen": REAL, "command": REAL, "job": REAL, "event": REAL,
+    "role": REAL | {"api"}, "data": REAL, "module": {"unit"}, "flow": {"e2e", "acceptance", "scenario"},
+    "rule": set(LEGACY) | {"api", "acceptance"}, "state": set(LEGACY) | {"api", "acceptance"},
+    "external": set(LEGACY) | {"acceptance"}, "config": set(LEGACY) | {"api", "acceptance"},
+}
+# Focused checks prove only the named property of an item.
+FOCUS = {
+    "regression": "endpoint screen command job event module rule state role external data config",
+    "security": "endpoint screen command rule role data config",
+    "accessibility": "screen rule",
+    "compatibility": "endpoint screen command module rule config",
+    "performance": "endpoint screen command job module rule config",
+    "load-stress": "endpoint command job event rule config",
+    "smoke": "endpoint screen command job rule config",
+    "recovery": "command job rule state data config",
+}
+for level, kinds in FOCUS.items():
+    for kind in kinds.split():
+        NEEDS[kind] = NEEDS[kind] | {level}
 NEEDS_UNHAPPY = {"endpoint", "command", "flow", "state"}  # a happy path alone leaves the rejections untested
 ENTRY = {"endpoint", "screen", "command"}
 REASONS = ("exclude", "no_failure", "standalone", "public")
@@ -57,20 +82,51 @@ def reason(x, field):  # an exemption counts only when it says why
     return isinstance(x.get(field), str) and len(x[field].strip()) >= 3
 
 
-def scope_errors(d):
-    levels = d.get("levels", LEVELS)
-    if (not isinstance(levels, list) or not levels or any(l not in LEVELS for l in levels)
+def select(tokens):
+    selected = set()
+    for token in re.split(r"[,\s]+", " ".join(tokens).strip().lower()):
+        if token in ("all", "전체"): selected.update(LEVELS)
+        elif token.upper() in GROUPS: selected.update(GROUPS[token.upper()])
+        elif token in LEVELS: selected.add(token)
+        elif re.fullmatch(r"0?[1-9]|1[0-3]", token): selected.add(LEVELS[int(token) - 1])
+        else: raise ValueError(f"unknown test selection {token!r}: use 01..13, A..D, all or {LEVELS}")
+    levels = [l for l in LEVELS if l in selected]
+    return levels, "docs/tests" if levels == LEVELS else "docs/tests/" + "-".join(levels)
+
+
+def scope_errors(d, standalone=False):
+    current = d.get("version") == 2
+    levels = d.get("levels", [] if current else LEGACY)
+    allowed = LEVELS if current else LEGACY
+    if (not isinstance(levels, list) or not levels or any(l not in allowed for l in levels)
             or len(set(levels)) != len(levels)):
-        return [f"levels must be a nonempty list of distinct values from {LEVELS}"]
+        return [f"levels must be a nonempty list of distinct values from {allowed}"]
     errors = []
+    deferred = d.get("deferred", {})
+    if not isinstance(deferred, dict): return ["deferred must map selected levels to reasons"]
+    active = {c.get("level") for c in d.get("cases", []) if live(c)}
+    if standalone:
+        active.update(r.get("level") for r in d.get("runs", []))
+    for level in deferred:
+        if level not in levels or level in active or not reason(deferred, level):
+            errors.append(f"deferred.{level} needs a selected level with no live case and a reason")
+    if current:
+        if levels != select(levels)[0]: errors.append("levels must follow the menu order")
+        for level in levels:
+            if level not in active and level not in deferred:
+                errors.append(f"{level}: no live case or deferred reason")
     for field in ("cases", "runs"):
         for row in d.get(field, []):
+            if field == "runs" and row.get("level") in deferred:
+                errors.append(f"runs: cannot run deferred level {row['level']}")
             if row.get("level") not in levels:
                 errors.append(f"{field} {row.get('id', row.get('stack'))}: level {row.get('level')!r} outside selected levels {levels}")
     if "levels" in d:
         for stack in d.get("project", {}).get("stacks", []):
             for field in ("commands", "tools"):
                 extra = set(stack.get(field) or {}) - set(levels)
+                for level in set(stack.get(field) or {}) & deferred.keys():
+                    errors.append(f"{field}.{level}: deferred level")
                 if field == "tools": extra.discard("coverage")
                 for level in sorted(extra):
                     errors.append(f"{stack.get('id')}: {field}.{level} outside selected levels {levels}")
@@ -82,7 +138,7 @@ def scope_errors(d):
 def check(d, stage, root, docs=None):
     errs = scope_errors(d)
     if errs: return errs
-    levels = set(d.get("levels", LEVELS))
+    levels = set(d.get("levels", LEGACY)) - d.get("deferred", {}).keys()
     flows = bool(levels & NEEDS["flow"])
     E = errs.append
     stack_rows = d.get("project", {}).get("stacks", [])
@@ -151,6 +207,8 @@ def check(d, stage, root, docs=None):
         intents = {c.get("intent") for c in got}
         if x.get("risk") == "high" and k in ENTRY and counted["role"] and "permission" not in intents and not x.get("public"):
             E(f"{i}: high risk entry point with no permission case; add one, or set public with the reason")
+        # Smoke and other focused checks do not require unrelated functional branches.
+        if all(c["level"] in FOCUS for c in got) and k != "role": continue
         if k == "rule" and not intents - {"happy"} and not x.get("no_failure"):
             E(f"{i}: a rule needs a case on the refusing side (failure, edge or permission), or no_failure with the reason")
         elif k == "external" and "failure" not in intents and not x.get("no_failure"):
@@ -162,7 +220,7 @@ def check(d, stage, root, docs=None):
             if not intents - {"happy"} and not x.get("no_failure"):
                 E(f"{i}: only happy cases; add a failure, edge or permission case, or set no_failure with the reason")
     in_scen = {t for s in scen for t in s.get("covers", [])}
-    in_flow = in_scen | {t for c in cases if live(c) and c.get("level") in ("e2e", "scenario") for t in c.get("covers", [])}
+    in_flow = in_scen | {t for c in cases if live(c) and c.get("level") in NEEDS["flow"] for t in c.get("covers", [])}
     for x in inv:
         if x.get("exclude"): continue
         if x.get("kind") == "flow" and x.get("id") not in in_scen:
@@ -175,8 +233,8 @@ def check(d, stage, root, docs=None):
         if len(steps) < 2 or not all(isinstance(t, str) and t.strip() for t in steps): E(f"{i}: a scenario has at least 2 steps, each in words")
         for t in s.get("covers", []):
             if t not in ids: E(f"{i}: covers unknown inventory id {t}")
-        intents = {c.get("intent") for c in cases if c.get("scenario") == i and live(c) and c.get("level") in ("e2e", "scenario")}
-        if not intents: E(f"{i}: no live e2e or scenario case runs this scenario")
+        intents = {c.get("intent") for c in cases if c.get("scenario") == i and live(c) and c.get("level") in NEEDS["flow"]}
+        if not intents: E(f"{i}: no live flow case runs this scenario")
         elif "happy" not in intents: E(f"{i}: no case runs this scenario to the end (intent happy)")
         elif not intents - {"happy"} and not s.get("no_failure"):
             E(f"{i}: no case where the scenario goes wrong partway; add one or set no_failure with the reason")
@@ -213,8 +271,8 @@ def check(d, stage, root, docs=None):
             for lvl in sorted({c.get("level") for c in cases if live(c) and c.get("stack") == s.get("id")}):
                 if not (s.get("commands") or {}).get(lvl): E(f"project.stacks {s.get('id')}: no command recorded for level {lvl}")
     if stage == "results":
-        for name in ("plan.md", "report.md"):
-            path = os.path.join(docs if docs is not None else os.path.join(root, "docs/test"), name)
+        for name in (("plan.md", "report.md", "report.html") if d.get("version") == 2 else ("plan.md", "report.md")):
+            path = os.path.join(docs if docs is not None else os.path.join(root, "docs/tests"), name)
             if not os.path.isfile(path): E(f"{path} is missing")
         runs, found = d.get("runs", []), {}
         if not runs: E("runs is empty: record each command you ran with its exit code and result file")
@@ -346,7 +404,7 @@ L = {
                note="Note", msg="Runner message", fixed="Tests that failed and were made to pass", was="Failed with", what="What changed", src="Source of the expectation", excl="Excluded items", reason="Reason", skipped="Skipped cases", runs="Runs",
                command="Command", exit="Exit", log="Log", none="None.", title="Test report", line="Line coverage",
                stack="Stack", tool="Tool", item="Item", file="File"),
-    "ko": dict(by_level="레벨별 결과", level="레벨", total="합계", cov="인벤토리 커버리지", kind="종류", found="발견",
+    "ko": dict(by_level="종류별 결과", level="종류", total="합계", cov="인벤토리 커버리지", kind="종류", found="발견",
                covered="테스트 있음", green="전부 통과", excluded="제외", chars="기대값 근거 없이 현재 동작을 기록한 케이스", unmapped="어느 케이스에도 연결되지 않은 실패 테스트", test="테스트", fails="실패한 케이스", case="케이스", cls="분류", note="내용", msg="러너 메시지", fixed="실패했다가 통과하게 된 테스트", was="실패 메시지", what="바꾼 것", src="기대값의 근거",
                excl="제외한 항목", reason="사유", skipped="건너뛴 케이스", runs="실행 기록", command="명령",
                exit="종료 코드", log="로그", none="없음.", title="테스트 결과 보고서", line="라인 커버리지",
@@ -362,52 +420,126 @@ def table(head, rows, none):
                      ["| " + " | ".join(map(esc, r)) + " |" for r in rows]) + "\n"
 
 
-def report(d):
+def report_tables(d):
     t = L.get(d.get("lang"), L["en"])
     cases, inv = d.get("cases", []), d.get("inventory", [])
-    levels = d.get("levels", LEVELS)
+    levels = d.get("levels", LEGACY)
     lv = [c for c in cases if live(c)]
-    out = [f"## {t['by_level']}\n", table(
-        [t["level"], t["total"], "pass", "fail", "env"],
+    status = ["통과", "실패", "환경 오류"] if d.get("lang") == "ko" else ["Pass", "Fail", "Environment"]
+    yield t["by_level"], (
+        [t["level"], t["total"], *status],
         [[name] + [sum(1 for c in rows if ok(c)) for ok in (
             lambda c: True, lambda c: c.get("result") == "pass",
             lambda c: c.get("result") == "fail" and (c.get("failure") or {}).get("class") != "env",
             lambda c: (c.get("failure") or {}).get("class") == "env")]
-         for name, rows in [(l, [c for c in lv if c.get("level") == l]) for l in levels] + [(t["total"], lv)]], t["none"])]
+         for name, rows in [(l, [c for c in lv if c.get("level") == l]) for l in levels] + [(t["total"], lv)]])
+    startup = [r for r in d.get("runs", []) if r.get("startup_failure")]
+    if startup:
+        heading = "시작하지 못한 명령" if d.get("lang") == "ko" else "Commands that could not start"
+        yield heading, ([t["stack"], t["level"], t["log"]], [[r.get("stack"), r.get("level"), r.get("log")] for r in startup])
+    if d.get("deferred"):
+        heading = "보류한 테스트" if d.get("lang") == "ko" else "Deferred tests"
+        yield heading, ([t["level"], t["reason"]],
+                [[l, d["deferred"][l]] for l in levels if l in d["deferred"]])
+    details = "테스트별 결과" if d.get("lang") == "ko" else "Test results"
+    result = "결과" if d.get("lang") == "ko" else "Result"
+    yield details, ([t["level"], t["case"], result, t["file"]],
+                    [[c.get("level"), f"{c['id']} {c.get('title', '')}".strip(),
+                      "env" if (c.get("failure") or {}).get("class") == "env" else c.get("result") or "pending",
+                      c.get("path")] for c in lv])
     hit = {x for c in lv for x in c.get("covers", [])}
     red = {x for c in lv if c.get("result") != "pass" for x in c.get("covers", [])}
-    out += [f"## {t['cov']}\n", table(
-        [t["kind"], t["found"], t["covered"], t["green"], t["excluded"]],
-        [[k, len(rows), sum(x.get("id") in hit and not x.get("exclude") for x in rows),
-          sum(x.get("id") in hit - red and not x.get("exclude") for x in rows), sum(bool(x.get("exclude")) for x in rows)]
-         for k, rows in ((k, [x for x in inv if x.get("kind") == k]) for k in KINDS) if rows], t["none"])]
+    if inv:
+        yield t["cov"], (
+            [t["kind"], t["found"], t["covered"], t["green"], t["excluded"]],
+            [[k, len(rows), sum(x.get("id") in hit and not x.get("exclude") for x in rows),
+              sum(x.get("id") in hit - red and not x.get("exclude") for x in rows), sum(bool(x.get("exclude")) for x in rows)]
+             for k, rows in ((k, [x for x in inv if x.get("kind") == k]) for k in KINDS) if rows])
     if d.get("coverage"):
-        out += [f"## {t['line']}\n", table([t["stack"], "%", t["tool"]], [[k, v.get("line"), v.get("tool")] for k, v in d["coverage"].items()], t["none"])]
-    out += [f"## {t['fails']}\n", table(
+        yield t['line'], ([t["stack"], "%", t["tool"]], [[k, v.get("line"), v.get("tool")] for k, v in d["coverage"].items()])
+    yield t['fails'], (
         [t["case"], t["level"], t["item"], t["cls"], t["note"], t["msg"], t["file"]],
         [[f"{c['id']} {c.get('title', '')}", c.get("level"), ", ".join(c.get("covers", [])), (c.get("failure") or {}).get("class"),
           (c.get("failure") or {}).get("note"), ((c.get("failure") or {}).get("message") or "")[:160], c.get("path")]
-         for c in lv if c.get("result") == "fail"], t["none"])]
-    out += [f"## {t['excl']}\n", table([t["item"], t["kind"], t["reason"]],
-                                       [[f"{x['id']} {x.get('name', '')}", x.get("kind"), x["exclude"]] for x in inv if x.get("exclude")], t["none"])]
-    out += [f"## {t['skipped']}\n", table([t["case"], t["reason"]],
-                                          [[f"{c['id']} {c.get('title', '')}", c.get("skip_reason")] for c in cases if not live(c)], t["none"])]
-    out += [f"## {t['chars']}\n", table([t["case"], t["item"]], [[f"{c['id']} {c.get('title', '')}", ", ".join(c.get("covers", []))]
-                                                               for c in lv if c.get("characterization")], t["none"])]
-    out += [f"## {t['fixed']}\n", table([t["case"], t["was"], t["what"], t["src"]],
+         for c in lv if c.get("result") == "fail"])
+    yield t['excl'], ([t["item"], t["kind"], t["reason"]],
+                                       [[f"{x['id']} {x.get('name', '')}", x.get("kind"), x["exclude"]] for x in inv if x.get("exclude")])
+    yield t['skipped'], ([t["case"], t["reason"]],
+                                          [[f"{c['id']} {c.get('title', '')}", c.get("skip_reason")] for c in cases if not live(c)])
+    yield t['chars'], ([t["case"], t["item"]], [[f"{c['id']} {c.get('title', '')}", ", ".join(c.get("covers", []))]
+                                                               for c in lv if c.get("characterization")])
+    yield t['fixed'], ([t["case"], t["was"], t["what"], t["src"]],
                                         [[f"{c['id']} {c.get('title', '')}", c["turned"][:160], (c.get("fix") or {}).get("what"), (c.get("fix") or {}).get("source")]
-                                         for c in lv if c.get("turned")], t["none"])]
-    out += [f"## {t['unmapped']}\n", table([t["test"]], [[n] for n in (d.get("unmapped") or {}).get("failing", [])], t["none"])]
-    out += [f"## {t['runs']}\n", table([t["command"], t["exit"], t["log"]],
-                                       [[f"`{r.get('command')}`", r.get("exit"), r.get("log")] for r in d.get("runs", [])], t["none"])]
-    return BEGIN + "\n" + "\n".join(out) + END, t["title"]
+                                         for c in lv if c.get("turned")])
+    yield t['unmapped'], ([t["test"]], [[n] for n in (d.get("unmapped") or {}).get("failing", [])])
+    stacks = d.get("project", {}).get("stacks", [])
+    if stacks:
+        labels = ["언어", "프레임워크"] if d.get("lang") == "ko" else ["Language", "Framework"]
+        yield t["stack"], ([t["file"], *labels], [[s.get("path"), s.get("language"), s.get("framework")] for s in stacks])
+    yield t['runs'], ([t["command"], t["exit"], t["log"]],
+                                       [[r.get("command"), r.get("exit"), r.get("log")] for r in d.get("runs", [])])
+    if d.get("measurements"):
+        labels = ["지표", "측정값", "기준", "환경"] if d.get("lang") == "ko" else ["Metric", "Observed", "Criterion", "Environment"]
+        yield labels[0], ([t["case"], *labels, t["log"]],
+                          [[m.get(k) for k in ("case", "metric", "value", "criterion", "environment", "log")] for m in d["measurements"]])
+
+
+def report(d):
+    t = L.get(d.get("lang"), L["en"])
+    blocks = [f"## {title}\n" + table(head, rows, t["none"]) for title, (head, rows) in report_tables(d)
+              if title not in ("테스트별 결과", "Test results")]
+    return BEGIN + "\n" + "\n".join(blocks) + END, t["title"]
+
+
+def render_html(d, notes):
+    lang = "ko" if d.get("lang") == "ko" else "en"
+    templates = Path(__file__).resolve().parent.parent / "templates"
+    sections = []
+    def row(tag, values):
+        return "<tr>" + "".join(f"<{tag}>{escape(str(v if v is not None else ''))}</{tag}>" for v in values) + "</tr>"
+    for title, (heads, rows) in report_tables(d):
+        if not rows: continue
+        if title == L[lang]["by_level"]: totals = rows[-1][1:]
+        body = "".join(row("td", values) for values in rows)
+        table_html = (f'<div class="table-wrap"><table><thead>{row("th", heads)}</thead>'
+                      f'<tbody>{body}</tbody></table></div>')
+        if title in ("테스트별 결과", "Test results"):
+            sections.append(f"<section><details><summary>{title} ({len(rows)})</summary>{table_html}</details></section>")
+        else:
+            sections.append(f"<section><h2>{title}</h2>{table_html}</section>")
+    if notes:
+        heading = "분석 및 재실행 안내" if lang == "ko" else "Analysis and rerun notes"
+        sections.append(f"<section><h2>{heading}</h2><pre>{escape(notes)}</pre></section>")
+    totals.append(sum(not live(c) for c in d.get("cases", [])))
+    labels = ["대상", "통과", "실패", "환경 오류", "건너뜀"] if lang == "ko" else ["Active", "Passed", "Failed", "Environment", "Skipped"]
+    metrics = "".join(f'<div class="metric {k}"><span>{label}</span><strong>{n}</strong></div>'
+                      for k, label, n in zip(("total", "pass", "fail", "env", "skip"), labels, totals))
+    return Template((templates / "report.html").read_text(encoding="utf-8")).substitute(
+        lang=lang, title=L[lang]["title"], css=(templates / "report.css").read_text(encoding="utf-8"),
+        project=escape(d.get("project", {}).get("name") or ""), scope=escape(", ".join(d.get("levels", LEGACY))),
+        summary=escape(d.get("summary", "")), metrics=metrics, sections="\n".join(sections))
+
+
+def standalone_cases(d, root):
+    """A direct run has no inventory. Count runner rows, including skips, without inventing coverage."""
+    cases = []
+    for run in d.get("runs", []):
+        log = os.path.join(root, run["log"])
+        if run.get("startup_failure") and run.get("exit") and os.path.isfile(log):
+            try: read_results(log)
+            except ValueError: continue
+            raise ValueError(f"{log}: runner results cannot be classified as a startup failure")
+        for name, where, state, message in read_results(log):
+            cases.append(dict(id=name, level=run["level"], path=where, status="skipped" if state == "skip" else "written",
+                              result=state, skip_reason="runner", failure={"message": message} if state == "fail" else {}))
+    return cases
 
 
 def listing(root):
-    """{path: content hash} of every file git does not ignore, docs/test left out. None outside a git repository."""
+    """{path: content hash} of every file git does not ignore, suite artifacts left out. None outside a git repository."""
     r = subprocess.run(["git", "-C", root, "ls-files", "-co", "--exclude-standard", "-z"], capture_output=True)
     if r.returncode: return None
-    files = [f for f in r.stdout.decode().split("\0") if f and not f.startswith("docs/test/") and os.path.isfile(os.path.join(root, f))]
+    files = [f for f in r.stdout.decode().split("\0") if f and not f.startswith(("docs/tests/", "docs/test/")) and os.path.isfile(os.path.join(root, f))]
     return {f: hashlib.sha1(open(os.path.join(root, f), "rb").read()).hexdigest() for f in files}
 
 
@@ -443,18 +575,42 @@ def changed(d, stamp, now, root):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["check", "ingest", "report", "stamp", "changed"])
+    ap.add_argument("cmd", choices=["select", "check", "ingest", "report", "stamp", "changed"])
     ap.add_argument("files", nargs="*")
     ap.add_argument("--stage", choices=["plan", "code", "results"], default="plan")
-    ap.add_argument("--plan", default="docs/test/plan.json")
+    ap.add_argument("--plan", default="docs/tests/plan.json")
     ap.add_argument("--root", default=".")
     a = ap.parse_intermixed_args(argv)
+    if a.cmd == "select":
+        try: levels, directory = select(a.files)
+        except ValueError as e: ap.error(str(e))
+        print(json.dumps({"levels": levels, "dir": directory}))
+        return 0
     path = a.plan if os.path.isabs(a.plan) else os.path.join(a.root, a.plan)
+    folder = Path(path).resolve().parent
+    base = Path(a.root).resolve() / "docs/tests"
+    if a.cmd != "check" and base != folder and base not in folder.parents:
+        print("FAIL outputs must stay under docs/tests/"); return 1
     d = json.load(open(path, encoding="utf-8"))
-    if a.cmd != "check":
-        errors = scope_errors(d)
+    if d.get("version") == 2:
+        logs = [r.get(k) for r in d.get("runs", []) for k in ("log", "console")]
+        logs += [(c.get("red") or {}).get("log") for c in d.get("cases", [])]
+        logs += [m.get("log") for m in d.get("measurements", [])]
+        if any(folder / "runs" not in (Path(a.root) / f).resolve().parents for f in logs if f):
+            print("FAIL logs must stay under the selected runs/ directory"); return 1
+    standalone = a.cmd == "report" and os.path.basename(path) == "run.json"
+    if standalone:
+        try: d["cases"] = standalone_cases(d, a.root)
+        except (KeyError, ValueError, OSError) as e:
+            print(f"FAIL {e}"); return 1
+    errors = scope_errors(d, standalone)
+    if errors:
         for e in errors: print("FAIL " + e)
-        if errors: return 1
+        return 1
+    if d.get("version") == 2:
+        expected = Path(a.root).resolve() / select(d["levels"])[1]
+        if folder != expected and expected != folder.parent:
+            print(f"FAIL selection requires {expected} or a named target inside it"); return 1
     if a.cmd in ("stamp", "changed"):
         stamp, now = os.path.join(os.path.dirname(path), "stamp.json"), listing(a.root)
         if now is None:
@@ -476,11 +632,14 @@ def main(argv=None):
         kinds = Counter(x.get("kind") for x in d.get("inventory", []))
         levels = Counter(c.get("level") for c in d.get("cases", []) if live(c))
         print(f"{a.stage}: {len(errs)} problem(s) in {path}")
-        print("levels", d.get("levels", LEVELS))
+        print("levels", d.get("levels", LEGACY))
         print("items " + str(sum(kinds.values())) + " (" + ", ".join(f"{k} {kinds[k]}" for k in KINDS if kinds[k]) + ")")
-        print("cases " + str(sum(levels.values())) + " (" + ", ".join(f"{l} {levels[l]}" for l in LEVELS if levels[l]) + ")")
+        print("cases " + str(sum(levels.values())) + " (" + ", ".join(f"{l} {levels[l]}" for l in d.get("levels", LEGACY) if levels[l]) + ")")
         return 1 if errs else 0
     if a.cmd == "ingest":
+        if not a.files:
+            a.files = [os.path.abspath(os.path.join(a.root, r["log"])) for r in d.get("runs", [])
+                       if r.get("log") and not r.get("startup_failure")]
         if not a.files: ap.error("ingest needs at least one result file")
         try: n, m, problems = ingest(d, a.files, a.root)
         except (ValueError, OSError) as e:
@@ -498,8 +657,14 @@ def main(argv=None):
         print(f"FAIL {out} needs exactly one {BEGIN} line followed by one {END} line; fix the markers and run again")
         return 1
     new = old[:old.index(BEGIN)] + block + old[old.index(END) + len(END):]
+    before, after = new.split(BEGIN, 1)[0], new.split(END, 1)[1]
+    notes = (before.removeprefix(f"# {title}").strip() + "\n\n" + after.strip()).strip()
+    page = render_html(d, notes)
+    if Path(out).is_symlink() or (folder / "report.html").is_symlink():
+        print("FAIL report files must not be symlinks"); return 1
     open(out, "w", encoding="utf-8").write(new)
-    print(f"report: wrote {out}")
+    (folder / "report.html").write_text(page, encoding="utf-8")
+    print(f"report: wrote {out} and report.html")
     return 0
 
 

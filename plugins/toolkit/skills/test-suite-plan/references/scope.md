@@ -1,42 +1,84 @@
-# Choosing test levels
+# Choose test types before the survey
 
-Resolve the code target (repository unless a path, app or package was named) separately from
-test levels. "프로젝트 전체에 단위 테스트만" means unit across the repository.
+The target defaults to the repository. "프로젝트 전체에 단위 테스트만" selects unit across the repo.
+Honor an explicit selection or an identified plan without asking again. If types are unspecified,
+show the entire menu once in the user's language and wait. Use checkboxes when available.
+If the UI only supports a single choice, accept free text with multiple numbers, names or groups.
 
-Before surveying, installing, writing or running anything, use the levels the user named.
-"전체 테스트", "all levels" and an explicit request to cover every level select all four.
-Keep an explicit list or exclusion as given. If the request leaves the levels open, ask once
-in the user's language and wait. Use a multi-select prompt if available, or accept numbers
-and names in chat. For example:
-
-> 어떤 테스트를 진행할까요? 여러 개를 골라도 됩니다.
-> 1. 전체 (아래 네 종류)
-> 2. 단위 (함수와 모듈의 로직)
-> 3. 통합 (API, DB 등 구성 요소 간 연결)
-> 4. E2E (브라우저나 실행 파일에서 사용자 동작)
-> 5. 시나리오 (여러 단계에 걸친 상태 변화)
+> 어떤 테스트를 진행할까요? 여러 개를 고르세요. 예를 들어 `01, 02, 08, 12`, `B, D` 또는 `전체`로 답할 수 있습니다.
 >
-> 예를 들어 2, 3을 고르면 단위와 통합만 진행합니다.
+> A
+>
+> - 01 단위 테스트 (unit)
+>
+> B. 기능
+>
+> - 02 API 테스트 (api)
+> - 03 통합 테스트 (integration)
+> - 04 종단 간 테스트 (e2e)
+> - 05 회귀 테스트 (regression)
+> - 06 인수 테스트 (acceptance)
+>
+> C. 비기능
+>
+> - 07 보안 점검 (security)
+> - 08 접근성 점검 (accessibility)
+> - 09 호환성 테스트 (compatibility)
+> - 10 성능 테스트 (performance)
+> - 11 부하와 스트레스 테스트 (load-stress)
+>
+> D. 배포와 운영
+>
+> - 12 스모크 테스트 (smoke)
+> - 13 롤백과 복구 점검 (recovery)
 
-Clarify incompatible answers or an ambiguous priority like "단위 위주로" before proceeding.
-A choice sets scope. Approval to add files and dependencies comes after the plan.
-Workers inherit the supplied selection. A request to continue a specific plan inherits its
-levels unless the user explicitly chose a different set.
+Map names to the ids in parentheses. Expand explicit exclusions before passing the remaining ids.
+Clarify conflicts, unknown choices and vague priorities. For "시나리오" alone, ask whether they want
+the running product (04), acceptance criteria (06), or both. A scenario describes steps within them.
+From the project root, run the plan skill's helper with the resolved ids, numbers, groups or `all`:
+
+```bash
+python3 <test-suite-plan>/scripts/suite.py select 12,02 01 api
+# {"levels": ["unit", "api", "smoke"], "dir": "docs/tests/unit-api-smoke"}
+```
+
+## Identify the project once
+
+After selection, the planner or a standalone runner starts with this read-only command. Pass the
+target directory relative to the project root and the chosen ids. Reuse its output across workers.
+
+```bash
+python3 -B <test-suite-plan>/scripts/discover.py --target . --levels unit api smoke
+```
+
+It reads manifest and path hints for JS/TS, Python, Rust, Go, JVM/Android and Swift packages.
+It returns language, framework, runners, npm script names, selected script candidates and
+up to ten matching file paths per type per package. These are leads, not exhaustive counts.
+Check CI, package scripts, fixtures and runner filters for the selected packages. For missing,
+ambiguous or unsupported stacks inspect their build files and tests directly. Do not execute
+unreviewed commands. Avoid printing entire manifests, generated reports or passing logs.
+
+Use the project's actual domain and delivery surface. For instance, test FastAPI contracts through
+its router and dependency overrides, a Next.js page with the project's browser runner, a CLI
+through its process and exit codes, and a mobile flow on its supported simulator. Choose the
+runner per package. Do not impose browser tests on a CLI, or a database on an in-memory library.
+Where a selected type has no applicable target, record why and keep the other selections.
 
 ## One plan per selection
 
-- Record top-level `levels` in canonical order `unit`, `integration`, `e2e`, `scenario`.
-  A legacy plan without this field means all four. Keep its existing format when updating it.
-- Use `docs/test` for all four. For a subset, append the selected names joined with `-`,
-  e.g. `docs/test/unit` or `docs/test/unit-integration`. Call this directory `<dir>`.
-  Pass `--plan <dir>/plan.json` to **every** suite.py command from the project root.
-  Keep plan.md, report.md, runs/ (including red/) and stamp.json in that same directory.
-  Keep test source files in the project's usual locations.
-- Match the target in plan.md and `project.stacks[].path` as well as the levels.
-  If another target occupies the path, use a distinct subdirectory for the named target
-  and pass its exact path along.
-  Survey a new selection even on a clean git diff. Reuse matching test code across selections,
-  without copying old results or advancing another selection's stamp.
-- For direct write or run requests use the matching plan path. If several match, ask which.
-  With a different selection, leave the old plan intact. Writing needs a matching approved plan.
-  For a run without a match, use a broader plan only as a read-only source of command hints.
+- Use `version: 2` and the returned `levels` in menu order. Pass the target, levels and directory
+  to each stage. Selection alone does not approve installations, writes or risky operations.
+- Use `docs/tests/` for all 13. For a subset use the returned subdirectory. Call it `<dir>`.
+  Pass `--plan <dir>/plan.json` to every plan-dependent suite.py command. Keep plan.md,
+  report.html, report.md, stamp.json, runs/ (including red/, console logs and raw measurements), coverage/
+  and any screenshots or traces there. Redirect runner defaults, including during proofs and retries.
+  Keep test source, fixtures and runner configuration in the project's normal locations.
+- Match the target in plan.md and `project.stacks[].path` too. If occupied by a different target,
+  use a distinct named subdirectory inside the selection. Never overwrite another selection.
+  Survey a new selection even on a clean diff. Reuse tests without copying results or stamps.
+- Keep legacy `docs/test/` read-only. Old plans without levels mean unit, integration, e2e and
+  scenario. Do not reinterpret them as all 13. For a new run resolve the desired types, reuse
+  verified hints and create fresh artifacts under `docs/tests/`. Replan before writing from an
+  old plan. Never run changed, ingest, stamp or report against the old path.
+- Direct write needs a matching approved plan. For a direct run without a match, use broader
+  plans only as command hints. Ask which plan if several match.

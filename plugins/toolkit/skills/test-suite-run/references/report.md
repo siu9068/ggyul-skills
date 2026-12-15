@@ -1,4 +1,11 @@
-# report.md
+# report.html and report.md
+
+Always use `suite.py report`. It fills the bundled HTML and CSS templates offline, using the
+same result rows as Markdown. Never write HTML by hand. The optional JSON field `summary` is a
+short plain-language finding. For measured checks add `measurements` rows with `case`, `metric`,
+`value` including units, `criterion`, `environment` and `log` under the current runs directory.
+Refresh these fields on rerun. After writing notes, regenerate so the HTML includes the latest
+analysis. Open the HTML as a local file. No server or external assets are needed.
 
 `suite.py report` writes the tables between `<!-- suite:begin -->` and `<!-- suite:end -->` and
 leaves everything else in the file alone. You write the rest, in the language of `plan.json`'s
@@ -16,7 +23,8 @@ Above the tables:
 
 1. Name the target and selected levels. State what was left out and limit coverage claims to
    that selection. Count executed cases as passes plus product failures. Report environment
-   failures and skips separately. State the number of distinct product bugs.
+   failures and skips separately. Name every deferred type and why it did not run.
+   Link raw evidence and show actual measurements, units, targets and criteria for measured checks. State the number of distinct product bugs.
 2. Product bugs. One entry per bug, most severe first. Several failing cases with one cause are one
    bug.
 

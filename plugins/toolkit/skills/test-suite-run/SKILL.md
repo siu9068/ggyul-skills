@@ -3,7 +3,7 @@ name: test-suite-run
 description: >-
   Use when existing project tests need to be run, reported or triaged, with or without a
   plan, for all or selected levels. "테스트 전부 돌리고 보고서 작성해줘", "기존 단위 테스트만 돌려줘",
-  "통합 테스트만 다시 실행해줘", "실패한 테스트 원인 분류해줘", "run the whole test suite and report".
+  "기존 API와 스모크 테스트만 다시 실행해줘", "실패한 테스트 원인 분류해줘", "run the whole test suite and report".
   Use test-suite for creating a suite from scratch and test-suite-write for implementing a plan.
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash
 ---
@@ -17,7 +17,9 @@ file. Nothing is reported as passing because it was written, or as failing becau
 
 Follow [the selection rules](../test-suite-plan/references/scope.md) first. Inherit the caller's
 target, levels and path. For a standalone request with no selection or identified plan, ask once
-before any setup. Inspect paths, filters and scripts for the chosen levels. If a command also
+before any setup. Apply [the type criteria and limits](../test-suite-plan/references/types.md)
+even without a plan. Skip deferred types. If a previously approved target or limit is no longer
+valid, block that operation and report the gap. Inspect paths, filters and scripts for the chosen levels. If a command also
 runs other tests, narrow it and verify collection first. If isolation is impossible or no selected
 tests exist, return `RUN BLOCKED` with the reason.
 
@@ -33,7 +35,7 @@ tests exist, return `RUN BLOCKED` with the reason.
 3. After step 1 below, start only services the selected commands need. Unit tests use no live
    services. Wait for readiness and use only disposable data for migrations and seeding.
    Stop what you started even on failure, by PID or container name.
-4. Result files and logs are kept in the project. If a secret appears in one, replace it before you
+4. Keep result files, logs and traces in `<dir>/runs/`, and coverage files in `<dir>/coverage/`. If a secret appears in one, replace it before you
    finish.
 
 ## Workflow
@@ -46,31 +48,34 @@ If it fails, return `RUN BLOCKED` with the gate errors. Use `project.stacks[].co
 stack and level pairs with live cases. Replace previous `runs`, `coverage` and `unmapped` for
 this selection. Keep previous case failures for comparison during ingest.
 
-Without a matching plan, use manifests, CI or a broader plan as read-only command hints.
-Redirect logs to the selected directory. Run and classify only the requested tests. Write
-`<dir>/report.md` from runner output with scope, totals, failures, messages and rerun commands.
-State that inventory coverage was not checked. Leave an empty pair of marker lines
-`<!-- suite:begin -->` and `<!-- suite:end -->` for a future planned run. Skip plan edits,
-ingest, gates and stamp.
-Use `RUN OK (no plan)` only when the selected tests ran and were classified.
+Without a matching plan, use `discover.py` from the scope guide. Verify the candidates.
+Create `<dir>/run.json` with `version: 2`, `lang`, `project` including name and stacks with
+ids, `levels`, `deferred` and empty `runs`. Run step 2 with this file. For a missing type give
+the reason in `deferred`. Use the runner's JUnit XML or cargo output. Run
+`python3 <this skill>/../test-suite-plan/scripts/suite.py report --plan <dir>/run.json`
+to count the raw results. Classify failures and add notes in report.md outside the markers.
+State that inventory coverage was not checked. Regenerate both reports with the same command.
+Skip ingest, plan gates and stamp. Return `RUN OK (no plan)` only after classifying the results.
 
 ### 2. Run selected levels
 
-Run each verified command from the project root. Each one writes its own fresh result
-file to `<dir>/runs/<stack>-<level>.xml` or `.txt`. Use a unique suffix for extra commands.
-Never ingest a previous run's file after a failed start. For planned runs, fix commands that lack
-a result file or stop at the first failure in `plan.json` first. Save the console output beside the result
-file as `<stack>-<level>.log`, unless the result file is itself the console output, as with
-`cargo test`. Keep one row per command in `runs`, replaced on each rerun, so the report shows the
-runs that produced the results:
+Run reviewed commands sequentially from the project root. Reset `runs` once before a fresh
+batch. Use the helper for each argv command. It checks the selected stack and type, runs without
+a shell, saves console output, records the time, exit and log path, and replaces the same slot
+on retry. It returns the runner exit code. For example:
 
-```json
-{"at": "2026-12-10T14:02+09:00", "level": "integration", "stack": "api", "command": "pytest tests/integration --junitxml=<dir>/runs/api-integration.xml", "exit": 1, "log": "<dir>/runs/api-integration.xml", "console": "<dir>/runs/api-integration.log"}
+```bash
+python3 -B <this skill>/../test-suite-plan/scripts/capture.py --plan <dir>/plan.json --stack api --level unit -- python3 -m pytest tests/unit --junitxml=<dir>/runs/api-unit.xml
 ```
 
-`log` is the result file `ingest` reads, and the results gate reads it again to check every case.
+Point the runner's XML output at `<dir>/runs/<stack>-<level>.xml`. For extra commands use
+`--slot 2` and suffix `-2.xml`. Cargo text goes directly into the captured console log.
+For shell pipelines or runners with multiple outputs, use the verified command and record
+[the run row](../test-suite-plan/references/schema.md) yourself. Keep all outputs inside
+`<dir>/runs/`. Never ingest stale files. Redact secrets before ingestion.
+
 A command you mistyped is not a run: leave it out. A level that cannot start (no Docker, no browser, no simulator) is recorded with its exit code and
-its console output as `log`. Its cases have no result, so set them by hand: `result: "fail"` with
+its console output as `log` and `startup_failure: true`. Its cases have no result, so set them by hand: `result: "fail"` with
 `failure: {"class": "env", "note": "what is missing"}`. The gate accepts this only for a stack and
 level whose run exited non-zero. The report counts these apart from real failures. A single test
 that ran and failed because of its environment is different: fix the environment or the test's
@@ -79,11 +84,10 @@ setup and run it again, so its result comes from the runner.
 ### 3. Read the results in
 
 ```bash
-python3 <this skill>/../test-suite-plan/scripts/suite.py ingest --plan <dir>/plan.json <result-files>
+python3 <this skill>/../test-suite-plan/scripts/suite.py ingest --plan <dir>/plan.json
 ```
 
-Record `runs` first. Pass all current result files together on every ingest. Omit red proofs
-and console-only startup failures. If no command started, skip ingest and report the environment failures.
+With no file arguments the helper reads all current run logs except startup failures. If no command started, skip ingest and report the environment failures.
 For new plans, ingest matches by stack, level and whole test name. It reports cases with no
 result, any name that belongs to tests in two places, and how many tests ran that no case maps to.
 It keeps the `class` and `note` of a case that still fails, and removes `failure` from a case that
@@ -125,12 +129,13 @@ When the stack has a coverage tool, installed already or by the write stage, or 
 runner, collect coverage in the same runs when the runner can combine them, or else repeat only
 the selected tests under it once with test files left out of the measurement, and record `coverage.<stack> = {"line": 83.4, "tool":
 "pytest-cov"}`. This run is not a row in `runs`. Do not install a tool the plan did not list.
-If coverage requires a broader run or no tool is available, write `line coverage: not measured` and the reason.
+If coverage exceeds approved limits, requires a broader run or no tool is available, write `line coverage: not measured` and the reason.
 
 ### 6. Report and gate
 
 Read [references/report.md](references/report.md). After the last ingest, generate the tables,
-write the sections around them, then check:
+write the sections around them in report.md and **run report again** to refresh report.html.
+Keep the generated HTML and CSS intact. Use the commands below for planned runs:
 
 ```bash
 python3 <this skill>/../test-suite-plan/scripts/suite.py report --plan <dir>/plan.json
@@ -146,9 +151,9 @@ Outside git, skip the stamp and note that the next plan requires a fresh survey.
 
 ```
 RUN OK
-levels: unit, integration, e2e, scenario
+levels: unit, integration, e2e, acceptance
 cases 118: pass 113, fail 5 (product_bug 4, env 1), skipped 3
-product bugs: 4, listed in <dir>/report.md
+product bugs: 4, listed in <dir>/report.html
 line coverage: api 84%, web 61%
 ```
 

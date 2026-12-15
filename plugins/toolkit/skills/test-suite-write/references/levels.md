@@ -1,10 +1,14 @@
 # What each level is for
 
+[Type criteria](../../test-suite-plan/references/types.md) cover all 13 types. For the following
+functional cases, choose boundaries as follows.
+
 | Level | Runs | Real | Replaced | Proves |
 |---|---|---|---|---|
 | unit | One module | Only the module | Everything it calls that does I/O | The logic: branches, boundaries, error values |
 | integration | One entry point, once, in process where the wiring allows | Routing, validation, auth, handlers, queries, the database | Third party systems | That one request, command or job does what it says, with its real wiring |
-| scenario | Several entry points in sequence, in process or against the started system | The same as integration | Third party systems | That the steps of a flow work together and state carries between them |
+| api | A request to the real route | Request and response handling | Third party systems | The published contract |
+| acceptance | An agreed business example | Steps needed by the requirement | Third party systems | The stated outcome and state changes |
 | e2e | The built or started system, driven as a user drives it | Everything the project owns | Third party systems, at the network | What only the real artifact shows: pages, navigation, process start, exit codes, files on disk |
 
 When part of the wiring exists only in the process entry, such as file I/O in `main`, a single run
@@ -23,7 +27,7 @@ routing, middleware or serialization. For unit tests replace external I/O and sk
   duplicate, two requests at once where the code has a uniqueness or stock rule.
 - permission: each refused role gets the refusal the code defines, and an anonymous caller is
   distinguished from a forbidden one when the code distinguishes them.
-- state: one test per allowed transition, one for a refused transition, and, for scenario or E2E, the whole path to an end state.
+- state: one test per allowed transition, one for a refused transition, and, for acceptance or E2E, the whole path to an end state.
 
 ## The database
 

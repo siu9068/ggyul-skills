@@ -28,6 +28,6 @@
  "levels": [
   "unit",
   "integration",
-  "scenario"
+  "acceptance"
  ]
 }

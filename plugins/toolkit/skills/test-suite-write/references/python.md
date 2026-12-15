@@ -10,7 +10,7 @@ pytest runs every test by default, so no extra flag is needed to continue past a
   requirements file for tests). With uv, `uv add --dev`, or `uv pip install` into the project's
   `.venv` when there is no lock file.
 
-- Layout: `tests/unit`, `tests/integration`, `tests/scenario`, `tests/e2e`, or markers
+- Layout: `tests/unit`, `tests/integration`, `tests/acceptance`, `tests/e2e`, or markers
   (`@pytest.mark.integration`) registered in `pyproject.toml` when the project keeps tests flat.
   Shared fixtures in `tests/conftest.py`.
 - Async code: pytest-asyncio or anyio, matching what the app uses. Set the mode in configuration

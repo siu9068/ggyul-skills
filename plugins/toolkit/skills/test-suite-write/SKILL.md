@@ -2,7 +2,7 @@
 name: test-suite-write
 description: >-
   Use when a saved test-suite plan exists and the user wants its cases implemented in the
-  project's test framework. "plan.json대로 테스트 코드 작성해줘", "단위 테스트 계획의 planned 케이스 구현해줘",
+  project's test framework. "plan.json대로 테스트 코드 작성해줘", "승인된 API와 회귀 테스트 계획의 planned 케이스 구현해줘",
   "implement the approved test plan". Use test-suite for a project without a plan, test-suite-run
   for existing tests, test-generator for a single file and e2e-generator for one controller story.
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash, Agent
@@ -27,7 +27,10 @@ behaviour in the case's title, this test fails, and if nobody breaks it, the tes
    dev dependency section of the manifest. Show the user
    what will be installed and where tests will go, and wait for approval. If the user already approved
    this exact plan, proceed without asking again, including on direct invocation.
-3. Check where the selected tests would connect. Read the test configuration and environment files. Tests
+3. Apply [the selected type criteria and limits](../test-suite-plan/references/types.md)
+   to every command. Skip deferred types. If prerequisites change, return to planning for
+   the affected types before running them. Keep proof logs and measurements in `<dir>/runs/`.
+4. Check where the selected tests would connect. Read the test configuration and environment files. Tests
    create and delete data, so they may only reach an instance you can show is disposable: an
    in-memory store, a container the tests start, or a local database named for testing. A URL that
    points elsewhere, or a localhost port you cannot account for (it may be a tunnel to a shared
@@ -41,7 +44,7 @@ Read three or four existing tests per stack, the test configuration, and the fix
 New tests go where the old ones are, are named the same way and use the same helpers. With no
 existing tests, follow the stack reference.
 
-Read the reference for each stack in the plan, and [references/levels.md](references/levels.md):
+Read only the matching reference per verified stack, and [references/levels.md](references/levels.md):
 
 - Python: [references/python.md](references/python.md)
 - Node and TypeScript: [references/node.md](references/node.md)
@@ -58,7 +61,7 @@ when it has no environment yet, create one and install them. If another tool is 
 Use the smallest configuration that runs the selected tests. Verify each command's collected
 tests against the target and level using paths, markers or runner filters. A shared command like
 `npm test` may collect other levels. If isolation is impossible, return `WRITE BLOCKED` before
-running it. Apply the same filters to proofs and smoke runs. Record one command per active level in
+running it. Use only selected cases for trial runs and proof controls. Record one command per active level in
 `project.stacks[].commands`, written in full so the run stage can execute it from the project root
 as is: it changes into the stack's directory when needed, runs only that level in scope, does not
 stop at the first failure, and writes the runner's machine readable result to
@@ -96,7 +99,8 @@ They return `{case id, path, test_name}` rows and the ids they left failing, and
 
 When a case cannot be written without changing product code, such as a clock that cannot be
 replaced or a private function with no seam, set `status: "skipped"` with a `skip_reason` that names
-the change needed. If that leaves an item with no live case, the gate will ask for `exclude` on the
+the change needed. If a type loses its last live case, return to planning to defer it and recalculate the
+active inventory and commands. If that leaves an item with no live case, the gate will ask for `exclude` on the
 item. Write the reason there too.
 
 ### 4. Prove every test can fail
@@ -135,7 +139,7 @@ When you finish, remove only unused proof logs created in this pass.
 python3 <this skill>/../test-suite-plan/scripts/suite.py check --plan <dir>/plan.json --stage code
 ```
 
-Fix every `FAIL` line. Then run each recorded command once to see that it works as written and
+Fix every `FAIL` line. Within the approved limits, run each recorded command once to see that it works as written and
 collects the tests you wrote. Skip that when this pass wrote no test and changed no command. The
 classified run and the report belong to test-suite-run.
 

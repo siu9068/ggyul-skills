@@ -1,0 +1,71 @@
+:root {
+  --ink: #142941;
+  --muted: #526479;
+  --rule: #d4dde4;
+  --teal: #006f67;
+  --red: #b22c37;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #fff;
+  color: var(--ink);
+  font: 1rem/1.6 system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+main { width: min(92%, 68rem); margin: clamp(1.5rem, 5vw, 4rem) auto; }
+header { border-top: 4px solid var(--ink); padding-top: 1rem; }
+header p { margin: 0; }
+.project { color: var(--teal); font-weight: 700; }
+h1, h2 { line-height: 1.25; letter-spacing: -.035em; text-wrap: balance; }
+h1 { margin: .35em 0; font-size: clamp(2rem, 5vw, 3.25rem); }
+.scope { color: var(--muted); font-size: .9rem; }
+.summary { margin-top: 1.25rem; font-size: 1.1rem; }
+header p:empty, .metrics:empty { display: none; }
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+.metric { border-top: 2px solid; padding-top: .55rem; font-weight: 600; }
+.metric span { font-size: .875rem; }
+.metric strong { display: block; font-size: 2rem; line-height: 1.25; }
+.pass, a { color: var(--teal); }
+.fail { color: var(--red); }
+.env { color: #905811; }
+.skip { color: var(--muted); }
+section { margin-top: 2.5rem; }
+summary { cursor: pointer; font-weight: 700; color: var(--teal); }
+details[open] summary { margin-bottom: .75rem; }
+h2 { margin: 0 0 .75rem; font-size: 1.35rem; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+th, td {
+  padding: .65rem .8rem;
+  min-width: 5rem;
+  max-width: 30rem;
+  border-bottom: 1px solid var(--rule);
+  text-align: start;
+  vertical-align: top;
+}
+th { background: #f1f5f7; border-top: 1px solid var(--ink); }
+pre, code { font: .9em/1.55 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
+pre { background: #f1f5f7; padding: 1rem; border-left: 3px solid var(--teal); }
+
+@media print {
+  @page { margin: 15mm; }
+  body { font-size: 10pt; }
+  main { width: 100%; margin: 0; }
+  h1 { font-size: 22pt; }
+  h2 { font-size: 13pt; break-after: avoid; }
+  section { margin-top: 16pt; }
+  .metrics { display: flex; gap: 8pt; }
+  .metric { flex: 1; min-width: 0; }
+  .metric strong { font-size: 18pt; }
+  header, tr { break-inside: avoid; }
+  .table-wrap { overflow: visible; }
+  table { font-size: 8.5pt; }
+  th, td { min-width: 0; max-width: none; padding: 4pt; }
+}

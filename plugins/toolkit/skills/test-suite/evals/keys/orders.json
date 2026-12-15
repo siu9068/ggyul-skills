@@ -31,6 +31,6 @@
   "unit",
   "integration",
   "e2e",
-  "scenario"
+  "acceptance"
  ]
 }

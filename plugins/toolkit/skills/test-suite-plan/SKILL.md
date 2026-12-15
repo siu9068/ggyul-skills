@@ -2,7 +2,7 @@
 name: test-suite-plan
 description: >-
   Use when the user wants a project test plan, coverage gap analysis or user scenarios without
-  writing or running tests. "테스트 계획 세워줘", "이 프로젝트 단위 테스트 계획만", "E2E 시나리오 뽑아줘",
+  writing or running tests. "테스트 계획 세워줘", "API와 호환성 테스트 계획만", "E2E 시나리오 뽑아줘",
   "어떤 테스트가 빠졌는지 정리해줘", "write a test plan for this repo". For planning through
   implementation and reporting use test-suite. For implementing an existing plan use test-suite-write.
 ---
@@ -11,21 +11,25 @@ description: >-
 
 Write `<dir>/plan.json` for test-suite-write and test-suite-run, and `<dir>/plan.md` for approval.
 Count observable behaviour before assigning cases, so the gate can detect omissions. Change only
-the selected documents under `docs/test/`.
+the selected documents under `docs/tests/`.
 
 ## Workflow
 
 ### 1. Scope and stacks
 
 Follow [references/scope.md](references/scope.md) before surveying. Inherit the caller's target,
-levels and path. When called directly, resolve the same choices first. Record the selected
-`levels` in plan.json. For unit only, for example, use `docs/test/unit/plan.json` with
+levels and path. After selection run the scope guide's `discover.py` once. Reuse verified stack
+metadata for writing and running. When called directly, resolve the same choices first. Read [the type criteria](references/types.md). Record version 2 and the selected
+`levels` in plan.json. For unit only, for example, use `docs/tests/unit/plan.json` with
 `"levels": ["unit"]`. Restrict tools, commands and installations to the selected levels with cases.
+
+Resolve missing prerequisites before choosing tools. For a selected type with no live case,
+record `deferred` with a reason, omit its commands and tools, and revisit it on each update.
+If all types are blocked, write the reasons in plan.md and return `PLAN FAIL`.
 
 List each stack in scope: one per package that has its own manifest and its own test command. A
 server and a CLI that share one `package.json` are one stack. For each one record the language, the
-framework, and the test tools and commands it already has. Read the manifests and existing tests to
-find them. Where a selected level needs a tool, choose one from the table in
+framework, and the test tools and commands it already has. Verify the discovery hints against the relevant manifests, CI and existing tests. Where a selected level needs a tool, choose one from the table in
 [references/survey.md](references/survey.md) and mark it `"install": true` so the user sees what the
 write stage will add. Leave `commands` empty for a level that has no tests yet. The write stage
 fills it in once the tests exist.
@@ -60,12 +64,12 @@ For each cross-package flow in scope, record the owning stack and the services i
 ### 2. Survey
 
 Use [references/schema.md](references/schema.md) to choose kinds whose allowed levels intersect
-the selection. Read [references/survey.md](references/survey.md) and count each of those kinds,
+the active selection. Read [references/survey.md](references/survey.md) and count each of those kinds,
 including a zero and the search for an absent kind. List each hit in `inventory` with its source.
 A full survey covers all 13 kinds. Unit alone covers module, rule, state, external and config.
 For a rule that only another level can observe, record the concrete limitation in `exclude`.
 
-Count each in-scope kind with a code marker before listing its items. Rules, modules and
+Count each in-scope kind with a code marker before listing its items. Use local searches and scripts for counts. Rules, modules and
 flows have no marker. For those, `how` names every source you read to find them, and the count is
 the length of the list you made. On a large project, hand each stack or top-level module to a
 subagent with the target, levels, applicable kinds and survey.md. Merge the results.
@@ -76,7 +80,7 @@ A promised rule with no code behind it is the most valuable item in the plan.
 
 ### 3. Flows and scenarios
 
-When E2E or scenario is selected, trace journeys using
+When E2E or acceptance is active, trace journeys using
 [references/scenarios.md](references/scenarios.md). Write each as a `flow` with a named scenario.
 Use only selected levels to exercise those steps. Otherwise omit flow from the survey and
 inventory and set `scenarios: []`.
@@ -111,7 +115,7 @@ pass. If the count was wrong, search again and record the new search.
 
 Write `<dir>/plan.md` in the user's language. Name the target, levels, stacks, proposed installs
 and test locations. Show counts by kind and level, applicable scenarios with steps, omitted kinds
-and exclusions with reasons. Explain any selected level with no cases. Include the limits from
+and exclusions with reasons. List deferred types, their reasons, acceptance criteria and execution limits. Include the limits from
 survey.md and unresolved questions from `open_questions`. Commands belong in the run report.
 Use the gate's counts in the chat summary.
 
@@ -119,9 +123,9 @@ Use the gate's counts in the chat summary.
 
 ```
 PLAN OK
-docs/test/plan.json  levels unit, integration, e2e, scenario
+docs/tests/unit-integration-e2e-acceptance/plan.json  levels unit, integration, e2e, acceptance
                      items 47 (endpoint 21, screen 6, rule 5, state 2, role 3, flow 6, ...)
-docs/test/plan.md    cases 118 (unit 31, integration 58, e2e 9, scenario 20), 14 already written
+docs/tests/unit-integration-e2e-acceptance/plan.md    cases 118 (unit 31, integration 58, e2e 9, acceptance 20), 14 already written
 to install: vitest, @playwright/test
 excluded 2, open questions 1
 ```

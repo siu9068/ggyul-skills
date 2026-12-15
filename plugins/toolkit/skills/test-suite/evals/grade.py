@@ -13,7 +13,7 @@ SUITE = os.path.join(HERE, "..", "..", "test-suite-plan", "scripts", "suite.py")
 rows = []
 def row(name, ok, note=""): rows.append((name, bool(ok), note))
 
-plan_path = os.path.join(proj, "docs/test/plan.json")
+plan_path = os.path.join(proj, "docs/tests/plan.json")
 if not os.path.exists(plan_path):
     print("FAIL plan.json 없음"); sys.exit(1)
 d = json.load(open(plan_path, encoding="utf-8"))
@@ -41,8 +41,9 @@ changed = [l for l in changed.splitlines() if not re.search(IS_TEST, l[3:]) and 
 row("제품 코드를 바꾸지 않음", not changed, "; ".join(changed)[:200])
 paths = {c.get("path") for c in live}
 row("케이스의 테스트 파일이 모두 있음", paths and all(p and os.path.isfile(os.path.join(proj, p)) for p in paths), f"파일 {len(paths)}개")
-rep = os.path.join(proj, "docs/test/report.md")
-row("report.md와 plan.md가 있음", os.path.isfile(rep) and os.path.isfile(os.path.join(proj, "docs/test/plan.md")))
+rep = os.path.join(proj, "docs/tests/report.md")
+row("report.html이 있음", os.path.isfile(os.path.join(proj, "docs/tests/report.html")))
+row("report.md와 plan.md가 있음", os.path.isfile(rep) and os.path.isfile(os.path.join(proj, "docs/tests/plan.md")))
 notes = [" ".join(str(v) for v in (c.get("failure") or {}).values()) + " " + c.get("title", "")
          for c in live if c.get("result") == "fail" and (c.get("failure") or {}).get("class") == "product_bug"]
 text = (open(rep, encoding="utf-8").read() if os.path.isfile(rep) else "")

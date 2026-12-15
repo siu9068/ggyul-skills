@@ -15,7 +15,7 @@ Apply the actual file or project filter for the selected level to every example.
 - node:test takes files or a quoted glob, never a directory. Naming one reporter silences the
   console, so name both as in the table. All of these runners continue past a failure by default.
 - Layout: follow the project. Otherwise `*.test.ts` beside the source for unit, `test/integration`,
-  `test/scenario`, `test/e2e` for tests that start the server or the binary, and `e2e/` for
+  `test/acceptance`, `test/e2e` for tests that start the server or the binary, and `e2e/` for
   playwright. In a workspace, tests live in the package they test and
   each package has its own commands.
 - HTTP in process: supertest on the server instance, `app.inject` for Fastify, `app.request` for

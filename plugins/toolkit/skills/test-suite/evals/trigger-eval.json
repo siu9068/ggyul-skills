@@ -13,7 +13,7 @@
     {"query": "아직 코드는 쓰지 말고, 이 프로젝트에 어떤 테스트가 필요한지 테스트 계획만 먼저 세워서 문서로 정리해줘. 엔드포인트랑 흐름 빠진 거 없이", "expect": "test-suite-plan", "sandbox": "nest"},
     {"query": "우리 서비스에서 테스트해야 할 사용자 시나리오를 전부 뽑아서 테스트 계획서로 만들어줘. 구현은 나중에 할 거야", "expect": "test-suite-plan", "sandbox": "python"},
     {"query": "write a test plan for this whole app: what needs unit, integration and e2e tests and which flows we're missing. plan only, no code yet", "expect": "test-suite-plan", "sandbox": "next"},
-    {"query": "docs/test/plan.json에 있는 테스트 계획대로 테스트 코드를 작성해줘. 계획은 이미 승인했어", "expect": "test-suite-write", "sandbox": "nest"},
+    {"query": "docs/tests/plan.json에 있는 테스트 계획대로 테스트 코드를 작성해줘. 계획은 이미 승인했어", "expect": "test-suite-write", "sandbox": "nest"},
     {"query": "테스트 계획(plan.json)에 planned로 남아 있는 케이스들 구현해줘", "expect": "test-suite-write", "sandbox": "python"},
     {"query": "지금 있는 테스트 전부 돌리고, 실패한 건 원인이 제품 버그인지 테스트 문제인지 분류해서 결과 보고서 작성해줘", "expect": "test-suite-run", "sandbox": "nest"},
     {"query": "run the whole test suite, all levels, and write up a report with every failure classified and the coverage", "expect": "test-suite-run", "sandbox": "python"},
@@ -29,7 +29,12 @@
     {"query": "프로젝트에 통합이랑 E2E만 추가해줘. 계획부터 결과 보고서까지 부탁해", "expect": "test-suite", "sandbox": "next"},
     {"query": "이 프로젝트에 테스트 좀 붙여줘", "expect": "test-suite", "sandbox": "nest"},
     {"query": "이 서비스는 통합 테스트 계획만 작성해줘. 코드는 아직 건드리지 마", "expect": "test-suite-plan", "sandbox": "python"},
-    {"query": "이미 승인한 docs/test/unit/plan.json에 남은 단위 테스트를 구현해줘", "expect": "test-suite-write", "sandbox": "nest"},
+    {"query": "이미 승인한 docs/tests/unit/plan.json에 남은 단위 테스트를 구현해줘", "expect": "test-suite-write", "sandbox": "nest"},
+    {"query": "API, 접근성, 스모크 테스트만 계획부터 결과 보고서까지 이 프로젝트에 추가해줘", "expect": "test-suite", "sandbox": "next"},
+    {"query": "이 레포에서 01 단위와 02 API, 05 회귀만 골라서 테스트 만들고 돌려줘", "expect": "test-suite", "sandbox": "nest"},
+    {"query": "이 프로젝트의 성능과 부하 테스트 계획만 세워줘. 아직 실행하지 마", "expect": "test-suite-plan", "sandbox": "python"},
+    {"query": "승인된 docs/tests/api-regression/plan.json에 맞춰 테스트 코드만 작성해줘", "expect": "test-suite-write", "sandbox": "nest"},
+    {"query": "기존 API와 스모크 테스트만 다시 실행해줘", "expect": "test-suite-run", "sandbox": "python"},
     {"query": "기존 테스트 중 통합 테스트만 다시 실행하고 실패 원인을 보고서로 남겨줘", "expect": "test-suite-run", "sandbox": "python"}
   ]
 }
