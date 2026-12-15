@@ -433,12 +433,35 @@ def table(head, rows, none):
                      ["| " + " | ".join(map(esc, r)) + " |" for r in rows]) + "\n"
 
 
+def stage_verdict(row):
+    if "verdict" in row: return row["verdict"]
+    # Archived stages predate the structured verdict.
+    state = row["state"]
+    if state in ("안정", "stable"): return "pass"
+    if state.startswith(("불완전", "incomplete")) and not row["value"]["errors"]: return "incomplete"
+    return "fail"
+
+
 def measurement_tables(d, t):
     ko = d.get("lang") == "ko"
-    missing = "미기록" if ko else "Not recorded"
+    missing = "미측정" if ko else "Not measured"
+    unavailable = "산출 불가" if ko else "Unavailable"
+    labels = ({"pass": "통과", "fail": "실패", "incomplete": "중단"} if ko
+              else {"pass": "Pass", "fail": "Fail", "incomplete": "Incomplete"})
     kinds = {"performance": "성능" if ko else "Performance", "load-stress": "부하 및 스트레스" if ko else "Load and stress"}
     if not d.get("measurements"): return
     levels = {c["id"]: kinds.get(c.get("level"), c.get("level")) for c in d.get("cases", [])}
+    results = {c["id"]: c.get("result") for c in d.get("cases", []) if live(c)}
+    # Saved reports can include several runs of one case. Match totals to their own stages.
+    grouped = {}
+    for m in d["measurements"]:
+        if "heldMs" not in m or m["case"] in d.get("capacity", {}): continue
+        source = m["case"], m["environment"], m["log"]
+        count, failed, outcome = grouped.get(source, (0, 0, "pass"))
+        verdict = stage_verdict(m)
+        if verdict == "fail" or outcome == "pass": outcome = verdict
+        grouped[source] = count + m["value"]["count"], failed + m["value"]["errors"], outcome
+
     volume, timings, stages, bounds, other, evidence = [], [], [], [], [], []
     for m in d.get("measurements", []):
         key, metric, stats = m["case"], m["metric"], m.get("value", "")
@@ -455,15 +478,29 @@ def measurement_tables(d, t):
             other.append([levels[key], label, *counts, stats])
             continue
         n, errors, ms = stats["count"], stats["errors"], stats.get("durationMs")
-        volume.append([levels[key], label, n, *counts, f"{ms/1000:.2f}" if ms else missing,
-                       f"{n*1000/ms:.2f}" if ms else missing, errors, f"{100*errors/n:.2f}%"])
+        source_key = key, m["environment"], m["log"]
+        verdict = results[key]
+        if "heldMs" in m:
+            verdict = stage_verdict(m)
+        elif key in d.get("capacity", {}) and verdict != "fail":
+            verdict = m["verdict"]
+        elif source_key in grouped:
+            count, failed, outcome = grouped[source_key]
+            if (n, errors) == (count, failed) and verdict != "fail":
+                verdict = outcome
+        volume.append([levels[key], label, labels[verdict], n, *counts, f"{ms/1000:.2f}" if ms else missing,
+                       f"{n*1000/ms:.2f}" if ms else unavailable, errors, f"{100*errors/n:.2f}%"])
         timings.append([label] + [f"{stats[k]:.2f}" for k in ("minMs", "meanMs", "medianMs", "p95Ms", "maxMs")])
         if "heldMs" in m:
-            stages.append([label, m["state"], f"{m['heldMs']:g}", f"{ms:g}", f"{stats['p95Ms']:.2f}", f"{100*errors/n:.2f}%"])
+            detail = labels[verdict]
+            if verdict != "pass":
+                if errors: detail += f", 오류 {errors}건" if ko else f", {errors} errors"
+                detail += f" ({m['state']})"
+            stages.append([label, detail, f"{m['heldMs']:g}", f"{ms:g}", f"{stats['p95Ms']:.2f}", f"{100*errors/n:.2f}%"])
     title = "성능 및 부하 측정 요약" if ko else "Performance and load summary"
     if volume:
-        heads = (["유형", "측정 조건", "요청 수", "최대 동시 발송", "최대 동시 처리", "시간 (초)", "RPS", "오류 수", "오류율"] if ko
-                 else ["Type", "Operation", "Requests", "Largest batch", "Peak in-flight", "Time (s)", "RPS", "Errors", "Error rate"])
+        heads = (["유형", "측정 조건", "판정", "요청 수", "최대 동시 발송", "최대 동시 처리", "시간 (초)", "RPS", "오류 수", "오류율"] if ko
+                 else ["Type", "Operation", "Result", "Requests", "Largest batch", "Peak in-flight", "Time (s)", "RPS", "Errors", "Error rate"])
         yield title, (heads, volume)
         heads = (["측정 조건", "최소", "평균", "중앙값", "p95", "최대"] if ko else ["Operation", "Min", "Mean", "Median", "p95", "Max"])
         yield "응답 시간 (ms)" if ko else "Response time (ms)", (heads, timings)

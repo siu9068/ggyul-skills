@@ -59,7 +59,7 @@ tbody tr:hover { background: #f6fafb; }
 .volume :is(th, td) { padding-inline: .6rem; min-width: 3rem; }
 .volume td:nth-child(2), .latency td:first-child { min-width: 13rem; word-break: keep-all; }
 .volume td:first-child { min-width: 8rem; }
-.volume td:nth-child(4), .latency td:nth-child(5) { color: var(--teal); font-weight: 650; }
+.volume td:nth-child(5), .latency td:nth-child(5) { color: var(--teal); font-weight: 650; }
 .levels tbody tr:last-child { background: #f1f5f7; font-weight: 700; }
 .runs td:first-child { font: .8rem/1.55 ui-monospace, monospace; white-space: pre-wrap; }
 .runs td:nth-child(2) { width: 6rem; text-align: center; }
@@ -87,6 +87,8 @@ tbody tr:hover { background: #f6fafb; }
   .volume tr td:nth-child(2), .latency tr td:first-child {
     grid-column: 1 / -1; grid-row: 1; padding: .5rem; background: #f1f5f7; text-align: start; font-weight: 650;
   }
+  .volume tr td:nth-child(2) { grid-column-end: -2; }
+  .volume tr td:nth-child(3) { grid-column: -2 / -1; grid-row: 1; font-weight: 650; }
   .volume td:nth-child(2)::before, .latency td:first-child::before { display: none; }
   .volume tr td:first-child { font-size: .8rem; word-break: keep-all; }
   .table-wrap { scrollbar-width: thin; }

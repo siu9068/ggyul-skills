@@ -62,13 +62,13 @@ does not establish a product defect. Keep the runner verdict independent of the 
 Save JSON under the selected runs/ directory with `case`, `environment`, an exact copy of the
 approved `profile`, an ordered `stages` array and `recoveryMs` from load removal to verified
 restoration. Use null when unconfirmed and explain why in report.md. Keep native logs too.
-In the raw JSON record `maxBatch` (largest group actually sent together) and `peakInFlight`
+In the raw JSON and in each nonempty stage record `maxBatch` (largest group actually sent together) and `peakInFlight`
 (highest number of simultaneously outstanding requests observed during measurement).
 Use null for unavailable values. Neither the planned ceiling nor the stable step is a peak
 measurement. Each stage has this shape.
 
 ```json
-{"concurrency":1,"durationMs":50,"heldMs":10,
+{"concurrency":1,"durationMs":50,"heldMs":10,"maxBatch":1,"peakInFlight":1,
  "samples":[{"elapsedMs":10,"ok":true}]}
 ```
 

@@ -84,9 +84,11 @@ def capacity_rows(row, profile, data, ko):
         if batch == []:
             require(i == len(stages) - 1 and not held and isinstance(reason, str) and reason.strip(),
                     "empty final stage needs a stopReason")
+            verdict = "incomplete"
             yield result(tr(f"동시 요청 {n}", f"concurrency {n}"), tr("불완전", "incomplete") + f", n=0, {reason}")
             break
         stats = latency(batch, ms)
+        counts = concurrency_counts(stage, min(n, len(batch)))
         p95, rate = stats["p95Ms"], 100 * stats["errors"] / len(batch)
         rps = len(batch) * 1000 / ms
         require(rps <= profile["maxRps"], "stage exceeds approved maxRps")
@@ -95,20 +97,22 @@ def capacity_rows(row, profile, data, ko):
         require(len(samples) <= profile["maxRequests"] and duration <= profile["maxDurationMs"],
                 "measurements exceed the approved request count or duration")
         work = math.fsum(s["elapsedMs"] for s in batch)
-        if reason or held < profile["holdMs"] or len(batch) < n or work < n * held or work > n * ms:
+        if (reason or held < profile["holdMs"] or len(batch) < n or work < n * held or work > n * ms
+                or counts["peakInFlight"] not in (None, n)):
+            verdict = "fail" if rate > profile["errorPct"] else "incomplete"
             state = tr("불완전", "incomplete") + (f", {reason}" if reason else "")
         elif p95 > profile["p95Ms"] or rate > profile["errorPct"]:
             exceeded = []
             if p95 > profile["p95Ms"]: exceeded.append("p95")
             if rate > profile["errorPct"]: exceeded.append(tr("오류율", "errors"))
             state = ", ".join(exceeded) + tr(" 기준 초과", " over budget")
-            breach = n
+            breach, verdict = n, "fail"
         else:
-            state = tr("안정", "stable")
+            state, verdict = tr("안정", "stable"), "pass"
             stable, peak = n, max(peak, rps)
         require(stable == n or i == len(stages) - 1, "unexpected stage after stop condition")
         label = tr(f"동시 요청 {n}", f"concurrency {n}")
-        yield dict(result(label, stats), state=state, heldMs=held)
+        yield dict(result(label, stats), state=state, heldMs=held, verdict=verdict, **counts)
 
     if samples:
         overall = result(tr("전체 요청", "all requests"), latency(samples, duration))
@@ -116,6 +120,7 @@ def capacity_rows(row, profile, data, ko):
         overall.update(concurrency_counts(data, min(highest, len(samples))))
         if overall["peakInFlight"] is not None:
             require(overall["peakInFlight"] >= (breach or stable or 0), "peakInFlight below a sustained step")
+        overall["verdict"] = verdict
         yield overall
     require("recoveryMs" in data, "record recoveryMs or null")
     recovery = data["recoveryMs"]
@@ -139,9 +144,10 @@ def capacity_rows(row, profile, data, ko):
             gap = tr(f"승인 상한 {n}건까지 통과", f"Passed through approved ceiling {n}")
         gap += tr(". 실제 상한 미확인", ". Actual limit unknown")
     summary = result(tr("수용량", "capacity"), gap)
+    no_breach = tr("완료 단계 모두 통과", "All completed steps passed") if stable else tr("완료 단계 없음", "No completed steps")
     summary["comparison"] = [f"{row['case']} {profile['workload']}", row["environment"],
                              tr(f"{stable}건", str(stable)) if stable else tr("미확인", "Unconfirmed"),
-                             tr(f"{breach}건", str(breach)) if breach else tr("미관측", "Not observed"),
+                             tr(f"{breach}건", str(breach)) if breach else no_breach,
                              f"{peak:.2f}" if stable else tr("미확인", "Unconfirmed"),
                              tr("미확인", "Unconfirmed") if recovery is None else f"{recovery:.2f} ms", gap]
     yield summary
@@ -181,6 +187,10 @@ def measurement_rows(d, root, folder):
                        **concurrency_counts(data, len(data.get("samples", []))))
         elif isinstance(row.get("value"), dict):
             validate_stats(row["value"])
+            if "heldMs" in row:
+                require(number(row["heldMs"]) and row["heldMs"] <= row["value"].get("durationMs", -1)
+                        and isinstance(row.get("state"), str) and row["state"].strip(), "invalid stage evidence")
+                require(row.get("verdict", "pass") in ("pass", "fail", "incomplete"), "invalid stage verdict")
             concurrency_counts(row, row["value"]["count"])
         else:
             concurrency_counts(row)

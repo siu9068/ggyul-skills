@@ -32,11 +32,16 @@ summaries without samples keep the supplied statistics and identify gaps. Never 
 For each request-based performance or load test record the largest batch actually sent
 (`maxBatch`) and the measured peak of overlapping requests (`peakInFlight`) as positive
 integer counts or null when unknown. Put them in the raw JSON for latency and capacity
-formats. For saved summary rows put them on the overall and highest tested stage rows in
-`measurements`. These rows appear in both report summaries. Include sample count, latency,
-error rate and measured RPS when available. Exclude warmup and probes. A sequential test
-has a batch size of one. Never substitute the configured ceiling, total sample count, RPS
-or highest stable step for actual peak concurrency.
+formats, both overall and per measured stage. For saved summaries keep each run in a distinct log.
+Give its stage and pooled rows the same case, environment and log in `measurements`.
+Include sample count, latency, error rate and measured RPS when available. Exclude warmup
+and probes. A sequential test has a batch size of one. Never substitute the configured
+ceiling, total sample count, RPS or highest stable step for actual peak concurrency.
+
+The summary shows a verdict alongside the measured values. Preserve `state`, `heldMs`
+and `verdict` (`pass`, `fail` or `incomplete`) when archiving stage rows.
+An interrupted step can fail the error budget without establishing a capacity bound.
+Keep the runner result for the case even when a measured step fails.
 
 For archived request data with raw samples, store the derived numbers in `value` instead
 of joining metrics into a sentence. Use `count`, `errors`, `minMs`, `meanMs`, `medianMs`,
