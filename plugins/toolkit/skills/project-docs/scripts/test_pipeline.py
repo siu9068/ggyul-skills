@@ -7,10 +7,13 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import design_capture
 import docs_state as ds
 import md_data
 import md_review
 import pipeline
+from test_design_capture import png
+from test_planning import PLAN
 
 
 FUNCTION = """# 02 기능 정의서
@@ -79,6 +82,115 @@ class PipelineTest(unittest.TestCase):
         self.assertIn("조사 목록", self.call("check", "02", ok=False))
         self.assertFalse(self.html.exists())
         self.assertEqual(md_data.cells(r"| a\|b | c |"), ["a|b", "c"])
+
+    def test_check_rendered_rules_before_review(self):
+        self.doc.write_text(FUNCTION.replace("빈 목록", "확인 필요") +
+                            "\n## 추가\n| 요청자 | 설명 |\n|---|---|\n| src/orders.py | 경로 |\n")
+        log = self.call("check", "02", ok=False)
+        for rule in ("공식문서", "가독성", "코드위치"):
+            self.assertIn(rule, log)
+        self.assertIn("d02-02", log)
+        proof = self.out / "proof.md"
+        self.call("form", "02", str(proof), ok=False)
+        self.assertFalse(proof.exists())
+        self.assertFalse(self.html.exists())
+
+    def test_check_env_value_hidden_even_in_diagnostics(self):
+        secret = "private&fixture"
+        (self.root / ".env").write_text(f"VALUE={secret}\n")
+        for text in (f"`{secret}`", f"확인 필요 {secret}", f"{secret}입니다. 노출됩니다."):
+            self.doc.write_text(FUNCTION.replace("빈 목록", text))
+            log = self.call("check", "02", ok=False)
+            self.assertIn("시크릿", log)
+            self.assertNotIn(secret, log)
+        raw = "<p>확인 필요 private&amp;fixture</p>"
+        sc = ds.Scan()
+        sc.feed(raw)
+        errors = str(ds.board_problems("02", "d02", sc, raw, {secret}))
+        self.assertIn("시크릿", errors)
+        self.assertNotIn(secret, errors)
+
+    def test_check_diagram_before_review(self):
+        doc = md_review.source(self.out, "01")
+        rows = [f"| 시작 | 단계{i} | 조건{i} |" for i in range(12)]
+        doc.write_text(PLAN.replace("| 로그인 | 주문 목록 | 성공 |", "\n".join(rows)))
+        self.assertIn("12개", self.call("check", "01", ok=False))
+        doc.write_text(PLAN.replace("| 로그인 | 주문 목록 | 성공 |", "\n".join(rows[:-1])))
+        self.call("check", "01")
+
+    def test_check_ui_literals_and_author_notes(self):
+        doc = md_review.source(self.out, "04")
+        self.survey.write_text("## 04\n- 주문\n")
+        story = """# 04 스토리보드
+## 주문
+### 화면 목록
+| 화면 ID | 화면 이름 | 업무 흐름 ID | 메뉴 노드 ID | 기능 ID | 시안 |
+|---|---|---|---|---|---|
+| SCR-001 | 주문 | | | FN-001 | |
+### 와이어프레임 [screen]
+| 화면 ID | 영역 | 유형 | 레이블 | 값 |
+|---|---|---|---|---|
+| SCR-001 | 상태 | 필터 | 요청자 | 확인 필요 |
+### 화면 설명
+| 번호 | 영역 | 설명 | 보이는 역할 | 이동 대상 | 기능 ID |
+|---|---|---|---|---|---|
+| 1 | 상태 | 상태 선택 | 회원 | | FN-001 |
+### 기능 상세
+- 해당 없음
+### 입력 항목
+- 해당 없음
+"""
+        doc.write_text(story)
+        self.call("check", "04")
+        doc.write_text(story.replace("상태 선택", "확인 필요"))
+        self.assertIn("공식문서", self.call("check", "04", ok=False))
+        doc.write_text(story.replace("확인 필요", "src/orders.py"))
+        self.assertIn("코드위치", self.call("check", "04", ok=False))
+
+    def test_check_during_repairs(self):
+        self.assertEqual(ds.main(self.args + ["begin"]), 0)
+        self.assertEqual(ds.main(self.args + ["record", "--doc", "02", "--status", "수정 중", "--note", "조회"]), 0)
+        self.call("check", "02")
+
+    def test_check_reads_and_validates_each_png_once(self):
+        md_review.source(self.out, "04").write_text(
+            "# 04 스토리보드\n## 주문\n| 화면 ID | 화면 이름 |\n|---|---|\n| SCR-001 | 주문 |\n")
+        image = self.root / "orders.png"
+        image.write_bytes(png())
+        row = design_capture.capture_row(self.root, "SCR-001", "기본", "회원", "실행 화면", image.name)
+        template = (md_data.TEMPLATES / "documents/d05.md").read_text()
+        doc = template.replace("## 화면별 시안", "## SCR-001 주문").replace(
+            "|---|---|---|---|---|---|---|", "|---|---|---|---|---|---|---|\n| " + " | ".join(row) + " |")
+        sep = "|---|---|---|---|---|\n\n"
+        md_review.source(self.out, "05").write_text(doc.replace(sep, sep.rstrip() + "\n| 값 | 값 | 값 | 값 | 값 |\n\n"))
+        with patch.object(design_capture, "_capture", wraps=design_capture._capture) as capture:
+            self.call("check", "05")
+            self.assertEqual(capture.call_count, 1)
+        image.write_bytes(png(b"\0" * 7))
+        self.assertIn("SHA256", self.call("check", "05", ok=False))
+
+    @patch("pipeline.shutil.which", return_value="ego-browser")
+    @patch("measure_heights.main", return_value=1)
+    def test_check_layout_is_isolated(self, measure, which):
+        state = (self.out / "docs-state.json").read_bytes()
+        self.call("check", "02")
+        measure.assert_not_called()
+        self.call("check", "02", "--layout", ok=False)
+        args = measure.call_args.args[0]
+        self.assertIn("d02-01.dc.html", args)
+        self.assertFalse(Path(args[args.index("--out")+1]).exists())
+        self.assertEqual((self.out / "docs-state.json").read_bytes(), state)
+        self.assertFalse(self.html.exists())
+
+    def test_build_rejects_git_drift(self):
+        self.approve()
+        for command in (["tag", "v1"], ["commit", "--allow-empty", "-qm", "next"]):
+            def move_ref(*args):
+                subprocess.run(["git", "-c", "user.email=t@example.org", "-c", "user.name=t", *command],
+                               cwd=self.root, check=True)
+            with self.subTest(command=command), patch("pipeline.measure", side_effect=move_ref):
+                self.assertIn("빌드 도중", self.call("build", ok=False))
+                self.assertFalse(self.html.exists())
 
     @patch("pipeline.shutil.which", return_value="ego-browser")
     @patch("measure_heights.main", return_value=0)

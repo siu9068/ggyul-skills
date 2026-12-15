@@ -20,8 +20,14 @@ import measure_heights
 import print_docs
 
 
-def load_docs(out, keys):
-    return {k: md_data.parse(k, md_review.source(out, k).read_text(encoding="utf-8")) for k in keys}
+def load_docs(out, keys, secrets=()):
+    docs = {}
+    for key in keys:
+        text = md_review.source(out, key).read_text(encoding="utf-8")
+        if any(value in text for value in secrets):
+            raise ValueError(f"{key} 시크릿 .env의 실제 값이 들어 있다")
+        docs[key] = md_data.parse(key, text)
+    return docs
 
 
 def survey(out):
@@ -48,13 +54,51 @@ def seed(root, out, key):
     print(path)
 
 
-def check_input(out, key, root=None):
+def validate_input(out, key, root, secrets):
     keys = [key]
     if key.startswith("V"):
         keys += md_review.DEPS[key]
     elif key in ("02", "05", "15"):
         keys += [k for k in md_review.DEPS[key] if md_review.source(out, k).is_file()]
-    md_data.validate(load_docs(out, keys), survey(out), key, root)
+    elif key == "04" and md_review.source(out, "02").is_file():
+        keys.append("02")
+    docs = load_docs(out, keys, secrets)
+    md_data.validate(docs, survey(out), key, root)
+    return docs
+
+
+def measure(root, work, files):
+    args = ["--root", str(root), "--out", str(work), "--files", ",".join(files)]
+    if not shutil.which("ego-browser") or measure_heights.main(args):
+        raise ValueError("브라우저 실측 미완료")
+
+
+def check_input(out, key, root, layout=False, state=None):
+    secrets = ds.env_secrets(root)
+    # 05는 렌더링할 때 capture_html이 원본을 읽어 크기와 SHA256까지 검사한다.
+    docs = validate_input(out, key, None if key == "05" else root, secrets)
+    state = state or ds.live(out)
+    old = state["docs"].get(key, {})
+    entry = {"written": old.get("written", ""), "release_tag": old.get("release_tag")}
+    if layout and not entry["written"]:
+        entry["written"] = ds.git(root, "rev-parse", "HEAD") or ""
+    preview = dict(state, docs={key: entry})
+    errors, boards = [], {}
+    for _, board, raw in md_render.render(docs, preview, state.get("prefix") or "DOC", root, only=key):
+        sc = ds.Scan()
+        sc.feed(raw)
+        errors.extend(ds.board_problems(key, board["file"], sc, raw, secrets))
+        if layout:
+            boards[board["file"]] = raw
+    if errors:
+        raise ValueError("\n".join(errors))
+    if layout:
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "project"
+            project.mkdir()
+            for name, raw in boards.items():
+                (project / name).write_text(raw, encoding="utf-8")
+            measure(root, tmp, boards)
 
 
 def fingerprint(path):
@@ -72,21 +116,21 @@ def build(root, out, state, complete, prefix, pdf=False):
         raise ValueError("원본 누락 또는 범위 변경 " + ", ".join(sorted(required - set(active))))
     if ds.blocked_docs(state):
         raise ValueError("검토 실패가 남은 실행. 재계획 필요")
+    head = ds.git(root, "rev-parse", "HEAD")
+    if not head:
+        raise ValueError("기준 커밋 없음")
+    target, tag = ds.target_commit(root)
     problems = md_review.check_many(root, out, active)
     if problems:
         raise ValueError("\n".join(f"{k} {e}" for k, e in problems.items()))
     inventory = survey(out)
-    docs = load_docs(out, active)
+    docs = load_docs(out, active, ds.env_secrets(root))
     md_data.validate(docs, inventory, root=root)
     prefix = prefix or state.get("prefix") or re.sub("[^A-Z0-9]", "", root.name.upper()) or "DOC"
     if not re.fullmatch(r"[A-Z][A-Z0-9]*", prefix) or state.get("prefix", prefix) != prefix:
         raise ValueError("문서 번호 접두어는 영문 대문자로 시작하고 기존 번호를 유지한다")
     if any(ds.id_owner(prefix + "-" + k) != "00" for k in ds.KEYS):
         raise ValueError("문서 번호가 다른 ID와 충돌한다. --prefix 지정 필요")
-    target, tag = ds.target_commit(root)
-    head = ds.git(root, "rev-parse", "HEAD")
-    if not head:
-        raise ValueError("기준 커밋 없음")
     staged = dict(state, docs={}, prefix=prefix)
     if any(not re.fullmatch(r"[A-Za-z0-9_-]+\.dc\.html", b["file"])
            for st in state["docs"].values() for b in st["boards"]):
@@ -151,9 +195,7 @@ def build(root, out, state, complete, prefix, pdf=False):
             ds.save(work, staged)
             ds.cmd_canvas(args)
         if changed_files:
-            measure = ["--root", str(root), "--out", str(work), "--files", ",".join(changed_files)]
-            if not shutil.which("ego-browser") or measure_heights.main(measure):
-                raise ValueError("브라우저 실측 미완료")
+            measure(root, work, changed_files)
         if build_html.main(["--out", str(work)]):
             raise ValueError("HTML 빌드 실패")
         if pdf or state.get("pdf"):
@@ -170,6 +212,8 @@ def build(root, out, state, complete, prefix, pdf=False):
                 fingerprint(out / "md/reviews" / md_review.source(out, k).name) != st["review_sha"]
                 for k, st in staged["docs"].items()):
             raise ValueError("빌드 도중 입력 변경")
+        if ds.git(root, "rev-parse", "HEAD") != head or ds.target_commit(root) != (target, tag):
+            raise ValueError("빌드 도중 기준 커밋 또는 릴리스 태그 변경. DS plan으로 영향 범위를 다시 확인한다")
         publish(work, out, state)
 
 
@@ -216,6 +260,8 @@ def main(argv=None):
         p.add_argument("key", choices=ds.ORDER)
         if cmd in ("form", "approve", "packet"):
             p.add_argument("path", type=Path)
+        if cmd == "check":
+            p.add_argument("--layout", action="store_true", help="임시 보드의 높이와 배치를 브라우저로 실측")
     p = sub.add_parser("build")
     p.add_argument("--complete", action="store_true")
     p.add_argument("--prefix")
@@ -248,20 +294,23 @@ def main(argv=None):
         elif a.cmd == "seed":
             seed(root, out, a.key)
         elif a.cmd == "packet":
+            secrets = ds.env_secrets(root)
             for k in md_review.DEPS[a.key]:
-                check_input(out, k, root)
+                validate_input(out, k, root, secrets)
             md_review.packet(root, out, a.key, a.path)
         else:
-            check_input(out, a.key, root)
+            if a.cmd == "approve":
+                validate_input(out, a.key, root, ds.env_secrets(root))
+                md_review.approve(root, out, a.key, a.path)
+            else:
+                check_input(out, a.key, root, a.cmd == "check" and a.layout, state)
             if a.cmd == "form":
                 with a.path.open("x", encoding="utf-8") as f:
                     f.write(md_review.form(root, out, a.key))
-            elif a.cmd == "approve":
-                md_review.approve(root, out, a.key, a.path)
             print(a.cmd.upper(), "OK", a.key)
         return 0
     except (OSError, ValueError, ds.Fail) as error:
-        print("FAIL", error, file=sys.stderr)
+        print(str(error) if str(error).startswith("FAIL ") else f"FAIL {error}", file=sys.stderr)
         return 1
 
 

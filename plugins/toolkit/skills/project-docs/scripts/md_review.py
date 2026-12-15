@@ -126,12 +126,6 @@ class _Review:
         if titles != [name for name, _ in rows]:
             raise ValueError(f"{key} 검토 범위와 보드 제목 또는 순서 불일치")
         evidence = [self.evidence(key, title, body, parents) for title, body in rows]
-        if key == "05":
-            for board, row in zip(md_data.parse(key, text), evidence):
-                paths = {ref.partition(":")[0] for ref in [row["source"], *row["inputs"]]}
-                for capture in design_boards.originals(board):
-                    if capture[5] not in paths or ds.source_digest(self.root, capture[5]) != capture[6]:
-                        raise ValueError(f"05 {board.title} 검토 근거에 원본 PNG와 같은 파일 필요")
         if key == "V14":
             md_data.check_template(key, md_data.parse(key, text))
         if key in ds.EXEC_DOCS:
@@ -151,10 +145,23 @@ class _Review:
                     continue
                 path = ref if owner == "git" else owner
                 if path not in self.origins:
+                    if owner != "git":
+                        file = (self.root / path).resolve()
+                        if (file in (self.out / "docs-state.json", self.out / "INDEX.md", self.out / "project/canvas.json")
+                                or file.parent == self.out / "project" and file.name.endswith(".dc.html")
+                                or file.parent == self.out / "html" and file.suffix == ".html"
+                                or file.parent == self.out / "pdf" and file.suffix == ".pdf"):
+                            raise ValueError(f"{key} 발행 산출물은 근거로 사용할 수 없음 {ref}")
                     self.origins[path] = ds.source_digest(self.root, path)
                 if not self.origins[path]:
                     raise ValueError(f"{key} 근거 파일 또는 Git 기준 없음 {ref}")
                 origins[path] = self.origins[path]
+        if key == "05":
+            for board, row in zip(md_data.parse(key, text), evidence):
+                paths = {ref.partition(":")[0] for ref in [row["source"], *row["inputs"]]}
+                for capture in design_boards.originals(board):
+                    if capture[5] not in paths or origins.get(capture[5]) != capture[6]:
+                        raise ValueError(f"05 {board.title} 검토 근거에 원본 PNG와 같은 파일 필요")
         if issuing and header != self.header(key, text, parents):
             raise ValueError(f"{key} 검토 양식 발행 후 입력 변경")
         inputs = [text, parents, proof, origins]
@@ -197,6 +204,13 @@ def approve(root, out, key, review_path):
         if path.is_file() and proof.partition("\n")[0] == form(root, out, key).partition("\n")[0]:
             path.write_text("# 재검토 필요\n" + _read(path).partition("\n")[2], encoding="utf-8")
         raise
+    if path.is_file():
+        # 발급 시점만 달라진 유효한 승인본은 보존해 사용처의 재검토를 피한다.
+        previous, _, saved = _read(path).partition("\n")
+        if (previous.startswith("# 승인 ") and saved.startswith(f"# 검토 {key} ")
+                and saved.partition("\n")[2] == proof.partition("\n")[2]
+                and previous == "# 승인 " + review.validate(key, saved, False)[0]):
+            return
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(f"# 승인 {stamp}\n" + proof, encoding="utf-8")
 

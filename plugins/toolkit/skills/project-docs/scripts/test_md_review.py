@@ -4,9 +4,12 @@ import subprocess
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
+import design_capture
 import docs_state as ds
 import md_review as md
+from test_design_capture import png
 
 
 class ReviewTest(unittest.TestCase):
@@ -74,6 +77,61 @@ class ReviewTest(unittest.TestCase):
         self.accept("10")
         self.check("10")
 
+    def test_generated_evidence(self):
+        for name in ("docs-state.json", "INDEX.md", "project/canvas.json", "project/d01.dc.html",
+                     "html/index.html", "pdf/d01.pdf"):
+            path = self.out / name
+            path.parent.mkdir(exist_ok=True)
+            path.write_text("{}")
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "산출물"):
+                self.accept("02", f"booking.py:1\n- 근거: out/{name}:1")
+        (self.root / "alias").symlink_to(self.out / "docs-state.json")
+        with self.assertRaisesRegex(ValueError, "산출물"):
+            self.accept("02", "alias:1")
+        (self.root / "INDEX.md").write_text("자료")
+        self.accept("02", "INDEX.md:1")
+        self.check("02")
+
+    def test_capture_hash_once_per_file_and_board_specific_evidence(self):
+        path = md.source(self.out, "05")
+        path.parent.mkdir(parents=True)
+        text = "# 05 UI 디자인 시안\n"
+        for i in (1, 2):
+            image = f"out/{i}.png"
+            (self.root / image).write_bytes(png(bytes([0] + [i] * 6)))
+            row = design_capture.capture_row(self.root, f"SCR-00{i}", "기본", "회원", "실행 화면", image)
+            text += f"## SCR-00{i}\n### 시안 원본\n| " + " | ".join(md.design_boards.COLUMNS) + " |\n"
+            text += "|---|---|---|---|---|---|---|\n| " + " | ".join(row) + " |\n"
+        path.write_text(text)
+        proof = md.form(self.root, self.out, "05").replace("- 대조:", "- 대조: 화면 대조").replace(
+            "- 판정:", "- 판정: 일치").replace("- 근거:", "- 근거: out/1.png:1", 1)
+        proof = proof.replace("- 근거:\n", "- 근거: out/2.png:1\n")
+        with self.assertRaisesRegex(ValueError, "원본 PNG"):
+            self.save("05", proof.replace("out/1.png:1", "기록:목록") + "- 근거: out/1.png:1\n")
+        with patch.object(ds, "source_digest", wraps=ds.source_digest) as digest:
+            self.save("05", proof)
+            self.assertEqual(digest.call_count, 2)
+        self.check("05")
+
+    def test_reapprove_after_unrelated_change(self):
+        proof = self.draft("01")
+        self.save("01", proof)
+        self.accept("02", "01:FN-001")
+        path = self.out / "md/reviews/d01.md"
+        old = path.read_bytes()
+        (self.root / "unrelated").write_text("new")
+        with self.assertRaisesRegex(ValueError, "발행 후 입력 변경"):
+            self.save("01", proof)
+        self.accept("01")
+        self.assertEqual(path.read_bytes(), old)
+        self.check("02")
+        self.code.write_text("def cancel(): return False")
+        self.accept("01")
+        self.assertNotEqual(path.read_bytes(), old)
+        self.check("01")
+        with self.assertRaises(ValueError):
+            self.check("02")
+
     def test_drift_during_review(self):
         proof = self.draft("02")
         self.code.write_text("new")
@@ -97,6 +155,8 @@ class ReviewTest(unittest.TestCase):
             self.save("01", proof.replace("일치", "불일치"))
         self.assertEqual(set(md.check_many(self.root, self.out, ["01", "02"])), {"01", "02"})
         self.assertIn("취소 조건", (self.out / "md/reviews/d01.md").read_text())
+        self.save("01", proof)
+        self.check("01")
         self.save("01", proof.replace("조건과", "조건 및"))
         self.check("01")
         with self.assertRaises(ValueError):

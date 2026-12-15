@@ -51,6 +51,7 @@ import re
 import shutil
 import subprocess
 import sys
+from html import escape
 from html.parser import HTMLParser
 
 # (키, 산출물, 웨이브, 다시 쓰면 이 문서도 다시 써야 하는 근거 문서)
@@ -871,7 +872,11 @@ class Scan(HTMLParser):
         if self.link is not None:
             self.link[1] += d
         if not self.skip and d.strip():
-            self.texts.append(d.strip())
+            # 04의 화면 문구는 와이어프레임과 설명의 레이블에 반복된다.
+            ui = any(node.attrs.get("class") == "sb-wire" or
+                     (node.attrs.get("class") == "sb-notes" and self.stack[-1].tag == "strong")
+                     for node in self.stack)
+            self.texts.append((d.strip(), ui))
 
 
 def loose_p(node):
@@ -948,6 +953,61 @@ def reject_json_constant(value):
     raise ValueError(f"JSON에 쓸 수 없는 값 {value}")
 
 
+def board_problems(key, file, sc, raw, secrets):
+    """작성 중인 문서와 최종 발행본에 동일하게 적용하는 보드 내부 검사."""
+    probs = []
+    scan_text = secret_scan_text(raw) if key == "05" else raw
+    if SECRET_RE.search(scan_text):
+        probs.append(f"FAIL 시크릿 {file} 시크릿처럼 보이는 값")
+    if any(v in raw for v in secrets | {escape(v) for v in secrets}) or (
+            scan_text is not raw and any(v in scan_text for v in secrets)):
+        probs.append(f"FAIL 시크릿 {file} .env의 실제 값이 들어 있다")
+    sensitive = bool(probs)
+
+    def bad(rule, detail):
+        if sensitive:
+            detail = "시크릿 제거 후 세부 내용 확인"
+        probs.append(f"FAIL {rule} {file} {detail[:160]}")
+
+    for index, example in enumerate(sc.json_examples, 1):
+        try:
+            json.loads(example, parse_constant=reject_json_constant)
+        except ValueError as e:
+            bad("JSON예시", f"{index}번째 JSON 본문을 해석할 수 없다. {e}")
+    for diagram in sc.diagrams:
+        for name in sorted(diagram["refs"] - diagram["markers"]):
+            bad("화살촉", f"{name} 정의가 같은 SVG에 없다")
+        if diagram["nodes"] > 12 and not (key == "07" and diagram["overview"]):
+            bad("도식", "노드가 12개를 넘는다. 흐름을 나눈다")
+    for t, literal in sc.texts:
+        ui = key == "04" and literal
+        if t in REF_LABELS:
+            bad("코드위치", f"\"{t}\" 칸이나 행을 쓰지 않는다. 코드는 내용을 확인하는 근거로만 쓴다")
+        if not ui and key not in ("00", "needs") and "미작성" in t:
+            bad("공식문서", f"'미작성' 글자를 칸에 적지 않는다. 아직 없는 소유 문서의 항목은 이름을 <span data-unowned=\"키\">로 감싼다: {t[:60]}")
+        if not ui and key != "needs" and PROCESS_RE.search(t):
+            bad("공식문서", f"작성 과정의 사정을 적지 않는다. 값이 없으면 기록 없음, 해당 없음, 미정 중 하나로: {t[:60]}")
+        if not ui and ((t in NOISE_LABELS and not (t == "수행자" and key in EXEC_DOCS))
+                       or (t in ISSUE_LABELS and key not in ISSUE_DOCS)):
+            bad("가독성", f"\"{t}\" 칸은 사람이 읽어도 알 수 없는 내부 매핑이라 쓰지 않는다")
+        for m in CODE_PATH_RE.finditer(t):
+            if key not in OPS_DOCS or "src/" in m.group(0):
+                bad("코드위치", f"코드 경로나 파일 이름 {m.group(0)}을 쓰지 않는다")
+        m = re.search(r"\([^()]*[가-힣][^()]*\)", t)
+        if m:
+            bad("괄호", f"괄호 부연: {m.group(0)}. 코드 문구를 그대로 옮긴 것이면 <code>로 감싼다")
+        if len(re.findall(r"[가-힣][.!?](?=\s|$)", t)) >= 2:
+            bad("서술형", f"한 칸에 문장이 둘 이상이다. 한 줄에 한 가지만 쓰거나 행과 목록으로 나눈다: {t}")
+    for rule, where_ in captions(sc.tree):
+        if rule == "부제":
+            bad("부제", f"{where_} 바로 뒤에 설명 단락 <p>를 두지 않는다. 각주가 꼭 필요하면 data-note를 붙인다")
+        else:
+            bad("그림설명", f"다이어그램 {where_}에 설명 단락 <p>를 두지 않는다. 꼭 필요한 설명은 아래 짧은 표로 뺀다")
+    if key == "04" and sorted(sc.n) != sorted(sc.desc):
+        bad("번호짝", f"와이어프레임 번호 data-n {sorted(sc.n)}와 화면 설명 번호 data-desc {sorted(sc.desc)}가 다르다")
+    return probs
+
+
 def check_doc(args, state, read, final):
     proj = project_dir(args.out)
     key = args.doc
@@ -986,16 +1046,7 @@ def check_doc(args, state, read, final):
             continue
         sc, raw = read(path)
         mine.update(sc.ids)
-        for index, example in enumerate(sc.json_examples, 1):
-            try:
-                json.loads(example, parse_constant=reject_json_constant)
-            except ValueError as e:
-                bad("JSON예시", b["file"], f"{index}번째 JSON 본문을 해석할 수 없다. {e}")
-        for diagram in sc.diagrams:
-            for name in sorted(diagram["refs"] - diagram["markers"]):
-                bad("화살촉", b["file"], f"{name} 정의가 같은 SVG에 없다")
-            if diagram["nodes"] > 12 and not (key == "07" and diagram["overview"]):
-                bad("도식", b["file"], "노드가 12개를 넘는다. 흐름을 나눈다")
+        probs.extend(board_problems(key, b["file"], sc, raw, secrets))
         if final:
             title = " ".join(b.get("title", "").split())
             number = re.search(r"\b\d+/\d+\b", title)
@@ -1039,36 +1090,6 @@ def check_doc(args, state, read, final):
                     bad("링크", b["file"], f"{tok} 링크가 가리키는 {target}에 id=\"{tok}\"가 없다")
             elif frag.startswith("page-") and frag[len("page-"):] not in pages:
                 bad("링크", b["file"], f"{text.strip()} 링크의 페이지가 아직 없다: #{frag}. 없는 문서는 링크 없이 이름을 data-unowned span으로 감싼다")
-        for t in sc.texts:
-            if t in REF_LABELS:
-                bad("코드위치", b["file"], f"\"{t}\" 칸이나 행을 쓰지 않는다. 코드는 내용을 확인하는 근거로만 쓴다")
-            if key not in ("00", "needs") and "미작성" in t:
-                bad("공식문서", b["file"], f"'미작성' 글자를 칸에 적지 않는다. 아직 없는 소유 문서의 항목은 이름을 <span data-unowned=\"키\">로 감싼다: {t[:60]}")
-            if key != "needs" and PROCESS_RE.search(t):
-                bad("공식문서", b["file"], f"작성 과정의 사정을 적지 않는다. 값이 없으면 기록 없음, 해당 없음, 미정 중 하나로: {t[:60]}")
-            if (t in NOISE_LABELS and not (t == "수행자" and key in EXEC_DOCS)) or (t in ISSUE_LABELS and key not in ISSUE_DOCS):
-                bad("가독성", b["file"], f"\"{t}\" 칸은 사람이 읽어도 알 수 없는 내부 매핑이라 쓰지 않는다")
-            for m in CODE_PATH_RE.finditer(t):
-                if key not in OPS_DOCS or "src/" in m.group(0):
-                    bad("코드위치", b["file"], f"코드 경로나 파일 이름 {m.group(0)}을 쓰지 않는다")
-            m = re.search(r"\([^()]*[가-힣][^()]*\)", t)
-            if m:
-                bad("괄호", b["file"], f"괄호 부연: {m.group(0)}. 코드 문구를 그대로 옮긴 것이면 <code>로 감싼다")
-            if len(re.findall(r"[가-힣][.!?](?=\s|$)", t)) >= 2:
-                bad("서술형", b["file"], f"한 칸에 문장이 둘 이상이다. 한 줄에 한 가지만 쓰거나 행과 목록으로 나눈다: {t}")
-        scan_text = secret_scan_text(raw) if key == "05" else raw
-        for m in SECRET_RE.finditer(scan_text):
-            bad("시크릿", b["file"], f"시크릿처럼 보이는 값: {m.group(0)[:12]}...")
-        for v in secrets:
-            if v in raw or v in scan_text:
-                bad("시크릿", b["file"], f".env의 실제 값이 들어 있다: {v[:4]}...")
-        for rule, where_ in captions(sc.tree):
-            if rule == "부제":
-                bad("부제", b["file"], f"{where_} 바로 뒤에 설명 단락 <p>를 두지 않는다. 각주가 꼭 필요하면 data-note를 붙인다")
-            else:
-                bad("그림설명", b["file"], f"다이어그램 {where_}에 설명 단락 <p>를 두지 않는다. 꼭 필요한 설명은 아래 짧은 표로 뺀다")
-        if key == "04" and sorted(sc.n) != sorted(sc.desc):
-            bad("번호짝", b["file"], f"와이어프레임 번호 data-n {sorted(sc.n)}와 화면 설명 번호 data-desc {sorted(sc.desc)}가 다르다")
     # 체크포인트 전 이력은 동결본에서만 유지한다. 현재 버전의 기록과 DoD ID는 계속 검사한다.
     if prev - mine and key in VERSION_DOCS & RAW and state.get("versions"):
         frozen = os.path.join(args.out, state["versions"][-1]["dir"])

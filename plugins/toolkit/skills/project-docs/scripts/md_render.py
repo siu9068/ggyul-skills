@@ -96,7 +96,7 @@ def feature_cards(details, features, inline):
     return '<div class="sb-cards">' + "".join(cards) + "</div>"
 
 
-def render(documents, state, prefix, root=None):
+def render(documents, state, prefix, root=None, only=None):
     css = (TEMPLATES / "document.css").read_text(encoding="utf-8")
     shell = Template((TEMPLATES / "board.html").read_text(encoding="utf-8"))
     if "04" in documents:
@@ -152,6 +152,8 @@ def render(documents, state, prefix, root=None):
             [[page(names[name], name), links(deps), links(uses)] for name, (deps, uses) in relations.items()])
 
     for key, group in documents.items():
+        if only and key != only:
+            continue
         emitted = set()
         list_columns = document_index.LISTS.get(ds.page_id(key))
         if list_columns:
@@ -173,7 +175,7 @@ def render(documents, state, prefix, root=None):
                 if ident in targets:
                     return f'<a href="#artboard-{targets[ident]}">{ident}</a>'
                 owner = ds.id_owner(ident)
-                if owner in documents or key.startswith("V"):
+                if owner in documents or (not only and key.startswith("V")):
                     raise ValueError(f"{board.name} {ident} 소유 문서 {owner} 정의 없음")
                 return f'<span data-unowned="{owner}" data-ref="{ident}">{ident}</span>'
 
