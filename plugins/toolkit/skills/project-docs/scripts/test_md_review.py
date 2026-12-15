@@ -162,6 +162,17 @@ class ReviewTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.check("02")
 
+    def test_parent_id_index_is_local_and_exact(self):
+        review = md._Review(self.root, self.out)
+        review.valid["02"] = ("stamp", "기능 FN-001, FN-002-AC01 _FN-003 FN-004a FN-005_ 한글FN-006행")
+        for ref in ("FN-001", "FN-006", "FN-002-AC01", "기능 FN-001"):
+            self.assertTrue(review.has_reference("02", ref))
+        for ref in ("FN-00", "FN-002", "FN-003", "FN-004", "FN-005", "없는 문구"):
+            self.assertFalse(review.has_reference("02", ref))
+        other = md._Review(self.root, self.out)
+        other.valid["02"] = ("changed", "FN-002")
+        self.assertFalse(other.has_reference("02", "FN-001"))
+
     def test_packet_and_drift(self):
         for key in ("01", "02", "03", "06"):
             self.accept(key)

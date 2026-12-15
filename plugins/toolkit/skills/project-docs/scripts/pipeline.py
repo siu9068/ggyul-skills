@@ -54,7 +54,7 @@ def seed(root, out, key):
     print(path)
 
 
-def validate_input(out, key, root, secrets):
+def validate_input(out, key, root, secrets, cache=None, hints=False):
     keys = [key]
     if key.startswith("V"):
         keys += md_review.DEPS[key]
@@ -62,8 +62,11 @@ def validate_input(out, key, root, secrets):
         keys += [k for k in md_review.DEPS[key] if md_review.source(out, k).is_file()]
     elif key == "04" and md_review.source(out, "02").is_file():
         keys.append("02")
-    docs = load_docs(out, keys, secrets)
-    md_data.validate(docs, survey(out), key, root)
+    if cache is None:
+        cache = {}
+    cache.update(load_docs(out, [k for k in keys if k not in cache], secrets))
+    docs = {k: cache[k] for k in keys}
+    md_data.validate(docs, survey(out), key, root, hints=hints)
     return docs
 
 
@@ -76,7 +79,7 @@ def measure(root, work, files):
 def check_input(out, key, root, layout=False, state=None):
     secrets = ds.env_secrets(root)
     # 05는 렌더링할 때 capture_html이 원본을 읽어 크기와 SHA256까지 검사한다.
-    docs = validate_input(out, key, None if key == "05" else root, secrets)
+    docs = validate_input(out, key, None if key == "05" else root, secrets, hints=True)
     state = state or ds.live(out)
     old = state["docs"].get(key, {})
     entry = {"written": old.get("written", ""), "release_tag": old.get("release_tag")}
@@ -150,15 +153,18 @@ def build(root, out, state, complete, prefix, pdf=False):
         work = Path(tmp)
         project = work / "project"
         project.mkdir()
+        origins = {}
         for key, board, raw in md_render.render(docs, staged, prefix, root):
+            origins[board["file"]] = board.pop("source")
             staged["docs"][key]["boards"].append(board)
             (project / board["file"]).write_text(raw, encoding="utf-8")
-        proofs = md_review.records(root, out, {k: d["boards"] for k, d in staged["docs"].items()})
+        proofs = md_review.records(root, out, {k: [{"file": b.name} for b in group] for k, group in docs.items()})
         for key, (paths, evidence) in proofs.items():
             st = staged["docs"][key]
             st["sources"] = paths
             st["review_sha"] = fingerprint(out / "md/reviews" / md_review.source(out, key).name)
-            st["evidence"] = ds.review_record(root, project, st["boards"], json.dumps(evidence))
+            pages = {b["file"]: evidence[origins[b["file"]]] for b in st["boards"]}
+            st["evidence"] = ds.review_record(root, project, st["boards"], json.dumps(pages))
             tracked = ds.sources(root, key, st)
             if tracked and key != "09":
                 changes = ds.source_changes(root, project, st["commit"], tracked)
@@ -177,7 +183,9 @@ def build(root, out, state, complete, prefix, pdf=False):
         if inventory:
             args.inventory = str(work / "inventory.json")
             Path(args.inventory).write_text(json.dumps({k: v for k, v in inventory.items() if k in active}))
-        ds.cmd_canvas(args)
+        canvas = out / "project/canvas.json"
+        created = json.loads(canvas.read_text(encoding="utf-8")).get("createdOnFiles") if canvas.is_file() else None
+        ds.cmd_canvas(args, created)
         ds.cmd_stamp(args)
         if ds.cmd_verify(args) or ds.cmd_lint(args):
             raise ValueError("최종 검증 실패")
@@ -187,7 +195,7 @@ def build(root, out, state, complete, prefix, pdf=False):
             for b in st["boards"]:
                 name = b["file"]
                 old = out / "project" / name
-                if name in old_heights and old.is_file() and old.read_bytes() == (project / name).read_bytes():
+                if 0 < old_heights.get(name, 0) <= measure_heights.MAX_H and old.is_file() and old.read_bytes() == (project / name).read_bytes():
                     b["h"] = old_heights[name]
                 else:
                     changed_files.append(name)
@@ -260,7 +268,7 @@ def main(argv=None):
         p.add_argument("key", choices=ds.ORDER)
         if cmd in ("form", "approve", "packet"):
             p.add_argument("path", type=Path)
-        if cmd == "check":
+        if cmd in ("check", "form"):
             p.add_argument("--layout", action="store_true", help="임시 보드의 높이와 배치를 브라우저로 실측")
     p = sub.add_parser("build")
     p.add_argument("--complete", action="store_true")
@@ -279,6 +287,9 @@ def main(argv=None):
             print("PUBLISH OK", out / "html/index.html")
         elif a.cmd == "status":
             keys = [k for k in ds.ORDER if ds.in_scope(state, k) and md_review.source(out, k).exists()]
+            missing = [k for k in ds.ORDER if ds.in_scope(state, k) and k not in keys and k not in state["docs"]]
+            if missing:
+                print("미작성", *missing)
             issues = md_review.check_many(root, out, keys)
             for k in state["docs"].keys() - set(keys):
                 issues[k] = "기존 문서 원본 누락 또는 범위 변경"
@@ -295,15 +306,16 @@ def main(argv=None):
             seed(root, out, a.key)
         elif a.cmd == "packet":
             secrets = ds.env_secrets(root)
+            cache = {}
             for k in md_review.DEPS[a.key]:
-                validate_input(out, k, root, secrets)
+                validate_input(out, k, root, secrets, cache)
             md_review.packet(root, out, a.key, a.path)
         else:
             if a.cmd == "approve":
                 validate_input(out, a.key, root, ds.env_secrets(root))
                 md_review.approve(root, out, a.key, a.path)
             else:
-                check_input(out, a.key, root, a.cmd == "check" and a.layout, state)
+                check_input(out, a.key, root, a.layout, state)
             if a.cmd == "form":
                 with a.path.open("x", encoding="utf-8") as f:
                     f.write(md_review.form(root, out, a.key))

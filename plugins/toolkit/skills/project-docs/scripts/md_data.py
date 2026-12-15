@@ -266,7 +266,7 @@ def check_template(key, boards):
         raise ValueError(f"{key} 서식 절 누락 " + ", ".join(sorted(missing)))
 
 
-def validate(documents, survey, key=None, root=None):
+def validate(documents, survey, key=None, root=None, hints=True):
     docs = {k: {"boards": [{"file": b.name} for b in boards]} for k, boards in documents.items()}
     parsed = {b.name: b for boards in documents.values() for b in boards}
     selected = {key} if key else set(docs)
@@ -284,7 +284,7 @@ def validate(documents, survey, key=None, root=None):
     missing = required - survey.keys()
     if missing:
         raise ValueError("독립 조사 목록 누락 " + ", ".join(sorted(missing)))
-    errors = check_consistency.problems(".", {"docs": docs}, key, parsed)
+    errors = check_consistency.problems(".", {"docs": docs}, key, parsed, hints=hints)
     scope = {k: docs[k] for k in selected}
     errors += check_coverage.problems(".", {"docs": scope}, {k: survey[k] for k in required} or None, parsed)
     if errors:

@@ -176,15 +176,26 @@ VERDICTS = {"통과", "실패", "적합", "부적합", "미수행"}
 NO_EVIDENCE = {"", "-", "기록 없음", "미정", "미수행", "미확인", "해당 없음", "N/A"}
 
 
+def deleted_test(fields):
+    return fields.get("기대 결과", fields.get("기대값")) == "삭제됨"
+
+
 def result_counts(rows, keys, errors):
     """실행표의 판정을 보고서와 추적표, 요약 보고서의 같은 시험 단위와 비교한다."""
     recorded = defaultdict(set)
     for report, (_, prefix) in PAIRS.items():
         results = defaultdict(list)
         for file, head, row, _ in rows[report]:
-            if "판정" not in head or not re.fullmatch(prefix + r"-\d+", row[0]):
+            if not re.fullmatch(prefix + r"-\d+", row[0]):
                 continue
             fields = dict(zip(head, row))
+            if deleted_test(fields):
+                filled = [c for c in ("실측값", "실제 결과", "판정", "증적", "수행자", "일자") if fields.get(c)]
+                if filled:
+                    errors.append(f"FAIL 삭제시험 {file} {row[0]} 수행 기록이 있음 " + ", ".join(filled))
+                continue
+            if "판정" not in head:
+                continue
             verdict = fields.get("판정") or "미수행"
             if verdict not in VERDICTS:
                 errors.append(f"FAIL 판정값 {file} {row[0]} {verdict}")
@@ -273,7 +284,7 @@ def reading_hints(rows):
             seen[values] = label
 
 
-def problems(out, state, key=None, parsed=None):
+def problems(out, state, key=None, parsed=None, hints=True):
     """개별 검사에서는 작성 중인 계획서와 아직 갱신 전인 보고서를 비교하지 않는다."""
     docs = state["docs"]
     keys = set(docs) if key is None else {key}
@@ -296,7 +307,7 @@ def problems(out, state, key=None, parsed=None):
                 owners[ident] = path.name
                 definitions[k].add(ident)
             rows[k].extend((path.name, *r) for r in board.rows)
-    if key and key.isdigit():
+    if hints and key and key.isdigit():
         for hint in reading_hints(rows[key]):
             print(hint)
     for report, (plan, prefix) in PAIRS.items():

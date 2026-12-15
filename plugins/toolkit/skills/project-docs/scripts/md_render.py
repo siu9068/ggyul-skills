@@ -11,14 +11,29 @@ import erd_overview
 import erd_domains
 import feature_index
 import ia_tree
+import md_pages
 import diagrams
 import docs_state as ds
 from md_data import ID, OVERVIEWS, TEMPLATES, Table, id_rules
 
 
 def table(head, rows):
+    # 본문 1200px에서 기본 칸은 5em과 좌우 여백을 합쳐 12열까지 들어간다.
+    if len(head) > 14:
+        tables = [table(head[:14], [row[:14] for row in rows])]
+        # 역할별 권한은 같은 정책 안의 기능까지 식별해야 한다. 정의 ID는 첫 표에만 둔다.
+        repeat = 2 if head[:2] == ["정책 ID", "기능"] else 1
+        width = 14 - repeat
+        labels = [[re.sub(r' id="[^"]+"', "", cell) for cell in row[:repeat]] for row in rows]
+        for start in range(14, len(head), width):
+            tables.append(table(head[:repeat] + head[start:start+width],
+                                [label + row[start:start+width] for label, row in zip(labels, rows)]))
+        return "".join(tables)
     header = "<thead><tr>" + "".join(f"<th>{escape(c)}</th>" for c in head) + "</tr></thead>" if head else ""
     body = "".join("<tr>" + "".join(f"<td>{c}</td>" for c in row) + "</tr>" for row in rows)
+    if len(head) > 12:
+        return ('<table style="table-layout:fixed!important"><colgroup><col style="width:7.5em"/></colgroup>'
+                f'{header}<tbody>{body}</tbody></table>')
     return f"<table>{header}<tbody>{body}</tbody></table>"
 
 
@@ -40,11 +55,14 @@ def rollups(key, documents):
             if counts:
                 yield Table([col, "행 수"], [[v, str(n)] for v, n in counts.items()])
     if key == "V12":
+        from check_consistency import deleted_test
+
         rows = []
         for report, unit in (("V07", "IQ 점검"), ("V09", "OQ TC"), ("V11", "PQ 단계")):
             counts = Counter(row[h.index("판정")] or "미수행"
                              for b in documents[report] for h, row, _ in b.rows
-                             if "판정" in h and re.fullmatch(unit[:2] + r"-\d+", row[0]))
+                             if "판정" in h and re.fullmatch(unit[:2] + r"-\d+", row[0])
+                             and not deleted_test(dict(zip(h, row))))
             rows.extend([unit, label, str(counts[label])] for label in sorted(set(counts) | {"미수행"}))
         yield Table(["시험 단위", "판정", "수"], rows)
 
@@ -107,7 +125,14 @@ def render(documents, state, prefix, root=None, only=None):
         screens = {r[0]: r[1] for b in documents["04"] for h, r, _ in b.rows if h[:2] == ["화면 ID", "화면 이름"]}
     names = {ds.page_name(k): k for k in ds.ORDER if ds.in_scope(state, k)}
     relations = {name: (deps, uses) for name, deps, uses in ds.relations(state)}
-    targets = {i: b.name.removesuffix(".dc.html") for group in documents.values() for b in group for i in b.ids}
+    display, origins = {}, {}
+    for key, group in documents.items():
+        display[key] = []
+        for board in group:
+            for page_board in md_pages.pages(key, board):
+                display[key].append(page_board)
+                origins[page_board.name] = board.name
+    targets = {i: b.name.removesuffix(".dc.html") for group in display.values() for b in group for i in b.ids}
     rules = [r for r in id_rules() if ds.in_scope(state, r[0])]
 
     def page(k, text):
@@ -151,7 +176,7 @@ def render(documents, state, prefix, root=None, only=None):
         yield "<h2>문서 간 관계</h2>" + table(["문서", "근거 문서", "사용처 문서"],
             [[page(names[name], name), links(deps), links(uses)] for name, (deps, uses) in relations.items()])
 
-    for key, group in documents.items():
+    for key, group in display.items():
         if only and key != only:
             continue
         emitted = set()
@@ -162,7 +187,7 @@ def render(documents, state, prefix, root=None, only=None):
                 for ident in ID.findall(detail.title):
                     details.setdefault(ident, detail.name.removesuffix(".dc.html"))
         if key == "02":
-            summaries = {ident: description for ident, _, description, _ in feature_index.entries(group)}
+            summaries = {ident: description for ident, _, description, _ in feature_index.entries(documents[key])}
         if key == "07":
             domains = erd_domains.Domains(group)
             css_erd = (TEMPLATES / "erd.css").read_text(encoding="utf-8")
@@ -210,7 +235,7 @@ def render(documents, state, prefix, root=None, only=None):
                                     + '">전체 ERD</a><span>PK 기본 키</span><span>FK 외래 키</span>'
                                       '<span>테이블 이름을 선택하면 컬럼 정의가 열립니다.</span></div>')
                         body.append(diagram)
-                parts = feature_index.details(board) if key == "02" else list(board.parts)
+                parts = list(board.parts)
                 if key in ("V12", "needs") and pos == 1:
                     at = int(key == "V12")
                     parts[at:at] = [("table", t) for t in rollups(key, documents)]
@@ -262,4 +287,4 @@ def render(documents, state, prefix, root=None, only=None):
                             document_index.link_names(list_columns, item, data, details)
                         body.append(table(item.head, data))
             raw = shell.substitute(css=board_css, screen=screen, pid=ds.page_id(key), title=heading, body="\n".join(body))
-            yield key, {"file": board.name, "title": title + board.title.replace("`", ""), "h": 800}, raw
+            yield key, {"file": board.name, "source": origins[board.name], "title": title + board.title.replace("`", ""), "h": 800}, raw

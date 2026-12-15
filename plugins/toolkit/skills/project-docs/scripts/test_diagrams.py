@@ -41,6 +41,27 @@ class DiagramTest(unittest.TestCase):
         self.assertIn("<circle", self.svg("state", [["시작", "영업", "개점"], ["영업", "마감", "종료"],
                                                    ["마감", "영업", "재개"], ["마감", "종료", "폐업"]]))
 
+    def test_split_repeated_nodes(self):
+        rows = [["시작", "선택", "진입"]]
+        for i in range(6):
+            rows.extend([["선택", f"경로{i}", f"분기{i}"], [f"경로{i}", "선택", f"재시도{i}"]])
+        for kind in ("flow", "state", "architecture"):
+            with self.subTest(kind=kind):
+                raw = render(kind, ["출발", "도착", "조건"], rows, "d18-01-1")
+                svgs = ET.fromstring("<root>" + raw + "</root>")
+                self.assertGreater(len(svgs), 1)
+                self.assertEqual(raw.count("marker-end="), len(rows))
+                self.assertEqual(len(set(re.findall(r'<marker id="([^"]+)"', raw))), len(svgs))
+                for svg in svgs:
+                    self.assertLessEqual(len(svg.findall('.//*[@data-node]')), 12)
+                    marker = svg.find('.//{*}marker').get("id")
+                    for line in svg.findall('.//*[@marker-end]'):
+                        self.assertEqual(line.get("marker-end"), f"url(#{marker})")
+                    if kind == "state":
+                        self.assertFalse(svg.findall('.//{*}rect[@fill="none"]'))
+                for _, _, caption in rows:
+                    self.assertEqual(raw.count(f">{caption}</text>"), 1)
+
     def test_models(self):
         for kind in ("class", "erd"):
             rows = [["Order", "PK id, FK user_id", "User", "N:1"], ["User", "PK id, name", "", ""]]
@@ -71,6 +92,9 @@ class DiagramTest(unittest.TestCase):
         self.assertIn('class="sb-body"', html)
         self.assertIn('<span>번호</span><span>&lt;항목&gt;</span><span>금액</span>', html)
         self.assertEqual(re.findall('data-n="([0-9]+)"', html), list("12345"))
+        fields = draw([("필터", "상태", "조회, `가, 나. 다.`, 등급 `<1,2>`")])
+        self.assertIn("<span>조회</span><span><code>가, 나. 다.</code></span>"
+                      "<span>등급 <code>&lt;1,2&gt;</code></span>", fields)
         self.assertNotIn("사이드바", draw([("본문", "바로 이동", "")]))
         self.assertIn('data-kind="브랜드"', draw([("입력", "메일", ""), ("브랜드", "로고", "")]))
         with self.assertRaises(ValueError):

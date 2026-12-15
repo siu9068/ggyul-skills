@@ -1,6 +1,7 @@
 """Markdown 원본, 검토 차단, 발행과 동결의 회귀 검사."""
 import contextlib
 import io
+import json
 from pathlib import Path
 import subprocess
 import tempfile
@@ -10,6 +11,7 @@ from unittest.mock import patch
 import design_capture
 import docs_state as ds
 import md_data
+import md_pages
 import md_review
 import pipeline
 from test_design_capture import png
@@ -83,6 +85,89 @@ class PipelineTest(unittest.TestCase):
         self.assertFalse(self.html.exists())
         self.assertEqual(md_data.cells(r"| a\|b | c |"), ["a|b", "c"])
 
+    def test_packet_reuses_only_parsed_dependencies(self):
+        cache = {}
+        with patch("pipeline.md_data.parse", wraps=md_data.parse) as parse, \
+             patch("check_consistency.reading_hints", return_value=[]) as hints:
+            for _ in range(2):
+                pipeline.validate_input(self.out, "02", self.root, (), cache)
+            self.assertEqual(parse.call_count, 1)
+            hints.assert_not_called()
+            self.call("check", "02")
+            hints.assert_called_once()
+            self.assertEqual(parse.call_count, 2)
+
+    @patch("pipeline.measure")
+    def test_long_features_keep_reviews_and_anchors(self, measure):
+        data = FUNCTION.split("| FN-001 |")[0]
+        entries = range(1, 101)
+        data += "".join(f"| FN-{n:03} | 기능{n} | 설명{n} |\n" for n in entries)
+        data += "### 인수 조건\n| AC ID | 조건 | 기대 결과 |\n|---|---|---|\n"
+        data += "".join(f"| FN-{n:03}-AC01 | 입력 | 결과{n} |\n" for n in entries)
+        self.survey.write_text("## 02\n" + "".join(f"- 기능{n}\n" for n in entries))
+        self.doc.write_text(data)
+        self.approve()
+        self.call("build")
+        doc = ds.load(self.out)["docs"]["02"]
+        self.assertGreater(len(doc["boards"]), 1)
+        self.assertEqual({b["file"] for b in doc["boards"]}, set(doc["evidence"]))
+        self.assertIn("1~", doc["boards"][0]["title"])
+        self.assertEqual(self.doc.read_text(), data)
+        html = self.html.read_text()
+        for n in entries:
+            self.assertEqual(html.count(f'id="FN-{n:03}-AC01"'), 1)
+        self.doc.write_text(data.replace("결과1 ", "변경 "))
+        self.call("build", ok=False)
+
+    def test_split_plan_keeps_all_rows_and_id_owners(self):
+        plan = "# V06 설치 적격성 평가 계획\n## 점검\n### 환경 사양\n| 점검 ID | 기대값 |\n|---|---|\n"
+        plan += "".join(f"| IQ-{n:03} | 값{n} |\n" for n in range(1, 121))
+        plan += "## 추가\n- IQ-120 참조\n"
+        first, second = md_data.parse("V06", plan)
+        pages = list(md_pages.pages("V06", first))
+        self.assertEqual(len(pages), 3)
+        self.assertEqual([i for page in pages for i in page.ids], first.ids)
+        self.assertIn("IQ-120", pages[-1].ids)
+        self.assertTrue(all(page.parts[0] == first.parts[0] for page in pages))
+        self.assertEqual([r for page in pages for r in page.parts[1][1].data], first.parts[1][1].data)
+        self.assertNotIn(second.name, {page.name for page in pages})
+
+    def test_status_lists_unwritten_documents_in_scope(self):
+        self.approve()
+        log = self.call("status")
+        line = next(s for s in log.splitlines() if s.startswith("미작성 "))
+        self.assertIn("01", line.split())
+        self.assertNotIn("02", line.split())
+        self.assertNotIn("V01", line.split())
+
+    def test_term_label_only(self):
+        for second, third, invalid in [("확인 필요", "대기 상태", False), ("대기", "확인 필요", True)]:
+            raw = f'<table><tr><td><span id="TERM-001">TERM-001</span></td><td>{second}</td><td>{third}</td></tr></table>'
+            sc = ds.Scan()
+            sc.feed(raw)
+            self.assertEqual(bool(ds.board_problems("01", "d01", sc, raw, set())), invalid)
+
+    def test_runtime_conditions_and_editorial_notes(self):
+        for value in ("알 수 없는 탭을 열면 빈 목록이 보인다", "주문을 찾지 못한 경우 404 응답",
+                      "주문을 찾지 못하고 대체 주문도 없으면 생성을 보류한다",
+                      "배지가 확인 필요로 표시된다", "상태가 알 수 없음이다", "기간을 알 수 없으면 null"):
+            self.doc.write_text(FUNCTION.replace("빈 목록", value))
+            self.call("check", "02")
+        for value in ("확인 필요", "출처를 찾지 못했다", "기준을 알 수 없음", "검토 기록을 조회하지 못함",
+                      "작성자 확인 필요가 있어 보류", "근거를 찾지 못한 부분은 추후 검토",
+                      "검토자가 근거를 찾지 못하고 추정함", "현 코드로 알 수 없는 항목은 추후 조사"):
+            self.doc.write_text(FUNCTION.replace("빈 목록", value))
+            self.assertIn("공식문서", self.call("check", "02", ok=False))
+
+    def test_escaped_secret_placeholder(self):
+        for value, invalid in [("&lt;example token&gt;", False), ("abcdef123456", True),
+                               ("&lt;abc123456", True), ("&lt;sample&gt;more-secret-value", True)]:
+            raw = f"<td>refresh_token={value}</td>"
+            sc = ds.Scan()
+            sc.feed(raw)
+            self.assertEqual(bool(ds.board_problems("08", "d08", sc, raw, set())), invalid, value)
+        self.assertTrue(ds.board_problems("08", "d08", sc, "<td>token=&lt;sample&gt;</td>", {"<sample>"}))
+
     def test_check_rendered_rules_before_review(self):
         self.doc.write_text(FUNCTION.replace("빈 목록", "확인 필요") +
                             "\n## 추가\n| 요청자 | 설명 |\n|---|---|\n| src/orders.py | 경로 |\n")
@@ -142,6 +227,10 @@ class PipelineTest(unittest.TestCase):
 """
         doc.write_text(story)
         self.call("check", "04")
+        doc.write_text(story.replace("요청자", "출처"))
+        self.call("check", "04")
+        doc.write_text(story.replace("상태 선택", "출처"))
+        self.assertIn("코드위치", self.call("check", "04", ok=False))
         doc.write_text(story.replace("상태 선택", "확인 필요"))
         self.assertIn("공식문서", self.call("check", "04", ok=False))
         doc.write_text(story.replace("확인 필요", "src/orders.py"))
@@ -182,6 +271,17 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual((self.out / "docs-state.json").read_bytes(), state)
         self.assertFalse(self.html.exists())
 
+    @patch("pipeline.measure")
+    def test_form_checks_layout_once_before_issuing(self, measure):
+        proof = self.out / "review.md"
+        measure.side_effect = ValueError("높이 초과")
+        self.call("form", "02", str(proof), "--layout", ok=False)
+        self.assertFalse(proof.exists())
+        measure.side_effect = None
+        self.call("form", "02", str(proof), "--layout")
+        self.assertEqual(measure.call_count, 2)
+        self.assertTrue(proof.read_text().startswith("# 검토 02 "))
+
     def test_build_rejects_git_drift(self):
         self.approve()
         for command in (["tag", "v1"], ["commit", "--allow-empty", "-qm", "next"]):
@@ -202,9 +302,15 @@ class PipelineTest(unittest.TestCase):
         self.assertIn("&lt;조회&gt;", self.html.read_text())
         self.assertIn('id="FN-001-AC01"', self.html.read_text())
         previous = self.html.read_bytes()
+        canvas = self.out / "project/canvas.json"
+        metadata = json.loads(canvas.read_text())
+        metadata["createdOnFiles"]["at"] = "2000-01-01T00:00:00Z"
+        canvas.write_text(json.dumps(metadata, indent=1, ensure_ascii=False) + "\n")
+        previous_canvas = canvas.read_bytes()
         measure.reset_mock()
         self.call("build")
         measure.assert_not_called()
+        self.assertEqual(canvas.read_bytes(), previous_canvas)
         self.assertEqual(self.html.read_bytes(), previous)
         self.assertEqual(self.doc.read_text(), FUNCTION)
         self.doc.write_text(FUNCTION.replace("빈 목록", "목록 없음"))

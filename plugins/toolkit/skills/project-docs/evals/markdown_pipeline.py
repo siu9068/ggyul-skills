@@ -29,7 +29,7 @@ FIELDS = {
     "환경 ID": "ENV-DEV", "컴포넌트 ID": "CMP-001", "번호": "1", "단계": "1", "단계 수": "1",
     "기대 결과": "목록 표시", "기대값": "설치 완료", "출처 ID": "FN-001", "조건": "로그인",
     "URS ID": "URS-001", "FRS ID": "FRS-001", "DS ID": "DS-001", "위험 ID": "RISK-001",
-    "TC ID": "OQ-001", "시나리오 ID": "PQ-001", "IQ 점검 ID": "IQ-001", "OQ TC ID": "OQ-001",
+    "TC ID": "OQ-001", "시나리오 ID": "PQ-001", "PQ-001": "O", "IQ 점검 ID": "IQ-001", "OQ TC ID": "OQ-001",
     "PQ 시나리오 ID": "PQ-001", "변경 ID": "CHG-001", "재검증": "미수행", "결과": "",
     "판정": "미수행", "시험 단위": "OQ TC", "수": "1", "일자": "", "결론": "", "받은 값": "",
 }
@@ -72,8 +72,6 @@ def fill(key, template, root):
         if key == "V06" and head[0] == "점검 ID":
             check += 1
             row[0] = f"IQ-{check:03}"
-        if key == "V10" and head == ["URS ID", "시나리오 ID"]:
-            output[-2], row = "| URS ID | PQ-001 |", ["URS-001", "O"]
         if key == "V02" and head[0] == "URS ID" and "요구 내용" in head and "URS-001" in "\n".join(output):
             output[-2:] = ["- 해당 없음"]
             continue

@@ -2,7 +2,9 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import md_data
 from check_consistency import problems, reading_hints
+from md_render import rollups
 
 
 def table(headers, *rows):
@@ -153,6 +155,38 @@ with TemporaryDirectory() as out:
                        ["PQ-001", 1, "예약 완료", "예약 완료", "통과", "-", "담당", "2026-01-01"],
                        ["PQ-001", 2, "조회 완료", "", "", "", "", ""]))
     assert "수행근거" in check("V11") and "증적" in check("V13")
+
+    # 계획과 실행표에는 삭제된 시험도 남기고, 판정은 남아 있는 시험만 센다.
+    state["docs"].clear()
+    documents = {}
+    for plan, report, head, items in (
+        ("V06", "V07", ["점검 ID", "기대값"],
+         [["IQ-001", "삭제됨"], ["IQ-002", "삭제됨"], ["IQ-003", "항목이 삭제됨"]]),
+        ("V08", "V09", ["TC ID", "기대 결과"], [["OQ-001", "삭제됨"]]),
+        ("V10", "V11", ["시나리오 ID", "단계", "기대 결과"],
+         [["PQ-001", "1", "삭제됨"], ["PQ-001", "2", "완료"], ["PQ-002", "1", "삭제됨"]]),
+    ):
+        write(plan, table(head, *items))
+        board = md_data.Board(plan, "계획", rows=[(head, row, "") for row in items])
+        execution = md_data.read_table(md_data.execution_rows(report, [board]).splitlines())
+        assert [row[:-5] for row in execution.data] == items
+        documents[report] = [md_data.Board(report, "실행", rows=[(execution.head, r, "") for r in execution.data])]
+        write(report, table(execution.head, *execution.data),
+              table(["항목", "수"], ["미수행 수", 0 if report == "V09" else 1]))
+    counts, = rollups("V12", documents)
+    assert counts.data == [["IQ 점검", "미수행", "1"], ["OQ TC", "미수행", "0"], ["PQ 단계", "미수행", "1"]], counts.data
+    write("V12", table(counts.head, *counts.data))
+    write("V13", table(counts.head, ["IQ 점검", "미수행", 1], ["OQ TC", "미수행", 0], ["PQ 시나리오", "미수행", 1]))
+    assert not check(), check()
+    write("V07", table(iq, ["IQ-003", "항목이 삭제됨"] + [""] * 5))
+    assert "IQ-001" in check("V07") and "IQ-002" in check("V07")
+    for i, value in enumerate(("거절", "미수행", "기록 1", "담당", "2026-01-01"), 2):
+        row = ["OQ-001", "삭제됨"] + [""] * 5
+        row[i] = value
+        write("V09", table(headers, row))
+        assert "삭제" in check("V09") and headers[i] in check("V09")
+    write("V09", table(headers, ["OQ-001", "삭제됨", "거절", "통과", "기록 1", "담당", "2026-01-01"]))
+    assert "삭제" in check("V13")
 print("ok")
 
 

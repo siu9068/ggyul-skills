@@ -7,11 +7,13 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from xml.etree import ElementTree as ET
 
 import board_tools
 import build_html
 import document_index
 import measure_heights
+import md_render
 
 
 class LayoutTest(unittest.TestCase):
@@ -70,6 +72,11 @@ class LayoutTest(unittest.TestCase):
                  '<tbody><tr><td><a href="#">처리중</a></td><td><code>/' + 'reservations/' * 24 +
                  '</code></td></tr></tbody></table>')
         (self.project / "normal.dc.html").write_text(board_tools.styled("<h1>조회</h1>" + table, render=True))
+        wide = md_render.table(["URS ID", *[f"PQ-{i:03}" for i in range(1, 14)]],
+                               [["URS-001", "O", *([""] * 12)]])
+        css = (md_render.TEMPLATES / "document.css").read_text(encoding="utf-8")
+        (self.project / "wide.dc.html").write_text(
+            f'<helmet><style>{css}</style></helmet><main class="pd-document">{wide}</main>')
         narrow = ('<table style="table-layout:fixed;width:400px;overflow-wrap:anywhere">'
                   '<colgroup><col style="width:20px"><col></colgroup>')
         broken = table.replace('<table>', narrow)
@@ -95,6 +102,33 @@ class LayoutTest(unittest.TestCase):
             "LAYOUT FAIL sidebar.dc.html 스토리보드 사이드바 또는 브랜드 위치 오류",
             "LAYOUT FAIL story.dc.html 스토리보드 와이어프레임과 화면 설명의 좌우 배치 오류",
         ])
+
+    def test_permission_matrix_preserves_function(self):
+        head = ["정책 ID", "기능"] + [f"역할{i}" for i in range(13)]
+        rows = [["POL-001", name, *(["조회"] * 13)] for name in ("등록", "취소")]
+        tables = ET.fromstring("<root>" + md_render.table(head, rows) + "</root>")
+        self.assertEqual([td.text for td in tables[1].findall("tbody/tr/td[2]")], ["등록", "취소"])
+
+    def test_wide_table(self):
+        head = ["대상"] + [f"열{i}" for i in range(1, 31)]
+        rows = [['<span id="item">항목</span>', *head[1:]], ['<a href="#item">참조</a>', *(["", "O"] * 15)]]
+        for size, count in ((12, 1), (14, 1), (15, 2), (31, 3)):
+            with self.subTest(size=size):
+                raw = md_render.table(head[:size], [row[:size] for row in rows])
+                tables = ET.fromstring("<root>" + raw + "</root>")
+                self.assertEqual(len(tables), count)
+                self.assertEqual(raw.count('id="item"'), 1)
+                self.assertEqual(raw.count('href="#item"'), len(tables))
+                for table in tables:
+                    cols = table.findall("thead/tr/th")
+                    self.assertLessEqual(len(cols), 14)
+                    self.assertEqual(cols[0].text, head[0])
+                    self.assertEqual(["".join(tr[0].itertext()) for tr in table.findall("tbody/tr")], ["항목", "참조"])
+                    if len(cols) > 12:
+                        self.assertIn("table-layout:fixed", table.get("style", ""))
+                self.assertEqual([th.text for t in tables for th in t.findall("thead/tr/th")[1:]], head[1:size])
+                for i, row in enumerate(rows):
+                    self.assertEqual([td.text or "" for t in tables for td in t.findall("tbody/tr")[i][1:]], row[1:size])
 
     def test_diagram_geometry(self):
         frame = [0, 0, 200, 100]

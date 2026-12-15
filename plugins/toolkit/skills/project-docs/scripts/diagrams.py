@@ -1,5 +1,5 @@
 """Markdown 표의 표시값으로 독립적인 SVG 또는 04 와이어프레임을 만든다."""
-from collections import defaultdict
+from collections import Counter, defaultdict
 from html import escape
 import re
 import unicodedata
@@ -91,7 +91,7 @@ def sequence(rows, uid):
     return y+26, actors, [lifelines] + shapes + words
 
 
-def graph(kind, rows, uid):
+def graph(kind, rows, uid, outgoing, incoming):
     edges, fields = defaultdict(list), {}
     model = kind in ("class", "erd")
     if model:
@@ -124,7 +124,7 @@ def graph(kind, rows, uid):
         last_column = max(last_column, col)
         x = 16 + col * pitch
         links = edges.get(name, [])
-        decision = kind == "flow" and len(links) > 1
+        decision = kind == "flow" and outgoing[name] > 1
         title = wrap(name, w//2 if decision else w-24)
         details = [line for attr in fields.get(name, "").split(",") for line in wrap(attr, w-24)]
         head = len(title)*21 + 18
@@ -150,10 +150,10 @@ def graph(kind, rows, uid):
                 shapes.append(f'<polygon data-node="{escape(name)}" points="{x},{y} {cx},{upper} {x+w},{y} {cx},{upper+h}" '
                               'stroke="#42677c" stroke-width="1.5" fill="#eaf0f4"/>')
             else:
-                terminal = kind == "flow" and (not links or name not in targets)
+                terminal = kind == "flow" and (not outgoing[name] or name not in incoming)
                 fill = "#eef5f8" if terminal or kind == "architecture" else "#fff"
                 shapes.append(rect(x, upper, w, h, name, fill, h//2 if terminal else 14 if kind == "state" else 6))
-            if kind == "state" and not links:
+            if kind == "state" and not outgoing[name]:
                 shapes.append(f'<rect x="{x+5}" y="{upper+5}" width="{w-10}" height="{h-10}" rx="10" stroke="#42677c" fill="none"/>')
             if model:
                 shapes.append(f'<rect data-group="header" x="{x+1}" y="{upper+1}" width="{w-2}" height="{head}" rx="5" fill="#eaf0f4"/>')
@@ -178,6 +178,8 @@ def graph(kind, rows, uid):
         if name not in expanded and (name not in targets or name in edges):
             _, bottom = draw(name, 0, bottom)
     if sum("data-node=" in shape for shape in shapes) > 12:
+        if not model and len(set(names) | targets) <= 12:
+            return None
         raise ValueError("표시 노드가 12개를 넘습니다. 흐름을 나눠 주세요.")
     margin = (WIDTH - 32 - w - last_column*pitch) // 2
     return bottom, names, [f'<g transform="translate({margin} 0)">', *shapes, *words, '</g>']
@@ -198,7 +200,8 @@ def wireframe(rows):
         if kind not in WIRE_KINDS:
             raise ValueError(f"알 수 없는 화면 유형 {kind}")
         region = left if kind == "사이드바" else right if kind == "브랜드" else body
-        fields = [value] if kind in ("알림", "본문", "입력", "버튼") else value.split(",")
+        fields = [value] if kind in ("알림", "본문", "입력", "버튼") else re.split(
+            r",(?=(?:[^`]*`[^`]*`)*[^`]*$)", value)
         children = "".join(f"<span>{literal(field.strip())}</span>" for field in fields if field.strip())
         detail = f'<div class="sb-fields">{children}</div>' if children else ""
         region.append(f'<div data-kind="{kind}" data-area="{escape(area)}"><b data-n="{number}">{number}</b>'
@@ -234,7 +237,22 @@ def render(kind, headers, rows, uid):
         raise ValueError(f"{kind} 필수 칸이 비었습니다.")
     if kind == "screen":
         return screen(rows, uid.startswith("d04-"))
-    height, names, parts = sequence(rows, uid) if kind == "sequence" else graph(kind, rows, uid)
+    # 분할하더라도 판단과 시작, 종료 모양은 원본 표 전체의 연결을 기준으로 그린다.
+    outgoing = Counter(row[0] for row in rows)
+    incoming = {row[1] for row in rows}
+
+    def draw(part, marker):
+        layout = sequence(part, marker) if kind == "sequence" else graph(kind, part, marker, outgoing, incoming)
+        if layout is None:
+            middle = len(part) // 2
+            return draw(part[:middle], marker + "-a") + draw(part[middle:], marker + "-b")
+        return svg(kind, marker, layout)
+
+    return draw(rows, uid)
+
+
+def svg(kind, uid, layout):
+    height, names, parts = layout
     desc = escape(f'{NAMES[kind]} {", ".join(names)}')
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {height}" width="{WIDTH}" height="{height}" '
             f'role="img" aria-label="{desc}" style="display:block;max-width:100%;height:auto;margin:16px auto" '

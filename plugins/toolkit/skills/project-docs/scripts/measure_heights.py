@@ -250,7 +250,9 @@ def main(argv=None):
         for f, h in heights.items():
             if f in c.get("boards", {}):
                 c["boards"][f]["h"] = h
-        json.dump(c, open(cpath, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        with open(cpath, "w", encoding="utf-8") as f:
+            json.dump(c, f, ensure_ascii=False, indent=1)
+            f.write("\n")
     spath = os.path.join(a.out, "docs-state.json")
     if os.path.exists(spath):
         s = json.load(open(spath, encoding="utf-8"))

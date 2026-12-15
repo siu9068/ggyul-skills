@@ -138,7 +138,10 @@ NOISE_LABELS = {"수행자", "시행자", "수행 역할", "담당 역할", "수
                 "스키마 변경 이력", "마이그레이션", "엔티티", "엔티티 주석", "컨트롤러", "검증 위치"}
 EXEC_DOCS = {"V07", "V09", "V11"}  # 시험 실행 기록. 누가 수행했는지 남아야 해서 빈 "수행자" 칸을 둔다
 ISSUE_LABELS = {"관련 이슈와 PR", "관련 이슈", "연결 이슈", "모듈을 바꾼 이슈"}
-PROCESS_RE = re.compile(r"확인 필요|조회하지 못|찾지 못|확인하지 못|판정 못|알 수 없")
+PROCESS_RE = re.compile(r"(?:작성자|검토자|근거|출처|현 코드|원본).{0,30}(?:확인 필요|찾지 못|알 수 없)"
+                        r"|(?:확인 필요|찾지 못|알 수 없).{0,30}(?:추후 (?:조사|검토)|추정함)"
+                        r"|확인 필요(?![로가이와]| (?:표시|상태|중인|건|대기|이슈))|조회하지 못|확인하지 못|판정 못"
+                        r"|찾지 못(?!한\s|하고\s)|알 수 없(?!는\s|으면\s|음이)")
 ISSUE_DOCS = {"09", "10", "11", "V05-DR", "V07", "V09", "V11", "V15-CHG", "V15-REV"}
 SECRET_RE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY|AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|xox[abprs]-[A-Za-z0-9-]{10,}"
                        r"|(?i:(?:password|passwd|secret|token|api[_-]?key)\s*[=:]\s*[\"']?[^\s\"'<]{8,})")
@@ -645,7 +648,7 @@ def base_label(root, sha):
     return git(root, "describe", "--tags", "--exact-match", sha) or sha[:7]
 
 
-def cmd_canvas(args):
+def cmd_canvas(args, created=None):
     state = live(args.out)
     proj = project_dir(args.out)
     path = os.path.join(proj, "canvas.json")
@@ -654,7 +657,7 @@ def cmd_canvas(args):
             canvas = json.load(f)
     except FileNotFoundError:
         now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        canvas = {"v": 3, "createdOnFiles": {"v": 1, "at": now}, "title": args.title or "프로젝트 문서",
+        canvas = {"v": 3, "createdOnFiles": created or {"v": 1, "at": now}, "title": args.title or "프로젝트 문서",
                   "launch": {"view": "canvas", "page": page_id("00")}, "pages": [], "boards": {}, "order": [],
                   "notes": {}, "designSystems": []}
     boards, order = canvas.setdefault("boards", {}), canvas.setdefault("order", [])
@@ -791,6 +794,7 @@ class Scan(HTMLParser):
         self.unlinked = set()
         self.titles, self.heading = [], None
         self.json_examples, self.example = [], None
+        self.term_labels = set()
         self.diagrams = []
         self.captures, self.redirects = set(), set()
         self.tree = Node("#root", {})
@@ -876,6 +880,11 @@ class Scan(HTMLParser):
             ui = any(node.attrs.get("class") == "sb-wire" or
                      (node.attrs.get("class") == "sb-notes" and self.stack[-1].tag == "strong")
                      for node in self.stack)
+            if self.stack[-1].tag == "td" and len(self.stack[-2].kids) == 2:
+                first = self.stack[-2].kids[0]
+                if isinstance(first, Node) and any(isinstance(n, Node) and n.attrs.get("id", "").startswith("TERM-")
+                                                   for n in first.kids):
+                    self.term_labels.add(len(self.texts))
             self.texts.append((d.strip(), ui))
 
 
@@ -957,7 +966,9 @@ def board_problems(key, file, sc, raw, secrets):
     """작성 중인 문서와 최종 발행본에 동일하게 적용하는 보드 내부 검사."""
     probs = []
     scan_text = secret_scan_text(raw) if key == "05" else raw
-    if SECRET_RE.search(scan_text):
+    # HTML에서 예시 값 <...>의 시작 기호만 복원한다. 실제 키 패턴과 .env 대조는 유지한다.
+    example = re.sub(r"""([=:]\s*["']?)&lt;(?=[^<>&\n]+&gt;(?:[\s"',;<]|$))""", r"\1<", scan_text)
+    if SECRET_RE.search(example):
         probs.append(f"FAIL 시크릿 {file} 시크릿처럼 보이는 값")
     if any(v in raw for v in secrets | {escape(v) for v in secrets}) or (
             scan_text is not raw and any(v in scan_text for v in secrets)):
@@ -979,13 +990,14 @@ def board_problems(key, file, sc, raw, secrets):
             bad("화살촉", f"{name} 정의가 같은 SVG에 없다")
         if diagram["nodes"] > 12 and not (key == "07" and diagram["overview"]):
             bad("도식", "노드가 12개를 넘는다. 흐름을 나눈다")
-    for t, literal in sc.texts:
+    for index, (t, literal) in enumerate(sc.texts):
         ui = key == "04" and literal
-        if t in REF_LABELS:
+        if t in REF_LABELS and not (ui and t == "출처"):
             bad("코드위치", f"\"{t}\" 칸이나 행을 쓰지 않는다. 코드는 내용을 확인하는 근거로만 쓴다")
         if not ui and key not in ("00", "needs") and "미작성" in t:
             bad("공식문서", f"'미작성' 글자를 칸에 적지 않는다. 아직 없는 소유 문서의 항목은 이름을 <span data-unowned=\"키\">로 감싼다: {t[:60]}")
-        if not ui and key != "needs" and PROCESS_RE.search(t):
+        term = key == "01" and index in sc.term_labels and t == "확인 필요"
+        if not ui and not term and key != "needs" and PROCESS_RE.search(t):
             bad("공식문서", f"작성 과정의 사정을 적지 않는다. 값이 없으면 기록 없음, 해당 없음, 미정 중 하나로: {t[:60]}")
         if not ui and ((t in NOISE_LABELS and not (t == "수행자" and key in EXEC_DOCS))
                        or (t in ISSUE_LABELS and key not in ISSUE_DOCS)):

@@ -58,6 +58,7 @@ class _Review:
     def __init__(self, root, out):
         self.root, self.out = Path(root).resolve(), Path(out).resolve()
         self.valid, self.origins = {}, {}
+        self.reference_ids = {}
         state = ds.load(self.out) if Path(ds.state_path(self.out)).is_file() else {}
         self.version = [ds.cur_version(state), state.get("since"), state.get("since_tag")]
 
@@ -79,6 +80,14 @@ class _Review:
         tree = None if key.startswith("V") else _worktree(self.root, self.out)
         version = self.version if key in ds.VERSION_DOCS else None
         return f"# 검토 {key} {_digest(text, parents, tree, version)}"
+
+    def has_reference(self, owner, location):
+        text = self.valid[owner][1]
+        if not re.fullmatch(r"[A-Z]+-[A-Z0-9-]+", location):
+            return location in text
+        if owner not in self.reference_ids:
+            self.reference_ids[owner] = set(re.findall(r"[A-Za-z0-9_-]+", text))
+        return location in self.reference_ids[owner]
 
     def evidence(self, key, title, body, parents):
         refs, fields, omissions = [], {}, []
@@ -105,9 +114,7 @@ class _Review:
             if location.strip() in NO_EVIDENCE:
                 raise ValueError(f"{key} {title} 근거 위치 누락")
             if owner in parents:
-                target = self.valid[owner][1]
-                if location not in target or (re.fullmatch(r"[A-Z]+-[A-Z0-9-]+", location) and
-                        not re.search(r"(?<![A-Za-z0-9_-])" + re.escape(location) + r"(?![A-Za-z0-9_-])", target)):
+                if not self.has_reference(owner, location):
                     raise ValueError(f"{key} {title} 상위 문서에 근거 없음 {ref}")
                 ref = "기록:" + ref
             elif key.startswith("V") and (owner != "기록" or not re.fullmatch(r"[\w.-]+", location)):

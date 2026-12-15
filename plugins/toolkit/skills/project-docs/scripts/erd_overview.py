@@ -138,6 +138,9 @@ def overview(boards, domains=None):
         x, y, sign = ends[i, 0]
         u, v, _ = ends[i, 1]
         bend = sign * (min(64, 28 + abs(v-y)//8) if x == u else 74)
+        if x == u and positions[src][0] == 1:
+            # 가운데 열은 양옆 여백을 써서 길이가 다른 연결선의 굽힘을 분산한다.
+            bend = sign * (28 + min(70, round(abs(v-y)/18)))
         line = f"M{x} {y}C{x+bend} {y} {u+(bend if x == u else -bend)} {v} {u} {v}"
         dash = {"1:1": "7 4", "N:1": "none"}.get(rel.split()[-1], "2 4")
         parts.append(f'<path class="fk r{ids[src]} r{ids[dst]}" data-source="{escape(src)}" '
