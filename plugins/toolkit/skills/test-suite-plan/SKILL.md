@@ -5,6 +5,7 @@ description: >-
   writing or running tests. "테스트 계획 세워줘", "API와 호환성 테스트 계획만", "E2E 시나리오 뽑아줘",
   "어떤 테스트가 빠졌는지 정리해줘", "write a test plan for this repo". For planning through
   implementation and reporting use test-suite. For implementing an existing plan use test-suite-write.
+  "최대 동시 요청 수 측정 계획만 세워줘". "스테이징 성능과 운영 트래픽 측정 계획만 작성해줘".
 ---
 
 # test-suite-plan
@@ -17,11 +18,19 @@ the selected documents under `docs/tests/`.
 
 ### 1. Scope and stacks
 
+For performance or capacity requests first apply [environment selection and questions](references/environments.md).
+For production observation alone return the observation plan before the test survey.
+For mixed requests scope the survey and gates to the runnable part.
+
 Follow [references/scope.md](references/scope.md) before surveying. Inherit the caller's target,
 levels and path. After selection run the scope guide's `discover.py` once. Reuse verified stack
 metadata for writing and running. When called directly, resolve the same choices first. Read [the type criteria](references/types.md). Record version 2 and the selected
 `levels` in plan.json. For unit only, for example, use `docs/tests/unit/plan.json` with
 `"levels": ["unit"]`. Restrict tools, commands and installations to the selected levels with cases.
+
+For explicit capacity requests apply [the capacity profile](references/capacity.md) before
+choosing commands. Record the operation, isolated environment, bounds and stop criteria for
+approval. A changed workload or budget needs a fresh review.
 
 Resolve missing prerequisites before choosing tools. For a selected type with no live case,
 record `deferred` with a reason, omit its commands and tools, and revisit it on each update.

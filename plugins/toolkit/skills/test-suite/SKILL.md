@@ -7,11 +7,16 @@ description: >-
   "set up full test coverage for this repo". For a single file or function use test-generator,
   for one controller story use e2e-generator. Plan only, implementing a saved plan, and running
   existing tests belong to test-suite-plan, test-suite-write and test-suite-run respectively.
+  "최대 안정 동시 요청 수를 측정하는 부하 테스트를 만들어서 보고해줘".
 ---
 
 # test-suite
 
 ## Choose test types first
+
+Route measurement plans without execution to test-suite-plan. For performance or capacity
+apply [environment selection](../test-suite-plan/references/environments.md) first. Keep production
+observation outside the executable workflow and pass resolved access requirements to workers.
 
 Before the survey, follow [the shared selection rules](../test-suite-plan/references/scope.md).
 When types are unspecified, present the complete 01 to 13 multi-select menu and wait.
@@ -19,6 +24,9 @@ Resolve the selection with `suite.py select`. Keep all artifacts under `docs/tes
 Honor explicit choices immediately. Reuse the stack discovery from planning and the generated
 tables from reporting. Pass file paths and short summaries between workers instead of full logs. Pass the target, ordered `levels`, `<dir>/plan.json` and any
 tool or environment constraints to every worker. Never broaden the selection on retry.
+For explicit capacity requests pass the [approved profile](../test-suite-plan/references/capacity.md)
+through all stages. Require separate scope approval for the load itself. Never automatically
+repeat staging measurements or bounded load, including on a failed gate. Report the highest stable step and any open bound.
 
 ## Workflow
 
@@ -41,7 +49,7 @@ is unavailable. Run each gate from the project root with
 3. Call `test-suite-write` with approval. Retry `WRITE PARTIAL` once with the unresolved case ids.
    If the code gate still fails, report those gaps and stop. Do not send an incomplete plan to run.
 4. Call `test-suite-run` for all tests in the selection, even on an update with no changed files.
-   Retry `RUN FAIL` once for the remaining problems. Stop on any blocked stage and give the reason.
+   Retry `RUN FAIL` once excluding staging and load-stress. Stop on any blocked stage and give the reason.
 5. Report the scope, deferred types and reasons, cases run and passed, product bugs with locations, untested items and reasons,
    commands and paths of plan.md, report.html and report.md. A passing results gate means the run was classified.
    Product bugs remain failing until fixed separately.

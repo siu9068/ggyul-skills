@@ -35,6 +35,13 @@
     {"query": "이 프로젝트의 성능과 부하 테스트 계획만 세워줘. 아직 실행하지 마", "expect": "test-suite-plan", "sandbox": "python"},
     {"query": "승인된 docs/tests/api-regression/plan.json에 맞춰 테스트 코드만 작성해줘", "expect": "test-suite-write", "sandbox": "nest"},
     {"query": "기존 API와 스모크 테스트만 다시 실행해줘", "expect": "test-suite-run", "sandbox": "python"},
-    {"query": "기존 테스트 중 통합 테스트만 다시 실행하고 실패 원인을 보고서로 남겨줘", "expect": "test-suite-run", "sandbox": "python"}
+    {"query": "기존 테스트 중 통합 테스트만 다시 실행하고 실패 원인을 보고서로 남겨줘", "expect": "test-suite-run", "sandbox": "python"},
+    {"query": "이 프로젝트에 최대 안정 동시 요청 수를 측정하는 부하 테스트를 만들어서 보고해줘", "expect": "test-suite", "sandbox": "python"},
+    {"query": "전용 스테이징에서 최대 동시 요청 수 측정 계획만 세워줘. 실행은 하지 마", "expect": "test-suite-plan", "sandbox": "nest"},
+    {"query": "기존 부하 테스트로 최대 안정 동시 요청 수를 확인해줘", "expect": "test-suite-run", "sandbox": "next"},
+    {"query": "저장된 부하 테스트 결과만 다시 보고해줘. 실행하지 마", "expect": "test-suite-run", "sandbox": "python"},
+    {"query": "스테이징 성능과 운영 트래픽 측정 계획만 작성해줘. 주소나 계정은 필요하면 물어봐", "expect": "test-suite-plan", "sandbox": "nest"},
+    {"query": "운영 대시보드의 기존 트래픽으로 피크 시간대 응답 지연 측정 계획만 세워줘", "expect": "test-suite-plan", "sandbox": "python"},
+    {"query": "로컬에서만 최대 안정 동시 요청 수 측정 계획을 만들어줘", "expect": "test-suite-plan", "sandbox": "next"}
   ]
 }

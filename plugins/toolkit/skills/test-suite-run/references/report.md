@@ -6,7 +6,7 @@ same result rows as Markdown. Below the title, HTML shows only the date of the l
 valid timestamp exists. Keep analysis and rerun notes in Markdown only.
 For measured checks add `measurements` rows with `case`, `metric`,
 `value` including units, `criterion`, `environment` and `log` under the current runs directory.
-Refresh these fields on rerun. Open the generated HTML as a local file. Never edit it by hand.
+Match the case id or the full test name for run.json. Refresh these fields on rerun. Open the generated HTML as a local file. Never edit it by hand.
 
 `suite.py report` writes the tables between `<!-- suite:begin -->` and `<!-- suite:end -->` and
 leaves everything else in the file alone. You write the rest, in the language of `plan.json`'s
@@ -18,7 +18,38 @@ changed and the source of the new expectation: read it once more as a reviewer w
 row is a place where a product bug could have been explained away. Leave the two marker lines as they are: the script refuses to write when
 either is missing.
 
+## Measured cases
+
+For performance, load-stress and other cases marked `measured: true`, both report generation
+and the results gate require a measurement and a nonempty log under the selected runs/ directory.
+For request latency, use `"format":"latency"` in the measurement instead of typing `value`. Save
+JSON with matching `case` and `environment` and a `samples` array of `{"elapsedMs":10,"ok":true}`
+records after warmup. The report calculates the mean, minimum, median, p95, maximum and errors.
+For [capacity](../../test-suite-plan/references/capacity.md) use that guide's single row and
+stage log. Both value and criterion come from the evidence and approved profile. For existing
+summaries without samples keep the supplied statistics and identify gaps. Never average percentiles.
+
+For each request-based performance or load test record the largest batch actually sent
+(`maxBatch`) and the measured peak of overlapping requests (`peakInFlight`) as positive
+integer counts or null when unknown. Put them in the raw JSON for latency and capacity
+formats. For saved summary rows put them on the overall and highest tested stage rows in
+`measurements`. These rows appear in both report summaries. Include sample count, latency,
+error rate and measured RPS when available. Exclude warmup and probes. A sequential test
+has a batch size of one. Never substitute the configured ceiling, total sample count, RPS
+or highest stable step for actual peak concurrency.
+
+For archived request data with raw samples, store the derived numbers in `value` instead
+of joining metrics into a sentence. Use `count`, `errors`, `minMs`, `meanMs`, `medianMs`,
+`p95Ms` and `maxMs`. Include `durationMs` only for an observed wall-clock interval. Keep
+one row per step and one pooled row for the same workload. Supply the recorded counts for
+each row. Use short metric labels with an environment identifier and operation. Keep configured limits distinct from observed peaks. Keep legacy text values when the evidence is insufficient.
+The generator puts request volume and latency tables first, followed by bounds, supporting
+metrics and evidence. It folds long lists and omits empty sections.
+
 ## Sections you write
+
+Prefer compact tables with one fact per cell and units in the headers. Avoid repeating generated
+figures in prose. Use short notes only where a table would hide context, such as bug reproduction.
 
 Above the tables:
 
@@ -46,7 +77,7 @@ Above the tables:
 
 Below the tables:
 
-3. What was not tested and why: the excluded items and skipped cases in words, grouped by cause,
+3. What was not tested and why: the excluded items and skipped cases by scope, grouped by cause,
    with what would make each testable. Environment failures go here with what to install or start,
    and so do the cases that only record current behaviour, the failing tests no case maps to, and
    the line on what the suite does not attempt.

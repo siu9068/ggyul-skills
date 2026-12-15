@@ -5,6 +5,7 @@ description: >-
   plan, for all or selected levels. "테스트 전부 돌리고 보고서 작성해줘", "기존 단위 테스트만 돌려줘",
   "기존 API와 스모크 테스트만 다시 실행해줘", "실패한 테스트 원인 분류해줘", "run the whole test suite and report".
   Use test-suite for creating a suite from scratch and test-suite-write for implementing a plan.
+  "기존 부하 테스트로 최대 안정 동시 요청 수를 확인해줘", "저장된 부하 결과만 다시 보고해줘".
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash
 ---
 
@@ -13,7 +14,15 @@ allowed-tools: Read, Write, Edit, Glob, Grep, Bash
 Runs the tests and reports what happened. Every result in the report comes from a runner's output
 file. Nothing is reported as passing because it was written, or as failing because it looked wrong.
 
+For report-only requests use the identified saved results and step 6 only. Skip setup,
+execution, ingest, gates and stamp. Keep original results intact. If the evidence lacks a
+capacity profile or raw samples, state what is unknown without inferring a limit.
+
 ## Choose what to run
+
+For performance or capacity reuse the [environment and access answers](../test-suite-plan/references/environments.md).
+Ask only what is missing. Route production observation planning to test-suite-plan and keep
+production out of all runner commands. Do not ask local-only users for remote access.
 
 Follow [the selection rules](../test-suite-plan/references/scope.md) first. Inherit the caller's
 target, levels and path. For a standalone request with no selection or identified plan, ask once
@@ -27,7 +36,10 @@ tests exist, return `RUN BLOCKED` with the reason.
 
 1. Look at what the commands will touch. Read the test configuration and environment. The tests may
    only reach an instance you can show is disposable: an in-memory store, a container the tests
-   start, a local database named for testing. Anything else, including a localhost port you cannot
+   start, a local database named for testing. Only explicitly approved performance or capacity
+   runs may use dedicated disposable staging. Apply [capacity constraints](../test-suite-plan/references/capacity.md)
+   before any capacity run, including standalone runs. Never repeat staging or bounded load during
+   retries, triage or coverage. Anything else, including a localhost port you cannot
    account for, means stop and ask: `RUN BLOCKED: tests point at <host>`.
 2. Read the test commands and any scripts they call for anything destructive outside the project
    (`rm -rf` on absolute paths, `sudo`, piping a download into a shell, `docker system prune`).
@@ -45,13 +57,14 @@ tests exist, return `RUN BLOCKED` with the reason.
 With a matching plan, run
 `python3 <this skill>/../test-suite-plan/scripts/suite.py check --plan <dir>/plan.json --stage code`.
 If it fails, return `RUN BLOCKED` with the gate errors. Use `project.stacks[].commands` for
-stack and level pairs with live cases. Replace previous `runs`, `coverage` and `unmapped` for
+stack and level pairs with live cases. Replace previous `runs`, `measurements`, `coverage` and `unmapped` for
 this selection. Keep previous case failures for comparison during ingest.
 
 Without a matching plan, use `discover.py` from the scope guide. Verify the candidates.
 Create `<dir>/run.json` with `version: 2`, `lang`, `project` including name and stacks with
 ids, `levels`, `deferred` and empty `runs`. Run step 2 with this file. For a missing type give
-the reason in `deferred`. Use the runner's JUnit XML or cargo output. Run
+the reason in `deferred`. Use the runner's JUnit XML or cargo output. Record [measurement rows](references/report.md)
+before generating the standalone report. Run
 `python3 <this skill>/../test-suite-plan/scripts/suite.py report --plan <dir>/run.json`
 to count the raw results. Classify failures and add notes in report.md outside the markers.
 State in report.md that inventory coverage was not checked.
@@ -94,13 +107,15 @@ It keeps the `class` and `note` of a case that still fails, and removes `failure
 now passes. Failing tests that no case maps to, such as old tests the plan did not register, go
 into the report's own table: triage them too and say in the report what they are.
 For each case missing a result, find out why: the name in the plan is wrong (fix `test_name`), or the test was
-not collected (fix the test or the command and run again).
+not collected. Fix the test or command. For staging or load-stress, preserve the evidence, stop and
+request fresh approval before another run. Never reset the batch or change slots to retry.
 
 ### 4. Triage every failure
 
 Read [references/triage.md](references/triage.md). Open every failing test and the code it covers,
 decide the class yourself, and write `failure.class` and `failure.note`. A test the write stage
-called a likely product bug is still triaged here. Then act:
+called a likely product bug is still triaged here. All rerun and proof instructions below
+exclude staging and live load-stress commands. Diagnose those with offline fixtures only.
 
 - `test_bug`, and `stale` on an update: fix the test and rerun it. A fixed test is a new test:
   repeat its red proof (test-suite-write, step 4) under a new log name and replace `red` on the
@@ -119,7 +134,7 @@ product's current output is not a source. The report lists every such case, so a
 went away is never silent. The same holds when the product was fixed between two runs: `what` says
 so and `source` names the change.
 
-After fixes, rerun the affected level and ingest all current result files again. Repeat until every remaining failure is a
+After fixes, rerun eligible tests in the affected level and ingest all current result files again. Repeat until every remaining failure is a
 `product_bug` or `env`. Then read the `failure.note` of the failures that remain from an earlier
 run and the report's bug entries against the product as it is now: a value in them may be old.
 
@@ -127,14 +142,16 @@ run and the report's bug entries against the product as it is now: a value in th
 
 When the stack has a coverage tool, installed already or by the write stage, or built into the
 runner, collect coverage in the same runs when the runner can combine them, or else repeat only
-the selected tests under it once with test files left out of the measurement, and record `coverage.<stack> = {"line": 83.4, "tool":
+the selected tests excluding staging and load-stress under it once with test files left out of the measurement, and record `coverage.<stack> = {"line": 83.4, "tool":
 "pytest-cov"}`. This run is not a row in `runs`. Do not install a tool the plan did not list.
 If coverage exceeds approved limits, requires a broader run or no tool is available, write `line coverage: not measured` and the reason.
 
 ### 6. Report and gate
 
-Read [references/report.md](references/report.md). After the last ingest, generate the tables,
-then write the analysis and rerun notes only in report.md outside the markers.
+Read [references/report.md](references/report.md). For report-only use `suite.py report --plan`
+with the saved input file, then stop. If archived logs are missing, preserve the reports
+and summarize the available figures and gaps in the reply. For a new run record the
+measurement rows after the last ingest, generate the tables, then write the analysis and rerun notes only in report.md outside the markers.
 Keep the generated HTML and CSS intact. Use the commands below for planned runs:
 
 ```bash

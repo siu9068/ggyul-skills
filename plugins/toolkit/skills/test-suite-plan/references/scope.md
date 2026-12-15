@@ -32,6 +32,12 @@ If the UI only supports a single choice, accept free text with multiple numbers,
 > - 12 스모크 테스트 (smoke)
 > - 13 롤백과 복구 점검 (recovery)
 
+Use [environment selection](environments.md) for performance and capacity. An explicit latency or
+performance measurement selects 10. Keep production observation outside the test selection.
+An explicit request for maximum stable concurrency, capacity or 최대 동시 요청 수 selects 11
+with [capacity measurement](capacity.md). Choosing 11, C or all alone keeps the bounded local
+check. Preserve separate named subdirectories when the target or workload changes.
+
 Map names to the ids in parentheses. Expand explicit exclusions before passing the remaining ids.
 Clarify conflicts, unknown choices and vague priorities. For "시나리오" alone, ask whether they want
 the running product (04), acceptance criteria (06), or both. A scenario describes steps within them.

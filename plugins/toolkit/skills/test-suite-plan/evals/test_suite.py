@@ -127,6 +127,25 @@ with tempfile.TemporaryDirectory() as root:
         single["project"]["stacks"][0]["commands"] = {level: "pytest tests/" + level}
         single["runs"][0].update(level=level, command="pytest tests/" + level)
         assert suite.ingest(single, [single["runs"][0]["log"]], root)[1] == 1
+        if level in ("performance", "load-stress"):
+            broken(single, root, lambda x: None, "measurement")
+            evidence = f"docs/tests/runs/{level}.json"
+            single["measurements"] = [dict(case="TC-5", metric="latency", value="mean 2 ms",
+                                           criterion="budget 10 ms", environment="local", log=evidence)]
+            broken(single, root, lambda x: None, evidence)
+            open(os.path.join(root, evidence), "w").write('{"meanMs": 2}')
+            broken(single, root, lambda x: x["measurements"][0].update(case="TC-404"), "TC-404")
+            broken(single, root, lambda x: x["measurements"][0].pop("criterion"), "criterion")
+            if level == "load-stress":
+                profile = dict(target="local", environment="local", workload="query", steps=[1], holdMs=10,
+                               maxRps=100, maxRequests=10, maxDurationMs=1000, p95Ms=50, errorPct=0, abort="stop on error")
+                single["capacity"] = {"TC-5": profile}
+                broken(single, root, lambda x: x["capacity"]["TC-5"].pop("maxRequests"), "maxRequests", "plan")
+                broken(single, root, lambda x: None, "environment mismatch")
+                stage = dict(concurrency=1, durationMs=50, heldMs=10, samples=[dict(elapsedMs=10, ok=True)])
+                json.dump(dict(case="TC-5", environment="local", profile=profile, stages=[stage], recoveryMs=0),
+                          open(os.path.join(root, evidence), "w"))
+                single["measurements"] = [dict(case="TC-5", metric="query", environment="local", log=evidence)]
         assert not errs(single, root), (level, errs(single, root))
         assert f"| {level} | 1 | 1 |" in suite.report(single)[0]
     partial = copy.deepcopy(unit)

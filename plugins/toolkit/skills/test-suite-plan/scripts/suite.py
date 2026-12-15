@@ -22,6 +22,8 @@ from pathlib import Path
 from html import escape
 from string import Template
 
+from measurements import measurement_rows, validate_profile
+
 KINDS = ["endpoint", "screen", "command", "job", "event", "module", "rule", "state", "role", "flow", "external",
          "data", "config"]
 GROUPS = {
@@ -105,6 +107,13 @@ def scope_errors(d, standalone=False):
     errors = []
     deferred = d.get("deferred", {})
     if not isinstance(deferred, dict): return ["deferred must map selected levels to reasons"]
+    profiles = d.get("capacity", {})
+    if not isinstance(profiles, dict): return ["capacity must map load-stress cases to profiles"]
+    for key, profile in profiles.items():
+        if not any(c.get("id") == key and c.get("level") == "load-stress" for c in d.get("cases", [])):
+            errors.append(f"{key}: capacity needs a load-stress case")
+        try: validate_profile(profile)
+        except ValueError as e: errors.append(f"{key}: {e}")
     active = {c.get("level") for c in d.get("cases", []) if live(c)}
     if standalone:
         active.update(r.get("level") for r in d.get("runs", []))
@@ -272,6 +281,9 @@ def check(d, stage, root, docs=None):
             for lvl in sorted({c.get("level") for c in cases if live(c) and c.get("stack") == s.get("id")}):
                 if not (s.get("commands") or {}).get(lvl): E(f"project.stacks {s.get('id')}: no command recorded for level {lvl}")
     if stage == "results":
+        if d.get("version") == 2:
+            try: list(measurement_rows(d, root, docs or Path(root) / "docs/tests"))
+            except (ValueError, OSError) as e: E(str(e))
         for name in (("plan.md", "report.md", "report.html") if d.get("version") == 2 else ("plan.md", "report.md")):
             path = os.path.join(docs if docs is not None else os.path.join(root, "docs/tests"), name)
             if not os.path.isfile(path): E(f"{path} is missing")
@@ -421,12 +433,69 @@ def table(head, rows, none):
                      ["| " + " | ".join(map(esc, r)) + " |" for r in rows]) + "\n"
 
 
+def measurement_tables(d, t):
+    ko = d.get("lang") == "ko"
+    missing = "미기록" if ko else "Not recorded"
+    kinds = {"performance": "성능" if ko else "Performance", "load-stress": "부하 및 스트레스" if ko else "Load and stress"}
+    if not d.get("measurements"): return
+    levels = {c["id"]: kinds.get(c.get("level"), c.get("level")) for c in d.get("cases", [])}
+    volume, timings, stages, bounds, other, evidence = [], [], [], [], [], []
+    for m in d.get("measurements", []):
+        key, metric, stats = m["case"], m["metric"], m.get("value", "")
+        source = [key, m.get("criterion"), m["environment"], m["log"]]
+        if source not in evidence: evidence.append(source)
+        if key in d.get("capacity", {}) and "comparison" in m:
+            bounds.append(m["comparison"])
+            continue
+        counts = [missing if n is None else (f"{n}건" if ko else str(n))
+                  for n in (m.get("maxBatch"), m.get("peakInFlight"))]
+        label = f"{key} {metric}"
+        if not isinstance(stats, dict):
+            if "maxBatch" not in m and "peakInFlight" not in m: counts = ["", ""]
+            other.append([levels[key], label, *counts, stats])
+            continue
+        n, errors, ms = stats["count"], stats["errors"], stats.get("durationMs")
+        volume.append([levels[key], label, n, *counts, f"{ms/1000:.2f}" if ms else missing,
+                       f"{n*1000/ms:.2f}" if ms else missing, errors, f"{100*errors/n:.2f}%"])
+        timings.append([label] + [f"{stats[k]:.2f}" for k in ("minMs", "meanMs", "medianMs", "p95Ms", "maxMs")])
+        if "heldMs" in m:
+            stages.append([label, m["state"], f"{m['heldMs']:g}", f"{ms:g}", f"{stats['p95Ms']:.2f}", f"{100*errors/n:.2f}%"])
+    title = "성능 및 부하 측정 요약" if ko else "Performance and load summary"
+    if volume:
+        heads = (["유형", "측정 조건", "요청 수", "최대 동시 발송", "최대 동시 처리", "시간 (초)", "RPS", "오류 수", "오류율"] if ko
+                 else ["Type", "Operation", "Requests", "Largest batch", "Peak in-flight", "Time (s)", "RPS", "Errors", "Error rate"])
+        yield title, (heads, volume)
+        heads = (["측정 조건", "최소", "평균", "중앙값", "p95", "최대"] if ko else ["Operation", "Min", "Mean", "Median", "p95", "Max"])
+        yield "응답 시간 (ms)" if ko else "Response time (ms)", (heads, timings)
+    if bounds:
+        heads = (["케이스", "환경", "최고 안정 단계", "첫 기준 초과", "안정 최고 RPS", "복구 시간", "측정 범위"] if ko
+                 else ["Case", "Environment", "Highest stable step", "First breach", "Peak stable RPS", "Recovery", "Bounds"])
+        yield "동시 요청 한계" if ko else "Capacity bounds", (heads, bounds)
+    if stages:
+        heads = (["단계", "판정", "유지 (ms)", "전체 (ms)", "p95 (ms)", "오류율"] if ko
+                 else ["Step", "Status", "Held (ms)", "Total (ms)", "p95 (ms)", "Error rate"])
+        yield "단계별 판정" if ko else "Stage results", (heads, stages)
+    if other:
+        heads = (["유형", "측정 대상", "최대 동시 요청 수 (발송)", "실측 최대 동시 처리 수", "측정값"] if ko
+                 else ["Type", "Operation", "Largest batch", "Peak in-flight", "Observed"])
+        has_counts = any(r[2] for r in other)
+        if not has_counts:
+            heads = heads[:2] + heads[4:]
+            other = [r[:2] + r[4:] for r in other]
+        extra_title = "추가 지표" if ko else "Other measurements"
+        yield title if not volume and has_counts else extra_title, (heads, other)
+    if evidence:
+        yield "측정 기준 및 근거" if ko else "Measurement evidence", (
+            [t["case"], "기준" if ko else "Criterion", "환경" if ko else "Environment", t["log"]], evidence)
+
+
 def report_tables(d):
     t = L.get(d.get("lang"), L["en"])
     cases, inv = d.get("cases", []), d.get("inventory", [])
     levels = d.get("levels", LEGACY)
     lv = [c for c in cases if live(c)]
     status = ["통과", "실패", "환경 오류"] if d.get("lang") == "ko" else ["Pass", "Fail", "Environment"]
+    yield from measurement_tables(d, t)
     yield t["by_level"], (
         [t["level"], t["total"], *status],
         [[name] + [sum(1 for c in rows if ok(c)) for ok in (
@@ -479,16 +548,22 @@ def report_tables(d):
         yield t["stack"], ([t["file"], *labels], [[s.get("path"), s.get("language"), s.get("framework")] for s in stacks])
     yield t['runs'], ([t["command"], t["exit"], t["log"]],
                                        [[r.get("command"), r.get("exit"), r.get("log")] for r in d.get("runs", [])])
-    if d.get("measurements"):
-        labels = ["지표", "측정값", "기준", "환경"] if d.get("lang") == "ko" else ["Metric", "Observed", "Criterion", "Environment"]
-        yield labels[0], ([t["case"], *labels, t["log"]],
-                          [[m.get(k) for k in ("case", "metric", "value", "criterion", "environment", "log")] for m in d["measurements"]])
+
+
+def fold_table(title, t):
+    return title in (t["chars"], t["runs"], "측정 기준 및 근거", "Measurement evidence", "테스트별 결과", "Test results")
 
 
 def report(d):
     t = L.get(d.get("lang"), L["en"])
-    blocks = [f"## {title}\n" + table(head, rows, t["none"]) for title, (head, rows) in report_tables(d)
-              if title not in ("테스트별 결과", "Test results")]
+    blocks = []
+    for title, (head, rows) in report_tables(d):
+        if not rows or title in ("테스트별 결과", "Test results"): continue
+        body = table(head, rows, t["none"])
+        if fold_table(title, t):
+            blocks.append(f"<details>\n<summary>{title} ({len(rows)})</summary>\n\n{body}\n</details>\n")
+        else:
+            blocks.append(f"## {title}\n\n{body}")
     return BEGIN + "\n" + "\n".join(blocks) + END, t["title"]
 
 
@@ -507,14 +582,23 @@ def render_html(d):
     templates = Path(__file__).resolve().parent.parent / "templates"
     sections = []
     def row(tag, values):
-        return "<tr>" + "".join(f"<{tag}>{escape(str(v if v is not None else ''))}</{tag}>" for v in values) + "</tr>"
+        cells = []
+        for i, value in enumerate(values):
+            label = f' data-label="{escape(heads[i])}"' if tag == "td" and style in (" volume", " latency") else ""
+            cells.append(f"<{tag}{label}>{escape(str(value if value is not None else ''))}</{tag}>")
+        return "<tr>" + "".join(cells) + "</tr>"
     for title, (heads, rows) in report_tables(d):
         if not rows: continue
         if title == L[lang]["by_level"]: totals = rows[-1][1:]
+        style = ""
+        if "RPS" in heads: style = " volume"
+        elif "p95" in heads: style = " latency"
+        elif title == L[lang]["by_level"]: style = " levels"
+        elif title == L[lang]["runs"]: style = " runs"
         body = "".join(row("td", values) for values in rows)
-        table_html = (f'<div class="table-wrap"><table><thead>{row("th", heads)}</thead>'
+        table_html = (f'<div class="table-wrap{style}"><table><thead>{row("th", heads)}</thead>'
                       f'<tbody>{body}</tbody></table></div>')
-        if title in ("테스트별 결과", "Test results"):
+        if fold_table(title, L[lang]):
             sections.append(f"<section><details><summary>{title} ({len(rows)})</summary>{table_html}</details></section>")
         else:
             sections.append(f"<section><h2>{title}</h2>{table_html}</section>")
@@ -658,6 +742,10 @@ def main(argv=None):
         print(f"ingest: {n} results read, {m} cases matched, {len(left)} live cases without a result" + (": " + ", ".join(left[:20]) if left else ""))
         print(f"tests no case maps to: {d['unmapped']['count']}, failing {len(d['unmapped']['failing'])}")
         return 1 if problems else 0
+    if d.get("version") == 2:
+        try: d["measurements"] = list(measurement_rows(d, a.root, folder))
+        except (ValueError, OSError) as e:
+            print(f"FAIL {e}"); return 1
     block, title = report(d)
     out = os.path.join(os.path.dirname(path), "report.md")
     old = open(out, encoding="utf-8").read() if os.path.exists(out) else f"# {title}\n\n{BEGIN}\n{END}\n"

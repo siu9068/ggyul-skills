@@ -3,6 +3,7 @@ import argparse, json, re, shlex, subprocess, sys
 from datetime import datetime
 from pathlib import Path
 
+from measurements import validate_profile
 from suite import live, select
 
 
@@ -29,6 +30,16 @@ def main():
         parser.error("supply -- followed by the reviewed runner command")
     if path.name == "plan.json" and not any(live(c) and c["stack"] == args.stack and c["level"] == args.level for c in d["cases"]):
         parser.error("no live case for this stack and level")
+    if args.level == "load-stress" and "capacity" in d:
+        if not isinstance(d["capacity"], dict) or not d["capacity"]:
+            parser.error("capacity requires a profile per capacity case")
+        for profile in d["capacity"].values():
+            try: validate_profile(profile)
+            except ValueError as e: parser.error(str(e))
+        if any(r["stack"] == args.stack and r["level"] == args.level
+               and (r.get("slot", 1) == args.slot or r.get("command") == shlex.join(args.command[1:]))
+               for r in d.get("runs", [])):
+            parser.error("capacity run already captured, do not retry")
     runs = path.parent / "runs"
     runs.mkdir(exist_ok=True)
     if runs.is_symlink(): parser.error("runs must be a local directory")

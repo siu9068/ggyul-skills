@@ -58,6 +58,13 @@ Stacks and items are described in survey.md, scenarios in scenarios.md.
 | `result` | `pass`, `fail`, `skip`, set by `suite.py ingest` |
 | `failure` | `{"class": "product_bug" | "test_bug" | "stale" | "env" | "flaky", "note": "expected and actual", "message": "from the runner"}`. `ingest` writes `message`. The run stage writes `class` and `note` in triage. A later pass removes the whole field. `env` is the one result set by hand, for a level that could not start |
 
+## Measurements
+
+For an explicit capacity study use [capacity.md](capacity.md) for the top-level `capacity`
+map and the raw JSON. Each executed performance, load-stress or `measured: true` case needs
+evidence in `measurements`. See [report fields](../../test-suite-run/references/report.md).
+Skip cases that never started. Keep `capacity` with the plan and refresh measurements per run.
+
 ## A run
 
 Use one row and a separate output file per command. Replace the rows on each rerun.

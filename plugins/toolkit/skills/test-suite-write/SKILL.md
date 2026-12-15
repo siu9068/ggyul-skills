@@ -30,7 +30,10 @@ behaviour in the case's title, this test fails, and if nobody breaks it, the tes
 3. Apply [the selected type criteria and limits](../test-suite-plan/references/types.md)
    to every command. Skip deferred types. If prerequisites change, return to planning for
    the affected types before running them. Keep proof logs and measurements in `<dir>/runs/`.
-4. Check where the selected tests would connect. Read the test configuration and environment files. Tests
+4. For every staging measurement and all [capacity cases](../test-suite-plan/references/capacity.md),
+   keep the live command opt-in. Use only offline fixtures for all write-stage checks,
+   including trials and proofs. Verify limits, termination, recovery and sample recording.
+5. Check where the selected tests would connect. Read the test configuration and environment files. Tests
    create and delete data, so they may only reach an instance you can show is disposable: an
    in-memory store, a container the tests start, or a local database named for testing. A URL that
    points elsewhere, or a localhost port you cannot account for (it may be a tunnel to a shared
@@ -139,7 +142,8 @@ When you finish, remove only unused proof logs created in this pass.
 python3 <this skill>/../test-suite-plan/scripts/suite.py check --plan <dir>/plan.json --stage code
 ```
 
-Fix every `FAIL` line. Within the approved limits, run each recorded command once to see that it works as written and
+Fix every `FAIL` line. Check staging and capacity commands offline only. Within the approved
+limits, run each other recorded command once to see that it works as written and
 collects the tests you wrote. Skip that when this pass wrote no test and changed no command. The
 classified run and the report belong to test-suite-run.
 

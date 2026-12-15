@@ -17,11 +17,16 @@ For each selected type record a live case or a concrete reason in `deferred`.
 | accessibility | Check the relevant screen's accessible names, keyboard traversal, focus and error announcements. Record which automated checks ran and which manual checks remain. |
 | compatibility | List supported environments from project policy. Run the same contract on each available target and name untested versions, devices or browsers. |
 | performance | Measure a defined operation on fixed data after warmup. Record environment, sample count, metric, units and comparison with a documented budget or approved baseline. |
-| load-stress | On a disposable local target, use the approved workload, bounded steps and stop conditions. Record concurrency, duration, throughput, latency, errors and return to baseline. |
+| load-stress | Use bounded local checks by default. For an explicit capacity request follow [capacity.md](capacity.md) for targets, limits and evidence. Record concurrency, duration, throughput, latency, errors and return to baseline. |
 | smoke | Start a fresh build, check readiness and a minimal critical operation. Stop the instance afterwards. |
 | recovery | On a disposable copy, record initial state, apply the change and exercise the documented rollback or restore. Check data integrity, readiness and any stated recovery objective. |
 
 ## Execution limits
+
+Apply [environment selection and access questions](environments.md) for performance and
+load-stress. Production observation is a separate planning task. Only approved, isolated
+staging may host remote performance or capacity measurements. For either, verify the exact
+target, bounds, abort conditions and one-run approval before execution.
 
 Before any command, including write-stage trials, red proofs, reruns and coverage, verify isolation.
 For load-stress require an approved target, concurrency/rate cap, duration and abort criteria.
@@ -30,6 +35,11 @@ cleanup. Show these in the plan. Never touch shared environments, production or 
 If those bounds are missing, defer that type. Never infer consent from "전체". Do not repeat a
 bounded operation beyond approval for coverage or red proofs. Use a local fixture with a known
 bad outcome for the proof.
+
+For performance and load-stress keep sample counts, mean, minimum, median, p95, maximum
+and units for request latencies. Exclude warmup. Use the pooled observations for the overall mean.
+Keep different operations, environments and runs separate. Record missing statistics as unavailable.
+Mark other quantitative cases `measured: true` and preserve their actual values and units.
 
 For focused checks survey only applicable properties. A smoke check need not test every validation
 branch. Cite the expected value or criteria in plan.md. Never invent a threshold. If a target,
