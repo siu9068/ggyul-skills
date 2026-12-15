@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Atlas domain checks and layout. Use atlas.py for the Markdown pipeline."""
 import json, os, re, subprocess
+from functools import cache
 
 SECTIONS = ["purpose", "system", "process", "flows", "screens", "roles", "data", "states", "api", "pitfalls", "codemap", "runbook", "glossary", "quiz"]
 NEEDS_KEY = ["purpose", "system", "process", "flows", "screens", "roles", "data", "states", "codemap", "runbook"]
@@ -19,6 +20,12 @@ def on(d, name):
     """The section's content, or None when it is skipped or missing."""
     x = d.get(name)
     return x if isinstance(x, dict) and "skip" not in x else None
+
+
+@cache
+def line_count(path):
+    with open(path, "rb") as f:
+        return sum(1 for _ in f)
 
 
 def check_evidence(where, o, repo):
@@ -40,8 +47,7 @@ def check_evidence(where, o, repo):
             E(f"{where}: invalid line reference {e!r}")
         elif line:
             nums = [int(x) for x in line.split("-") if x.isdigit()]
-            with open(full, "rb") as f:
-                n = sum(1 for _ in f)
+            n = line_count(full)
             if not nums or min(nums) < 1 or max(nums) > n or nums != sorted(nums):
                 E(f"{where}: {path} has {n} lines, evidence says {line!r} (use path, path:12 or path:12-30)")
 
@@ -56,8 +62,10 @@ def too_long(where, text, limit, wide=False):
 
 
 def check_width(g, at, where):
-    if g.get("dir") == "TD" and any(c >= TD_LANES for _, c in at.values()):
+    vertical = g.get("dir") == "TD" or ("dir" not in g and any(r >= 6 for r, _ in at.values()))
+    if vertical and any(c >= TD_LANES for _, c in at.values()):
         E(f"{where}: too many lanes side by side, split the flow into smaller charts")
+    return vertical
 
 
 def check_chart(where, g, repo):
@@ -67,7 +75,7 @@ def check_chart(where, g, repo):
     if len(nodes) < 3: E(f"{where}: a flowchart needs 3+ nodes")
     if len(set(ids)) != len(ids): E(f"{where}: duplicate node ids")
     if g.get("dir", "LR") not in ("LR", "TD"): E(f"{where}: dir must be LR or TD")
-    if "dir" in g:  # Legacy charts specify an orientation.
+    if len(nodes) <= 20:
         check_width(g, chart_layout(g), where)
     if len(nodes) > 20: E(f"{where}: {len(nodes)} boxes; nobody follows that many. Split into a main path and an exception path chart (`parent`) instead of dropping boxes")
     elif len(nodes) > 14: W(f"{where}: {len(nodes)} boxes; split into two charts (main path and exception path) instead of dropping boxes")
@@ -248,7 +256,8 @@ def check_identifiers(d, repo):
     walk(d, "atlas")
     if not toks: return
     try:
-        files = subprocess.run(["git", "ls-files"], cwd=repo, capture_output=True, text=True, timeout=30).stdout.split("\n")
+        files = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+                               cwd=repo, capture_output=True, text=True, timeout=30).stdout.split("\0")
     except (OSError, subprocess.SubprocessError):
         files = []
     if not files or files == [""]:
@@ -256,7 +265,7 @@ def check_identifiers(d, repo):
     left = set(toks)
     for rel in files:
         full = os.path.join(repo, rel)
-        if (not rel or rel.startswith("docs/") or rel.endswith(".md") or os.path.islink(full)
+        if (not rel or rel.startswith("docs/") or rel.endswith((".md", ".pyc")) or os.path.islink(full)
                 or os.path.basename(rel).startswith(".env")): continue
         if not os.path.isfile(full) or os.path.getsize(full) > 2_000_000: continue
         try:
@@ -387,9 +396,8 @@ def place(d):
     gate = (on(d, "roles") or {}).get("gate")
     for g in ((on(d, "process") or {}).get("items") or []) + ([gate] if gate else []):
         at = chart_layout(g)
-        if "dir" not in g and any(r >= 6 for r, _ in at.values()):
+        if "dir" not in g and check_width(g, at, g.get("id", "gate")):
             g["dir"] = "TD"
-            check_width(g, at, g.get("id", "gate"))
         nodes, edges = chart_view(g)
         # [drawn id, the box it repeats, step, lane]: the drawer content stays in `nodes`, once
         g["_view"] = {"nodes": [[n.get("id"), n.get("_of", n.get("id"))] + at[n.get("id")] for n in nodes], "edges": edges}
@@ -503,6 +511,7 @@ def check_coverage(d, repo, *, strict=False):
 
 
 def validate(d, repo, *, strict=False):
+    line_count.cache_clear()
     m = d.get("meta") or {}
     for k in ("project", "oneLiner"):
         if not m.get(k):
@@ -770,7 +779,7 @@ def validate(d, repo, *, strict=False):
 
     raw = json.dumps(d, ensure_ascii=False)
     hit = SECRET.search(raw)
-    if hit: E(f"looks like a secret value: {hit.group(0)[:12]}... Write variable names only, never values")
+    if hit: E("looks like a secret value. Write variable names only, never values")
 
     g = c = 0
     stack = [d]
@@ -784,6 +793,7 @@ def validate(d, repo, *, strict=False):
     if g: E("omit inferred claims before confirmation")
     check_parens(d)
     check_identifiers(d, repo)
+    line_count.cache_clear()
     return shown, g, c
 
 

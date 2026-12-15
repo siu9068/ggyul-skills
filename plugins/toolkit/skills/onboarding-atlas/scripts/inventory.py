@@ -1,7 +1,10 @@
 """Independent, read-only discovery for Atlas Markdown. Never load an application's environment."""
+from functools import cache
+import io
 import os
 from pathlib import Path
 import re
+import tokenize
 
 import entities
 import surfaces
@@ -29,6 +32,20 @@ def sqlite(text, file, index, columns):
                                            f"{fk[1]}.{fk[2]}" if fk else "")
 
 
+def env_lines(path, text):
+    if path.suffix != ".py" or "#" not in text:
+        return text.splitlines()
+    lines = text.split("\n")
+    try:
+        for token in tokenize.generate_tokens(io.StringIO(text).readline):
+            if token.type == tokenize.COMMENT:
+                line, col = token.start
+                lines[line - 1] = lines[line - 1][:col]
+    except (tokenize.TokenError, SyntaxError):
+        pass  # Keep scanning the remaining lines of incomplete Python files.
+    return lines
+
+
 def collect(repo, declarations=None):
     index, columns = entities.inventory(repo)
     index.update(surfaces.scan(repo, declarations))
@@ -44,12 +61,14 @@ def collect(repo, declarations=None):
             text = path.read_text(encoding="utf-8", errors="replace")
             if name.endswith(".py"):
                 sqlite(text, file, index, columns)
+                if not ENV.search(text) and "process.env" not in text and "Joi.object(" not in text:
+                    continue
             else:
                 text = entities.COMMENT.sub(lambda m: "\n" * m[0].count("\n") if m[0].startswith("/") else m[0], text)
             joi = "Joi.object(" in text
             wrappers = re.findall(r"\bconst (\w+)\s*=\s*\(key:\s*string[^)]*\)[^;{]*\{[^{}]*process\.env\[key\]", text)
             constants = dict(re.findall(r"""const (\w+)\s*=\s*['"]([A-Z][A-Z0-9_]+)['"]""", text))
-            for i, row in enumerate(text.splitlines(), 1):
+            for i, row in enumerate(env_lines(path, text), 1):
                 if row.lstrip().startswith("#"):
                     continue
                 keys = ENV.findall(row)
@@ -124,11 +143,23 @@ def check(data, repo):
     for screen in data["screens"].get("items", []):
         if not screen.get("group"):
             record("screens", screen.get("path", screen["id"]), screen)
+
+    @cache
+    def evidence_lines(file):
+        path = repo / file
+        return env_lines(path, path.read_text(encoding="utf-8"))
+
+    def cited_lines(ref):
+        file, span = ref.rsplit(":", 1)
+        ends = span.split("-")
+        return evidence_lines(file)[int(ends[0]) - 1:int(ends[-1])]
+
     for env in data["runbook"].get("env", []):
         record("env", env["name"], env)
-        if env["name"] not in index["env"] and not any(
-                env["name"] in (repo / ref.split(":")[0]).read_text().splitlines()[i - 1]
-                for ref in env["evidence"] for i in span_lines(ref)):
+        if env["name"] in index["env"]:
+            continue
+        name = re.compile(r"(?<!\w)" + re.escape(env["name"]) + r"(?!\w)")
+        if not any(name.search(row) for ref in env["evidence"] for row in cited_lines(ref)):
             errors.append(f"env: missing name in evidence for {env['name']}")
     for cluster in data["data"].get("clusters", []):
         for table in cluster["tables"]:
@@ -199,8 +230,3 @@ def check(data, repo):
             errors.append("quiz: duplicate choice")
     if errors:
         raise ValueError("\n".join(errors[:20]))
-
-
-def span_lines(ref):
-    span = ref.rsplit(":", 1)[1].split("-")
-    return range(int(span[0]), int(span[-1]) + 1)

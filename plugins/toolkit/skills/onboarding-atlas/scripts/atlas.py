@@ -104,10 +104,14 @@ def main():
             result = render(text, repo)
         else:
             data, clean, omitted = parse(text)
-            for i, reason in omitted.items():
-                print(f"OMIT line {i + 1}: {reason}")
+            for i in omitted:
+                print(f"OMIT line {i + 1}")
             source = verify_sources(data, repo)
             validate(data, repo)
+            if omitted:
+                # Review exclusions without publishing their contents or changing the clean seal.
+                lines = text.splitlines()
+                data["coverage"]["_excluded_rows"] = [lines[i] for i in omitted]
             if args.action == "check":
                 result = review_text(data, source, args.out)
             else:

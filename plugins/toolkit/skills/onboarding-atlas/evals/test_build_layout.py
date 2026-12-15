@@ -114,6 +114,12 @@ assert any("end box has no way out" in e for e in chart_errors(endout))
 WIDE = {"dir": "TD", "nodes": [node("s", "start")] + [node(f"x{i}", "end") for i in range(7)],
         "edges": [edge("s", f"x{i}", f"경우{i}") for i in range(7)]}
 assert any("lanes side by side" in e for e in chart_errors(WIDE))
+# Markdown의 자동 세로 배치도 검토표를 만들기 전에 같은 폭을 검사한다.
+auto = {"nodes": [node(str(i)) for i in range(5)] + WIDE["nodes"],
+        "edges": [edge(str(i), str(i+1)) for i in range(4)] + [edge("4", "s")] + WIDE["edges"]}
+assert any("lanes side by side" in e for e in chart_errors(auto))
+assert "dir" not in auto and "_view" not in auto
+assert not chart_errors({"nodes": WIDE["nodes"], "edges": WIDE["edges"]})
 # 상자 21개면 실패, 15개면 경고만
 LONG = {"nodes": [node(f"n{i}") for i in range(21)], "edges": [edge(f"n{i}", f"n{i+1}") for i in range(20)]}
 assert any("21 boxes" in e for e in chart_errors(LONG))

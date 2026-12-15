@@ -64,7 +64,7 @@ UTF-8 Markdown 파일 하나에 아래 제목, 단일 행 목록, 표만 쓴다.
 
 `process.items`마다 실행을 시작하는 `entry`에 kind, at과 근거를 쓴다. kind는 http, cli, job, queue, event, internal 중 하나다. cli는 at에 screens의 명령을 그대로 쓴다. http는 at에 API 표의 메서드와 경로를 쓰고 items의 `via`에 앞서 실행하는 차트 ID 목록을 적는다. 아무것도 없으면 빈 목록이다. 권한 검사는 gate를 쓴다. 각 `exits` 표에 result, where, 근거를 적는다. 모든 결과는 해당 차트 또는 via의 종료 문구에 있어야 한다.
 
-`nodes` 표에는 id, label과 kind의 start, step, decision, end를 쓴다. 선택적으로 actor, desc, see를 쓴다. `edges` 표에는 from, to, label을 쓴다. 판단 문구는 질문으로 쓰고 모든 분기에는 답을 붙인다. 실패는 오류가 발생한 지점에서 갈라진다. `roles.gate`도 같은 상자와 연결선을 쓴다. 이어지는 차트는 parent, 내부 공통 처리는 uses 목록, 상자별 세부 차트는 see로 연결한다.
+`nodes` 표에는 id, label과 kind의 start, step, decision, end를 쓴다. 선택적으로 actor, desc, see를 쓴다. `edges` 표에는 from, to, label을 쓴다. 판단 문구는 질문으로 쓰고 모든 분기에는 답을 붙인다. 실패는 오류가 발생한 지점에서 갈라진다. 차트당 상자는 최대 20개다. 자동 세로 배치에서 가로 6칸을 넘으면 예외 흐름을 별도 차트로 나눈다. `roles.gate`도 같은 상자와 연결선을 쓴다. 이어지는 차트는 parent, 내부 공통 처리는 uses 목록, 상자별 세부 차트는 see로 연결한다.
 
 선택 사항인 `# extra`를 유형별로 반복한다. id, title, evidence를 쓰고 다음 중 하나를 붙인다.
 

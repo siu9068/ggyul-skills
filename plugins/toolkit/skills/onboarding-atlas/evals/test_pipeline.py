@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from fixtures import LEDGER
 
@@ -54,6 +55,11 @@ class Pipeline(unittest.TestCase):
         self.draft.write_text(bad)
         self.mock_review()
         self.assertFalse(self.page.exists())
+        self.draft.write_text(bad.replace("no source", "unsupported"))
+        self.assertIn("coverage", self.cli("confirm", fails=True))
+        self.assertIn("REVIEW coverage\n", self.cli("check"))
+        self.draft.write_text(bad)
+        self.mock_review()
         self.assertIn("OMIT", self.cli("confirm"))
         self.assertFalse(self.page.exists())
         self.cli("render")
@@ -97,6 +103,9 @@ class Pipeline(unittest.TestCase):
     def test_review_cannot_skip_a_block_or_a_section(self):
         self.mock_review()
         text = self.review.read_text()
+        self.assertIn("REVIEW none\n", self.cli("check"))
+        self.review.write_text(text.replace("| pass |", "| block |", 1))
+        self.assertIn("REVIEW meta\n", self.cli("check"))
         for invalid in (text.replace("| pass |", "| block |", 1),
                         text.replace("| simulated |", "| |", 1),
                         text + text.splitlines()[-1] + "\n",
@@ -174,6 +183,60 @@ class Pipeline(unittest.TestCase):
         pending = {line.split("|")[1].strip() for line in self.review.read_text().splitlines() if "pending" in line}
         self.assertTrue({"coverage", "data", "states"}.issubset(pending))
         self.assertNotIn("roles", pending)
+
+    def test_gate_links_to_process(self):
+        from review import review_rows
+        data = {"roles": {"gate": {"nodes": [{"see": "match"}]}}, "process": {"items": [{"id": "match"}]},
+                "screens": {"items": []}, "api": {"skip": "none"}, "takeaways": [], "quiz": {}}
+        source = {name: {} for name in data}
+        old = dict(review_rows(data, source))
+        data["process"]["items"][0]["title"] = "changed"
+        self.assertNotEqual(old["roles"], dict(review_rows(data, source))["roles"])
+
+    def test_generated_survey_is_not_evidence(self):
+        target = self.repo / "inventory.md"
+        subprocess.run([sys.executable, "-B", SCRIPT, "survey", "--repo", self.repo, "--out", target],
+                       capture_output=True, check=True)
+        self.draft.write_text(EXAMPLE.replace("pyproject.toml:1-8", "inventory.md:1", 1))
+        self.assertIn("generated Atlas", self.cli("check", fails=True))
+
+    def test_staging_and_bytecode_are_not_source_changes(self):
+        from review import source_id
+        subprocess.run(["git", "init", "-q", self.repo], check=True)
+        before = source_id({}, self.repo)
+        subprocess.run(["git", "add", "."], cwd=self.repo, check=True)
+        self.assertEqual(before, source_id({}, self.repo))
+        cache = self.repo / "ledger/__pycache__"
+        cache.mkdir()
+        (cache / "db.pyc").write_bytes(b"cache")
+        self.assertEqual(before, source_id({}, self.repo))
+        (self.repo / "ledger/db.py").write_text("changed")
+        changed = source_id({}, self.repo)
+        self.assertNotEqual(before, changed)
+        subprocess.run(["git", "add", "ledger/db.py"], cwd=self.repo, check=True)
+        self.assertEqual(changed, source_id({}, self.repo))
+
+    def test_evidence_count_once_per_validation(self):
+        import build
+        from markdown_data import parse
+        data = parse(EXAMPLE)[0]
+        with patch("build.open", wraps=open) as read:
+            build.validate(data, str(self.repo), strict=True)
+            files = [c.args[0] for c in read.call_args_list if c.args[1:] == ("rb",)]
+            self.assertEqual(len(files), len(set(files)))
+        (self.repo / "ledger/db.py").write_text("short\n")
+        build.errors.clear()
+        build.validate(data, str(self.repo), strict=True)
+        self.assertTrue(any("db.py has 1 lines" in e for e in build.errors))
+
+    def test_identifier_in_new_code(self):
+        import build
+        subprocess.run(["git", "init", "-q", self.repo], check=True)
+        subprocess.run(["git", "add", "ledger/db.py"], cwd=self.repo, check=True)
+        (self.repo / "새 파일.py").write_text("new_function = True")
+        build.warns.clear()
+        build.check_identifiers({"label": "`new_function`"}, str(self.repo))
+        self.assertFalse(build.warns)
 
     def test_survey_and_ignored_source(self):
         subprocess.run(["git", "init", "-q", self.repo], check=True)

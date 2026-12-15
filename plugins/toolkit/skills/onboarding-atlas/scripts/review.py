@@ -44,7 +44,8 @@ def verify_sources(data, repo):
                     raise ValueError(f"{at}: invalid evidence {ref!r}, need repo file:line[-line]")
                 if file not in cited:
                     raw = path.read_bytes()
-                    if raw.startswith((SEAL.encode(), REVIEW.encode())) or b'id="atlas-data" type="application/json"' in raw:
+                    if (raw.startswith((SEAL.encode(), REVIEW.encode(), b"# Atlas survey\n", b"# Atlas survey\r\n"))
+                            or b'id="atlas-data" type="application/json"' in raw):
                         raise ValueError(f"{at}: generated Atlas is not source evidence")
                     cited[file] = (hashlib.sha256(raw).hexdigest(), raw.splitlines())
                 dependencies[file] = cited[file][0]
@@ -77,6 +78,7 @@ def source_id(d, repo):
             info, path = entry.split("\t", 1)
             entries[path] = info
         changed = files("--modified", "--others", "--exclude-standard")
+        git_hash = subprocess.check_output(["git", "rev-parse", "--show-object-format"], cwd=repo, text=True).strip()
         # Static discovery also sees ignored code in source directories.
         from entities import SKIP
         known = set(entries) | set(changed)
@@ -90,6 +92,7 @@ def source_id(d, repo):
                     if name not in known:
                         changed.append(name)
     except (FileNotFoundError, subprocess.CalledProcessError):
+        git_hash = None
         entries, changed = {}, []
         for root, dirs, names in os.walk(repo):
             dirs[:] = [n for n in dirs if n not in (".git", "node_modules", ".venv", "__pycache__")]
@@ -104,20 +107,29 @@ def source_id(d, repo):
     for name in set(changed) | {p for p in entries if p.endswith(".html")}:
         if not include(name):
             continue
+        if name not in entries and "__pycache__" in Path(name).parts and name.endswith(".pyc"):
+            continue
         path = Path(repo) / name
         entries.pop(name, None)
         if path.is_symlink():
             entries[name] = "link " + os.readlink(path)
         elif path.is_file():
-            h = hashlib.sha256()
+            # Match the index representation so staging the same bytes keeps the review.
+            # HTML is always read, even when clean. Keep its existing SHA256.
+            blob = git_hash and not name.endswith(".html")
+            h = hashlib.new(git_hash if blob else "sha256")
             with path.open("rb") as f:
+                stat = os.fstat(f.fileno())
+                if blob:
+                    h.update(f"blob {stat.st_size}\0".encode())
                 first = f.read(65536)
                 if name.endswith(".html") and b'<script id="atlas-data" type="application/json">{' in first:
                     continue
                 h.update(first)
                 for chunk in iter(lambda: f.read(1048576), b""):
                     h.update(chunk)
-            entries[name] = h.hexdigest()
+            mode = "100755" if stat.st_mode & 0o100 else "100644"
+            entries[name] = f"{mode} {h.hexdigest()} 0" if blob else h.hexdigest()
     return hashlib.sha256(json.dumps([d.get("meta", {}).get("commit"), entries], sort_keys=True).encode()).hexdigest()
 
 
@@ -125,6 +137,8 @@ def review_rows(data, source):
     # Include dependencies transitively, even when the current section text is unchanged.
     links = {"flows": {"system", "roles", "process"}, "process": {"api", "roles", "screens"},
              "screens": {"roles"}, "api": {"roles"}, "states": {"data"}}
+    if any(node.get("see") for node in data["roles"].get("gate", {}).get("nodes", [])):
+        links["roles"] = {"process"}
     for section, rows in (("takeaways", data["takeaways"]), ("quiz", data["quiz"].get("items", []))):
         links[section] = {row["section"] if row["section"] in data else "extra"
                           for row in rows if row.get("section")}
@@ -157,10 +171,14 @@ def read_review(path):
 def review_text(data, source, path):
     old = read_review(path) if path.exists() else {}
     rows = [REVIEW, "", HEADER, "|---|---|---|---|---|"]
+    pending = []
     for name, digest in review_rows(data, source):
         entry = old.get(name)
         fields = entry if entry and entry[0] == digest else (digest, "pending", "", "")
+        if fields[1] != "pass" or not all(fields[2:]):
+            pending.append(name)
         rows.append("| " + " | ".join(s.replace("|", r"\|") for s in (name, *fields)) + " |")
+    print("REVIEW", ", ".join(pending) or "none")
     return "\n".join(rows) + "\n"
 
 
