@@ -39,6 +39,10 @@ UTF-8 Markdown 파일 하나에 아래 제목, 단일 행 목록, 표만 쓴다.
 - 각 조사 항목은 본문이나 `## omitted` 표에 한 번만 있어야 한다. 제외 표의 열은 `kind`, `what`, `why`다. 확인한 식별자와 이유만 남긴다. 공통 처리는 같은 ID의 업무 흐름 또는 추가 섹션에 설명한다. 수집된 열과 환경변수는 본문에 넣거나 `omitted`에 각각 `columns`와 `table.column`, `env`와 변수명으로 남긴다. 이 두 종류는 found에 반복하지 않는다. 테이블 전체를 제외했다면 열은 따로 적지 않는다.
 - `# takeaways`에는 `title`, `body`, 선택 사항인 `section`을 3~7행으로 쓴다. 연결 대상은 실제 표시되는 섹션이나 추가 섹션 ID다.
 
+## 수동 보강
+
+일부 선언만 수집됐으면 오타와 등록 여부부터 확인한다. 빠진 API, 화면, CLI, 테이블, 열은 해당 행의 `manual`에 수집 누락 사유를 쓴다. `evidence`에는 등록 위치와 이름을 결정한 코드를 함께 인용한다. 예를 들어 `@app.command(name=DOCTOR)`와 `DOCTOR = "doctor"`를 모두 인용한다. 인용문에 경로 구성 요소와 HTTP 메서드, CLI의 마지막 명령어 또는 테이블과 열 이름이 있어야 한다. 열은 테이블의 사유와 근거를 상속할 수 있다.
+
 ## 고정 섹션
 
 아래 14개는 모두 필요하다. 해당 사항이 없으면 `skip`으로 대체한다. 표에서 별표가 붙은 섹션은 `key`가 필요하다. 각 행에 공통으로 필요한 `evidence`는 생략해 표기했다.
@@ -60,9 +64,17 @@ UTF-8 Markdown 파일 하나에 아래 제목, 단일 행 목록, 표만 쓴다.
 | glossary | `items` 표에 term, meaning, 선택적으로 aka, where |
 | quiz | `items` 표에 q, choices 목록, 0부터 시작하는 정답 번호 answer, why, 선택적으로 section. 조건에 따라 정답이 하나인지 확인한다 |
 
+## 처음 읽는 사람이 따라갈 흐름
+
+`purpose.problem`은 누가 어떤 문제를 겪고 이 프로젝트로 무엇을 할 수 있는지 짧게 쓴다. 참여자가 확인되면 `users`에 역할별 목표를 한 문장씩 적는다. 프로젝트와 각 참여자를 잇는 관계도로 표시된다. 대표 사례를 추적할 수 있으면 `story`에 한 건의 시작부터 결과까지 시간순으로 쓴다. 각 단계는 `who`에 주체, `does`에 행동 하나, `result`에 달라진 상태나 사용자가 확인한 결과를 적는다. 한 사람이 반복하는 작업도 같은 방식으로 쓴다. 예외 분기는 `process`에 둔다.
+
+`flows`는 가능하면 `story`에서 다룬 사례로 시작한다. `steps` 한 행이 시퀀스와 표에서 같은 번호를 쓴다. `label`은 동작을 짧게 쓰고 `detail`에는 무엇을 읽거나 바꾸고 어떤 결과를 돌려주는지 적는다. 화면 경로, API 메서드와 경로, 명령은 해당 단계에서 확인한 것만 인라인 코드로 넣는다. 예를 들어 ‘추가한 거래 0건’의 설명은 ‘기존 거래와 지문이 같아 새 행을 넣지 않습니다’로 쓴다. `evidence`의 첫 파일명이 표에 보이므로 동작을 결정하는 코드를 먼저 인용한다.
+
 ## 업무 흐름과 추가 섹션
 
-`process.items`마다 실행을 시작하는 `entry`에 kind, at과 근거를 쓴다. kind는 http, cli, job, queue, event, internal 중 하나다. cli는 at에 screens의 명령을 그대로 쓴다. http는 at에 API 표의 메서드와 경로를 쓰고 items의 `via`에 앞서 실행하는 차트 ID 목록을 적는다. 아무것도 없으면 빈 목록이다. 권한 검사는 gate를 쓴다. 각 `exits` 표에 result, where, 근거를 적는다. 모든 결과는 해당 차트 또는 via의 종료 문구에 있어야 한다.
+`process.items`마다 실행을 시작하는 `entry`에 kind, at과 근거를 쓴다. kind는 http, cli, job, queue, event, internal 중 하나다. cli는 at에 screens의 명령을 그대로 쓴다. http는 at에 API 표의 메서드와 경로를 쓴다. GET, POST, PUT, DELETE, PATCH, HEAD, OPTIONS를 지원하며 `@All`은 ALL로 쓴다. 앞서 실행하는 차트 ID를 items의 `via` 목록에 적는다. 권한 검사는 gate를 쓰고 선행 차트가 없으면 빈 목록을 쓴다.
+
+각 `exits` 행에 result, where, 근거를 적는다. result 문구는 현재 차트의 종료점이나 `via`로 연결한 선행 차트의 거절 종료점에 넣는다. 후자는 선행 차트의 `nodes` 표에 `tone` 열을 추가하고 해당 행에 `kind=end`, `tone=no`를 쓴다.
 
 `nodes` 표에는 id, label과 kind의 start, step, decision, end를 쓴다. 선택적으로 actor, desc, see를 쓴다. `edges` 표에는 from, to, label을 쓴다. 판단 문구는 질문으로 쓰고 모든 분기에는 답을 붙인다. 실패는 오류가 발생한 지점에서 갈라진다. 차트당 상자는 최대 20개다. 자동 세로 배치에서 가로 6칸을 넘으면 예외 흐름을 별도 차트로 나눈다. `roles.gate`도 같은 상자와 연결선을 쓴다. 이어지는 차트는 parent, 내부 공통 처리는 uses 목록, 상자별 세부 차트는 see로 연결한다.
 

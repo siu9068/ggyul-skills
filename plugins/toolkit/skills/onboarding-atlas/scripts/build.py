@@ -2,6 +2,7 @@
 """Atlas domain checks and layout. Use atlas.py for the Markdown pipeline."""
 import json, os, re, subprocess
 from functools import cache
+from surfaces import METHODS
 
 SECTIONS = ["purpose", "system", "process", "flows", "screens", "roles", "data", "states", "api", "pitfalls", "codemap", "runbook", "glossary", "quiz"]
 NEEDS_KEY = ["purpose", "system", "process", "flows", "screens", "roles", "data", "states", "codemap", "runbook"]
@@ -114,7 +115,6 @@ def check_chart(where, g, repo):
 
 
 ENTRY_KINDS = ("http", "job", "queue", "event", "cli", "internal")
-METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")
 
 
 def ends(g, tone=None):
@@ -133,27 +133,35 @@ def check_trace(w, f, items, gate, repo):
         check_evidence(f"{w} entry", ent, repo)
         if ent["kind"] == "http":
             method = str(ent["at"]).split()[0].upper()
-            if method not in METHODS: E(f"{w} entry.at: start with the HTTP method, such as \"PATCH /cases/:id\"")
+            if method not in METHODS: E(f"{w} entry.at: unsupported method {method!r}. Expected one of {', '.join(METHODS)} followed by the path")
             if "via" not in f:
                 E(f"{w}: an http chart needs `via`: the charts its request passes before the first box, \"gate\" for roles.gate and mechanism ids such as \"validation\". Write [] only when none run, such as a public route with no body")
             evs = ent.get("evidence") or []
-            if evs and not any(route_shown(repo, str(e), method) for e in evs):
+            if method in METHODS and evs and not any(route_shown(repo, str(e), method) for e in evs):
                 E(f"{w} entry evidence {evs!r}: no {method} route within 3 lines of any of them. Cite the route decorator or registration, so the trace starts there and not at the service")
-    ids = {i.get("id") for i in items}
+    charts = {i.get("id"): i for i in items}
+    charts["gate"] = gate
+    via = {}
     for v in f.get("via") or []:
-        if v == f.get("id") or (v != "gate" and v not in ids) or (v == "gate" and not gate):
+        if v == f.get("id") or not charts.get(v):
             E(f"{w} via {v!r}: not a process id or \"gate\" (with roles.gate present)")
+        else:
+            via[v] = charts[v]
     exits = f.get("exits")
     if not isinstance(exits, list) or not exits:
         E(f"{w}: `exits` is required: every result the traced path can end in, layers before the first box included, each {{result, where, evidence}}")
         return
-    drawn = ends(f) + [lab for v in f.get("via") or [] for g in ([gate] if v == "gate" else [i for i in items if i.get("id") == v]) if g for lab in ends(g, "no")]
+    drawn = ends(f) + [lab for g in via.values() for lab in ends(g, "no")]
     for i, x in enumerate(exits):
         r = str(x.get("result") or "").strip()
         if not r or not x.get("where"): E(f"{w} exits[{i}]: result and where are required"); continue
         check_evidence(f"{w} exits[{i}] {r!r}", x, repo)
         if not any(r in lab for lab in drawn):
-            E(f"{w}: exit {r!r} ({x.get('where')}) is not drawn. Add an end box whose label contains {r!r}, or list the chart it belongs to in `via`")
+            linked = next((v for v, g in via.items() if any(r in lab for lab in ends(g))), None)
+            if linked:
+                E(f"{w}: exit {r!r} matches an end in via {linked!r}. Set tone=no on that end if it rejects the request, or draw the result locally")
+            else:
+                E(f"{w}: exit {r!r} ({x.get('where')}) is not drawn. Add an end whose label contains {r!r} here, or a tone=no end in a chart listed in `via`")
     listed = [str(x.get("result") or "") for x in exits]
     for lab in ends(f):
         if not any(r and r in lab for r in listed):
@@ -234,7 +242,7 @@ def route_shown(repo, e, method):
         return True  # check_evidence reports the missing file
     if not nums: return True  # a whole file is allowed; check_evidence decides whether it exists
     lo, hi = max(0, nums[0] - 4), min(len(lines), nums[-1] + 3)
-    return re.search(rf"\b{method}\b", "\n".join(lines[lo:hi]), re.I) is not None
+    return re.search(rf"\b{method}\b|@{method}Mapping\b", "\n".join(lines[lo:hi]), re.I) is not None
 
 
 def check_identifiers(d, repo):
@@ -629,7 +637,7 @@ def validate(d, repo, *, strict=False):
                 reached |= {s.get("from"), s.get("to")}
                 for side in ("from", "to"):
                     if s.get(side) not in node_ids | role_ids: E(f"{w} step {i + 1}: unknown participant {s.get(side)!r} (a system node id or a roles id)")
-                if re.match(r"(GET|POST|PUT|PATCH|DELETE)\b", s.get("label") or ""): W(f"{w} step {i + 1}: label {s.get('label')!r} is an HTTP call. Name what happens in plain words and put the method and path in `detail`")
+                if re.match(rf"({'|'.join(METHODS)})\b", s.get("label") or ""): W(f"{w} step {i + 1}: label {s.get('label')!r} is an HTTP call. Name what happens in plain words and put the method and path in `detail`")
                 if not s.get("detail"): E(f"{w} step {i + 1}: detail is required")
                 too_long(f"{w} step {i + 1} label", s.get("label"), 34, wide=True)
                 check_evidence(f"{w} step {i + 1}", s, repo)

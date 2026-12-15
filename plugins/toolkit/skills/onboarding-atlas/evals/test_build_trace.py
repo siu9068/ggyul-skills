@@ -30,6 +30,10 @@ assert trace_errors(lambda d: borrow(d).pop("entry"))
 assert trace_errors(lambda d: borrow(d).pop("via"))
 # via: [] 는 "앞 단계 없음"을 명시한 것이라 통과하지만, 그러면 401·403이 그려진 곳이 없어 실패
 assert any("'401'" in e for e in trace_errors(lambda d: borrow(d).update(via=[])))
+# 이미 연결한 차트의 실패 종료점을 찾으면 필요한 열과 값을 알려 준다.
+for tone in (None, "ok"):
+    errors = trace_errors(lambda d: next(n for n in d["roles"]["gate"]["nodes"] if n["id"] == "e401").update(tone=tone))
+    assert any("401" in e and "gate" in e and "tone=no" in e for e in errors), errors
 # exits 없음
 assert trace_errors(lambda d: borrow(d).pop("exits"))
 # 추적에서 찾은 422가 차트에 없으면 실패
@@ -39,6 +43,8 @@ assert any("'422'" in e for e in trace_errors(
 assert trace_errors(lambda d: borrow(d).update(via=["gate", "nope"]))
 # http인데 메서드로 시작하지 않는 at
 assert trace_errors(lambda d: borrow(d)["entry"].update(at="/loans"))
+assert any("TRACE" in e and "OPTIONS" in e for e in trace_errors(
+    lambda d: borrow(d)["entry"].update(at="TRACE /loans")))
 
 # entry 근거가 라우트가 아니라 서비스 줄을 가리키면 실패
 with tempfile.TemporaryDirectory() as repo:
@@ -56,6 +62,12 @@ with tempfile.TemporaryDirectory() as repo:
 
     assert route_errs("src/c.ts:3") == []
     assert route_errs("src/s.ts:2")
+    for method, decorator in (("HEAD", "Head"), ("OPTIONS", "Options"), ("ALL", "All"), ("GET", "GetMapping")):
+        with open(os.path.join(repo, "src", "route.ts"), "w") as f:
+            f.write(f"@{decorator}('/loans')\n")
+        assert not trace_errors(lambda d: borrow(d)["entry"].update(
+            at=method + " /loans", evidence=["src/route.ts:1"]), repo), method
+        assert route_errs("src/route.ts:1")  # POST 근거로는 사용할 수 없다.
 
 # 레포에 없는 백틱 식별자는 경고
 with tempfile.TemporaryDirectory() as repo:

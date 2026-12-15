@@ -175,6 +175,23 @@ if os.environ.get("ATLAS_SPACE"):
                          re.findall(r'class="fc[^"]*"[^>]*style="grid-row: ?(\d+); ?grid-column: ?(\d+);?"[^>]*><b>([^<]*)</b>', dom))
             assert got == want, (tab, got, want)
         assert len(placed["process"]["items"][1]["_view"]["nodes"]) == 8  # e5 상자가 화면에 셋
+        # 깊은 예외 경로에서도 첫 흐름과 공통 처리 사이를 오갈 수 있다.
+        nested = copy.deepcopy(BASE)
+        charts = nested["process"]["items"]
+        root, shared = charts
+        nested["coverage"]["found"]["mechanisms"] = [shared["id"]]
+        parent = root["id"]
+        for i in range(10):
+            charts.append(dict(copy.deepcopy(fixed), id=f"branch{i}", title=f"예외 {i}", parent=parent))
+            parent = charts[-1]["id"]
+        charts[-1]["uses"] = [shared["id"]]
+        open(p, "w", encoding="utf-8").write(page(nested)[0])
+        dom = rendered_dom("file://" + p + f"?only=process&tab={len(charts)-1}")
+        assert f'aria-pressed="true">{root["title"]}</button>' in dom
+        assert dom.count('class="tab tab-s"') == 13  # 본 흐름과 예외 10개, 권한 검사와 공통 처리
+        assert 'aria-pressed="true">예외 9</button>' in dom
+        dom = rendered_dom("file://" + p + "?only=process&tab=1")
+        assert f'class="tab tab-s" type="button">{root["title"]}</button>' in dom
         # 내용을 펼치기 전에 추정 표시를 보며, 누락된 접근 권한은 미확인으로 읽는다.
         d = copy.deepcopy(BASE)
         d["unknowns"] = []
@@ -195,6 +212,24 @@ if os.environ.get("ATLAS_SPACE"):
         assert re.findall(r'<tr class="grp"><td colspan="4">([^<]+)', section("api")) == ["books", "loans"]
         assert ">미확인</span>" in section("screens")
         assert 'aria-label="미확인"' in section("roles")
+        purpose = section("purpose")
+        assert d["meta"]["project"] in purpose and purpose.count('class="panel user') == len(d["purpose"]["users"])
+        assert re.findall(r'<li class="sp[^>]*>.*?<b>([^<]+?)\s*</b>', purpose) == [s["who"] for s in d["purpose"]["story"]]
+        tables = re.findall(r'<table class="flow-steps">.*?<tbody>(.*?)</tbody>', section("flows"))
+        assert len(tables) == len(d["flows"]["items"])
+        names = {p["id"]: p["label"] for p in d["roles"]["roles"] + d["system"]["nodes"]}
+        for body, flow in zip(tables, d["flows"]["items"]):
+            rows = re.findall(r'<tr>(.*?)</tr>', body)
+            assert len(rows) == len(flow["steps"])
+            for i, (row, step) in enumerate(zip(rows, flow["steps"]), 1):
+                assert f'{i}. {step["label"]}' in row
+                assert re.findall(r'<td data-label="[^"]+">([^<]+)</td>', row) == [names[step[k]] for k in ("from", "to")]
+                assert step["detail"].replace("`", "").replace("**", "") in re.sub(r"<[^>]+>", "", row)
+                assert ('b-guess' in row) == bool(step.get("inferred"))
+                if step.get("evidence"):
+                    assert '<details class="evd"><summary>' in row
+                for path in step.get("evidence", []):
+                    assert path in row.replace("<wbr>", "")
         assert re.search(r'class="arr [^"]*guess reply"[^>]*><span>[^<]*<[^>]*b-guess[^>]*>추정', section("flows"))
         assert re.search(r'class="fc decision is-guess"[^>]*><b>[^<]*</b><span class="b b-guess">추정', section("process"))
         assert 'class="edge guess' in section("states") and '추정' in section("states").split("</svg>", 1)[0]

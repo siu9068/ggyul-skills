@@ -49,7 +49,7 @@ def render(text, repo):
     if not marker.startswith(SEAL):
         raise ValueError("render requires confirmed Markdown")
     data, clean, omitted = parse(body)
-    source = verify_sources(data, repo)
+    source, _ = verify_sources(data, repo)
     if omitted or clean != body or marker != seal(source, body):
         raise ValueError("Markdown or source changed since confirmation")
     build.errors.clear()
@@ -106,16 +106,16 @@ def main():
             data, clean, omitted = parse(text)
             for i in omitted:
                 print(f"OMIT line {i + 1}")
-            source = verify_sources(data, repo)
+            source, inputs = verify_sources(data, repo)
             validate(data, repo)
             if omitted:
                 # Review exclusions without publishing their contents or changing the clean seal.
                 lines = text.splitlines()
                 data["coverage"]["_excluded_rows"] = [lines[i] for i in omitted]
             if args.action == "check":
-                result = review_text(data, source, args.out)
+                result = review_text(data, inputs, args.out)
             else:
-                result = confirm(data, source, args.review, clean)
+                result = confirm(data, source, inputs, args.review, clean)
         write(args.out, result)
         print(f"{args.action}: {args.out} ({len(result.encode())} bytes)")
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as ex:

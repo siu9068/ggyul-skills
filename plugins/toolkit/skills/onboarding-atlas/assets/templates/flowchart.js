@@ -16,20 +16,21 @@ function chart(g,sub,open){
 /* 업무 플로우: 맨 위 탭은 독립된 흐름과 공통 메커니즘만. 흐름을 고르면 그 흐름에 딸린 차트(예외 경로, 먼저 거치는 단계, 안에서 쓰는 단계)가
    아래 줄에 모이고, 고른 차트는 같은 자리에서 바뀐다. 메커니즘 차트는 자기를 쓰는 흐름을 보여 준다. */
 function secProcess(d){
-  var items=d.items,ids=items.map(function(x){return x.id;}),mech=((D.coverage||{}).found||{}).mechanisms||[];
+  var items=d.items,byId=new Map(items.map(function(x){return [x.id,x];})),mech=((D.coverage||{}).found||{}).mechanisms||[];
   var gate=hasRoles&&D.roles.gate?D.roles.gate:null,view=h('div'),root,cur;
-  function get(id){var j=ids.indexOf(id);return j>=0?items[j]:(id==='gate'?gate:null);}
+  function get(id){return byId.get(id)||(id==='gate'?gate:null);}
   function name(id){var g=get(id);return g?(id==='gate'?T.gate:g.title):null;}
-  function top(id){var g=get(id),k=0;while(g&&g.parent&&get(g.parent)&&k++<9){id=g.parent;g=get(id);}return id;}
-  function kids(id){return items.filter(function(x){return x.parent===id;}).map(function(x){return x.id;});}
+  function top(id){var g=get(id),k=0;while(g&&g.parent&&get(g.parent)&&k++<items.length){id=g.parent;g=get(id);}return id;}
+  var branches=new Map();
+  items.forEach(function(x){var r=top(x.id);if(!branches.has(r))branches.set(r,[r]);if(x.id!==r)branches.get(r).push(x.id);});
   function sees(g){return (g.nodes||[]).map(function(n){return n.see;}).filter(function(x){return x&&get(x);});}
   function uniq(a){return a.filter(function(x,i){return x&&get(x)&&a.indexOf(x)===i;});}
-  /* 이 흐름 가족의 모든 차트: 자기와 자식, 그리고 그들이 via, uses, see로 가리키는 차트 */
-  function family(r){var own=[r].concat(kids(r)),before=[],inside=[];
+  /* 모든 하위 경로에서 via, uses, see로 연결한 차트를 모은다. */
+  function family(r){var own=branches.get(r)||[r],before=[],inside=[];
     own.forEach(function(id){var g=get(id);before=before.concat(g.via||[]);inside=inside.concat(g.uses||[],sees(g));});
     before=uniq(before).filter(function(x){return own.indexOf(x)<0;});inside=uniq(inside).filter(function(x){return own.indexOf(x)<0&&before.indexOf(x)<0;});
     return {own:own,before:before,inside:inside};}
-  function usedBy(id){return items.filter(function(x){return x.id!==id&&!x.parent&&((x.via||[]).concat(x.uses||[],sees(x)).indexOf(id)>=0||kids(x.id).some(function(k){var g=get(k);return (g.via||[]).concat(g.uses||[],sees(g)).indexOf(id)>=0;}));}).map(function(x){return x.id;});}
+  function usedBy(id){return tops.filter(function(x){var f=family(x.id);return f.before.indexOf(id)>=0||f.inside.indexOf(id)>=0;}).map(function(x){return x.id;});}
   function kindOf(x){return mech.indexOf(x.id)>=0?T.mechG:T.flowG;}
   var tops=items.filter(function(x){return !x.parent||!get(x.parent);}),groups=[],many=tops.length>MANY;
   tops=tops.filter(function(x){return kindOf(x)===T.flowG;}).concat(tops.filter(function(x){return kindOf(x)===T.mechG;}));

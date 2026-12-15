@@ -33,14 +33,16 @@ def sqlite(text, file, index, columns):
 
 
 def env_lines(path, text):
-    if path.suffix != ".py" or "#" not in text:
+    if path.suffix != ".py":
         return text.splitlines()
     lines = text.split("\n")
+    if "#" not in text:
+        return lines
     try:
         for token in tokenize.generate_tokens(io.StringIO(text).readline):
             if token.type == tokenize.COMMENT:
                 line, col = token.start
-                lines[line - 1] = lines[line - 1][:col]
+                lines[line - 1] = lines[line - 1][:col].rstrip(" \t")
     except (tokenize.TokenError, SyntaxError):
         pass  # Keep scanning the remaining lines of incomplete Python files.
     return lines
@@ -116,43 +118,63 @@ def check(data, repo):
     errors, seen, cited = [], set(), set()
     shown = {k: set() for k in ("tables", "endpoints", "screens", "columns", "env")}
 
-    def record(kind, name, row):
-        key = (kind, row.get("server"), name)
-        if key in seen:
-            errors.append(f"{kind}: duplicate {name}")
-        seen.add(key)
-        shown[kind].add(name)
-        refs = index[kind].get(name)
-        if refs:
-            if kind == "endpoints":
-                refs = declarations[name]
-            elif kind == "screens" and not name.startswith("/"):
-                refs = refs[:1]
-            matches = [ref for ref in refs if overlaps(row["evidence"], [ref])]
-            if not matches:
-                errors.append(f"{kind}: {name} needs declaration evidence {refs[0]}")
-            elif kind in ("screens", "endpoints"):
-                if len(matches) != 1 or (kind, name, matches[0]) in cited:
-                    errors.append(f"{kind}: ambiguous or repeated declaration for {name}")
-                cited.add((kind, name, matches[0]))
-        elif index[kind] and kind != "env":
-            errors.append(f"{kind}: unknown declaration {name}")
-
-    for api in data["api"].get("items", []):
-        record("endpoints", api["method"] + " " + api["path"], api)
-    for screen in data["screens"].get("items", []):
-        if not screen.get("group"):
-            record("screens", screen.get("path", screen["id"]), screen)
-
     @cache
     def evidence_lines(file):
         path = repo / file
+        if path.suffix in (".ts", ".tsx", ".js", ".jsx", ".mjs"):
+            return surfaces._source(path).splitlines()
         return env_lines(path, path.read_text(encoding="utf-8"))
 
     def cited_lines(ref):
         file, span = ref.rsplit(":", 1)
         ends = span.split("-")
         return evidence_lines(file)[int(ends[0]) - 1:int(ends[-1])]
+
+    def record(kind, name, row, parent=None):
+        key = (kind, row.get("server"), name)
+        if key in seen:
+            errors.append(f"{kind}: duplicate {name}")
+        seen.add(key)
+        shown[kind].add(name)
+        evidence = row.get("evidence") or (parent or {}).get("evidence", [])
+        refs = index[kind].get(name)
+        if refs:
+            if kind == "endpoints":
+                refs = declarations[name]
+            elif kind == "screens" and not name.startswith("/"):
+                refs = refs[:1]
+            matches = [ref for ref in refs if overlaps(evidence, [ref])]
+            if not matches:
+                errors.append(f"{kind}: {name} needs declaration evidence {refs[0]}")
+            elif kind in ("screens", "endpoints"):
+                if len(matches) != 1 or (kind, name, matches[0]) in cited:
+                    errors.append(f"{kind}: ambiguous or repeated declaration for {name}")
+                cited.add((kind, name, matches[0]))
+        elif row.get("manual") or parent and parent.get("manual"):
+            # Check literal identifiers here. Reviewers trace how the pieces compose.
+            code = "\n".join(line for ref in evidence if not ref.split(":")[0].endswith(".md")
+                             for line in cited_lines(ref))
+            token = name
+            if kind == "columns":
+                token = row["name"]
+            elif kind == "screens":
+                token = name.split()[-1]
+            elif kind == "endpoints":
+                token = row["path"]
+                method = row["method"]
+                if method in surfaces.METHODS and not re.search(rf"\b{method}(?:Mapping)?\b", code, re.I):
+                    errors.append(f"{kind}: missing method in evidence for {name}")
+            parts = re.findall(r"[\w-]+", token) or [token]
+            if not all(re.search(rf"(?<![\w-]){re.escape(part)}(?![\w-])", code) for part in parts):
+                errors.append(f"{kind}: missing name in manually cited evidence for {name}")
+        elif index[kind] and kind != "env":
+            errors.append(f"{kind}: unknown declaration {name}; check spelling or cite the declaration and explain the discovery gap in manual")
+
+    for api in data["api"].get("items", []):
+        record("endpoints", api["method"] + " " + api["path"], api)
+    for screen in data["screens"].get("items", []):
+        if not screen.get("group"):
+            record("screens", screen.get("path", screen["id"]), screen)
 
     for env in data["runbook"].get("env", []):
         record("env", env["name"], env)
@@ -166,7 +188,7 @@ def check(data, repo):
             record("tables", table["name"], table)
             for col in table["columns"]:
                 key = table["name"] + "." + col["name"]
-                record("columns", key, col if col.get("evidence") else table)
+                record("columns", key, col, table)
                 actual = columns.get(key)
                 if actual:
                     if actual.type and col.get("type", "").lower() != actual.type.lower():

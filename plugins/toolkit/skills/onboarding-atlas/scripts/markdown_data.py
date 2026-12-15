@@ -20,19 +20,19 @@ FIELDS = {
     "flows.items": "id title example",
     "flows.items.steps": "from to label detail reply? payload?",
     "screens": "unit? frame?",
-    "screens.items": "id label path? server? parent? desc? blocks? roles? public? group? key?",
+    "screens.items": "id label path? server? parent? desc? blocks? roles? public? group? key? manual?",
     "roles.gate": "title? points?",
     "roles.roles": "id label desc",
     "roles.actions": "label group? note?",
     "data.clusters": "id label desc",
-    "data.clusters.tables": "name label desc key?",
-    "data.clusters.tables.columns": "name desc type? pk? fk? key?",
+    "data.clusters.tables": "name label desc key? manual?",
+    "data.clusters.tables.columns": "name desc type? pk? fk? key? manual?",
     "data.relations": "from to kind label?",
     "states.items": "id title entity? initial group? enum?",
     "states.items.states": "id label desc terminal?",
     "states.items.transitions": "from to trigger actor? note?",
     "api": "headers? unit?",
-    "api.items": "method path desc roles? group? server? access?",
+    "api.items": "method path desc roles? group? server? access? manual?",
     "pitfalls.items": "title what checked impact? key?",
     "codemap.tree": "path role key?",
     "codemap.tasks": "want how open",
@@ -85,6 +85,8 @@ def convert(path, key, value):
         if path.endswith(".allow") and value in ("true", "false"):
             return value == "true"
         return value
+    if key == "manual" and value.lower() in ("true", "false"):
+        raise ValueError(f"{path}.manual: explain the reason the declaration was missed")
     if path == "coverage.found" or key in LISTS:
         parts = [s.strip().replace(r"\,", ",") for s in re.split(r"(?<!\\),", value)] if value else []
         if any(not s for s in parts):

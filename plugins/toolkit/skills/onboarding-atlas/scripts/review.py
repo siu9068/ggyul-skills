@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 
+from inventory import env_lines
 from markdown_data import cells
 
 SEAL = "> Atlas v1 "
@@ -17,22 +18,37 @@ def sha(text):
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def python_digest(path, raw):
+    # Preserve shebangs, encoding declarations and line positions. Each citation
+    # also gets an exact digest, including comments inside the cited span.
+    text = raw.decode("utf-8", "surrogateescape").replace("\r\n", "\n").replace("\r", "\n")
+    lines = env_lines(path, text)
+    lines[:2] = text.split("\n", 2)[:2]
+    code = "\n".join(lines).rstrip("\n")
+    return hashlib.sha256(code.encode("utf-8", "surrogateescape")).hexdigest()
+
+
 def verify_sources(data, repo):
-    """Bind the review to the surveyed tree and to cited files, including ignored files."""
-    cited, sections = {}, {}
+    """Return the exact publication dependencies and the per-section review inputs."""
+    cited, sections, inputs = {}, {}, {}
     commit = data["meta"].get("commit")
     if commit:
         proc = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True)
         if not re.fullmatch(r"[a-f0-9]{7,64}", commit) or not proc.stdout.strip().startswith(commit):
             raise ValueError("meta.commit does not match repository HEAD")
 
-    def walk(obj, at):
+    def walk(obj, at, evidence):
         if isinstance(obj, list):
             ids = [row["id"] for row in obj if isinstance(row, dict) and "id" in row]
             if len(ids) != len(set(ids)):
                 raise ValueError(f"{at}: duplicate id")
             for i, item in enumerate(obj):
-                walk(item, f"{at}[{i}]")
+                if at == "extra":
+                    panel = "extra." + item["id"]
+                    evidence[item["id"]] = inputs[panel] = {}
+                    walk(item, f"{at}[{i}]", inputs[panel])
+                else:
+                    walk(item, f"{at}[{i}]", evidence)
         elif isinstance(obj, dict):
             for ref in obj.get("evidence", []):
                 file, _, span = ref.partition(":")
@@ -47,19 +63,30 @@ def verify_sources(data, repo):
                     if (raw.startswith((SEAL.encode(), REVIEW.encode(), b"# Atlas survey\n", b"# Atlas survey\r\n"))
                             or b'id="atlas-data" type="application/json"' in raw):
                         raise ValueError(f"{at}: generated Atlas is not source evidence")
-                    cited[file] = (hashlib.sha256(raw).hexdigest(), raw.splitlines())
-                dependencies[file] = cited[file][0]
+                    digest = code = hashlib.sha256(raw).hexdigest()
+                    if path.suffix == ".py":
+                        code = python_digest(path, raw)
+                    cited[file] = (digest, raw.splitlines(), code)
+                digest, lines, code = cited[file]
+                dependencies[file] = digest
                 first, last = int(span.split("-")[0]), int(span.split("-")[-1])
-                if not first <= last <= len(cited[file][1]) or not any(x.strip() for x in cited[file][1][first-1:last]):
+                selected = lines[first-1:last]
+                if not first <= last <= len(lines) or not any(x.strip() for x in selected):
                     raise ValueError(f"{at}: invalid evidence range {ref!r}")
+                evidence[file] = code
+                if path.suffix == ".py":
+                    evidence[ref] = hashlib.sha256(b"\n".join(selected)).hexdigest()
             for key, item in obj.items():
-                walk(item, f"{at}.{key}")
+                walk(item, f"{at}.{key}", evidence)
 
     for name, value in data.items():
         dependencies = sections[name] = {}
-        walk(value, name)
-    sections["coverage"]["/tree"] = source_id(data, repo)
-    return sections
+        inputs[name] = {}
+        walk(value, name, inputs[name])
+    inputs["coverage"]["/tree"] = sections["coverage"]["/tree"] = source_id(data, repo)
+    # Some cited files (e.g. ignored fixtures) may be outside the surveyed tree.
+    inputs["coverage"]["/python"] = {f: v[0] for f, v in cited.items() if f.endswith(".py")}
+    return sections, inputs
 
 
 def seal(source, clean):
@@ -139,8 +166,10 @@ def review_rows(data, source):
              "screens": {"roles"}, "api": {"roles"}, "states": {"data"}}
     if any(node.get("see") for node in data["roles"].get("gate", {}).get("nodes", [])):
         links["roles"] = {"process"}
+    targets = dict(data)
+    targets.update(("extra." + p["id"], p) for p in data.get("extra", []))
     for section, rows in (("takeaways", data["takeaways"]), ("quiz", data["quiz"].get("items", []))):
-        links[section] = {row["section"] if row["section"] in data else "extra"
+        links[section] = {row["section"] if row["section"] in data else "extra." + row["section"]
                           for row in rows if row.get("section")}
     for section, payload in data.items():
         if not payload:
@@ -150,7 +179,11 @@ def review_rows(data, source):
             name = todo.pop()
             if name in deps:
                 continue
-            deps[name] = [source[name], data[name]]
+            item = targets[name]
+            if isinstance(item, dict) and item.get("skip"):
+                deps[name] = item if name == section else {"skip": True}
+                continue
+            deps[name] = [source[name], item]
             todo.extend(links.get(name, ()))
         yield section, sha(section + json.dumps(deps, ensure_ascii=False, sort_keys=True))
 
@@ -182,9 +215,9 @@ def review_text(data, source, path):
     return "\n".join(rows) + "\n"
 
 
-def confirm(data, source, review, clean):
+def confirm(data, source, inputs, review, clean):
     rows = read_review(review)
-    current = dict(review_rows(data, source))
+    current = dict(review_rows(data, inputs))
     if rows.keys() != current.keys():
         raise ValueError("review sections changed")
     for name, digest in current.items():

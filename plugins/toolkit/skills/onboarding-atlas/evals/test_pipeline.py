@@ -178,11 +178,53 @@ class Pipeline(unittest.TestCase):
         self.draft.write_text(EXAMPLE)
         self.mock_review()
         with (self.repo / "ledger/db.py").open("a") as f:
-            f.write("\n# source changed\n")
+            f.write("\nconn.cache_clear()\n")
         self.cli("check")
         pending = {line.split("|")[1].strip() for line in self.review.read_text().splitlines() if "pending" in line}
         self.assertTrue({"coverage", "data", "states"}.issubset(pending))
         self.assertNotIn("roles", pending)
+
+    def test_review_isolates_unchanged_skips_and_extra_links(self):
+        self.mock_review()
+        baseline = self.review.read_text()
+        for old, new, pending in (
+            ("권한 검사를 찾지 못했습니다", "권한 검사를 발견하지 못했습니다", "roles"),
+            ("별도 HTTP 라우트가 없습니다", "HTTP 경로가 없습니다", "api"),
+            ("SQLite 연결 재사용", "SQLite 연결의 재사용", "extra"),
+            ("월별 지출 경고 기준", "월별 지출 경고 조건", "takeaways, quiz, extra"),
+        ):
+            with self.subTest(field=old):
+                self.review.write_text(baseline)
+                self.draft.write_text(EXAMPLE.replace(old, new))
+                self.assertIn(f"REVIEW {pending}\n", self.cli("check"))
+
+    def test_comment_outside_evidence_only_reopens_coverage(self):
+        self.mock_review()
+        self.cli("confirm")
+        with (self.repo / "ledger/cli.py").open("a") as f:
+            f.write("\n# note for maintainers\n")
+        self.assertIn("changed", self.cli("render", fails=True))
+        self.assertIn("coverage", self.cli("confirm", fails=True))
+        self.assertIn("REVIEW coverage\n", self.cli("check"))
+        self.assertIn("REVIEW coverage\n", self.cli("check"))
+        p = self.repo / "ledger/importer.py"
+        p.write_text(p.read_text().replace("Same bank line", "Identical bank line"))
+        self.cli("check")
+        from review import read_review
+        self.assertEqual(read_review(self.review)["flows"][1], "pending")
+
+    def test_review_keeps_python_strings_and_line_positions(self):
+        from review import python_digest
+        def digest(text):
+            return python_digest(Path("repo.py"), ("#!/usr/bin/python\r\n\r\n" + text).encode())
+        self.assertEqual(digest("x = 1\r\n"), digest("x = 1  # note\r\n    # trailing\r\n"))
+        self.assertNotEqual(digest("x = 1"), digest("# inserted\nx = 1"))
+        self.assertNotEqual(digest('x = "# a"'), digest('x = "# b"'))
+        self.assertNotEqual(digest('x = "\u2028"'), digest('x = "\u2029"'))
+
+    def test_duplicate_extra_is_rejected(self):
+        self.draft.write_text(EXAMPLE.replace("- id: connection", "- id: budget"))
+        self.assertIn("duplicate id", self.cli("check", fails=True))
 
     def test_gate_links_to_process(self):
         from review import review_rows

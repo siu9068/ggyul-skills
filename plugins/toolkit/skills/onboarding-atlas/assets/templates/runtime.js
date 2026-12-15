@@ -3,7 +3,7 @@ var LANG={
 ko:{atlas:'온보딩 지도',remember:'이것만 기억',key:'핵심',guess:'추정',unknown:'미확인',marked:'근거 또는 추정을 표시한 항목 중 추정',keyLegend:'꼭 알아야 하는 것',evidence:'근거',noEv:'근거 코드를 명시하지 않은 추정이다.',close:'닫기',more:'자세히',
  takeaways:'꼭 기억할 것',purpose:'왜 만들었나',system:'시스템 구성',flows:'데이터 흐름',screens:'화면 구조',roles:'권한',data:'데이터 모델',states:'상태 변화',api:'API 전체 목록',codemap:'코드 지도',runbook:'실행과 배포',pitfalls:'조심할 것',glossary:'용어 사전',quiz:'이해도 확인',unknowns:'아직 모르는 것',review:'조사와 검증',
  sNodes:'구성 요소',sScreens:'화면',sRoles:'역할',sTables:'테이블',sStates:'상태 흐름',sApi:'API',
- users:'누가 쓰나',story:'예를 들면',tapNode:'선 색은 출발한 상자를 따른다. 상자에 마우스를 올리면 그 상자의 선만 남고, 누르면 설명과 근거 코드가 나온다.',conn:'연결',prev:'이전',next:'다음',playMap:'시스템 지도 위에서 한 단계씩 보기',play:'자동 재생',stop:'멈춤',example:'예시',payload:'오가는 데이터',
+ users:'누가 쓰나',story:'한 사례로 보는 흐름',step:'단계',sender:'보낸 곳',receiver:'받은 곳',effect:'처리와 결과',tapNode:'선 색은 출발한 상자를 따른다. 상자에 마우스를 올리면 그 상자의 선만 남고, 누르면 설명과 근거 코드가 나온다.',conn:'연결',prev:'이전',next:'다음',playMap:'시스템 지도 위에서 한 단계씩 보기',play:'자동 재생',stop:'멈춤',example:'예시',payload:'오가는 데이터',
  all:'전체',everyone:'누구나',tapScreen:'화면을 누르면 오른쪽에 구성이 나온다. 역할을 고르면 그 역할이 갈 수 있는 화면만 남는다.',canSee:'볼 수 있는 역할',
  action:'할 수 있는 일',tapRole:'역할을 누르면 그 열이 강조된다. △는 조건이 붙는다.',
  tables:'테이블',tapTable:'화살표는 여러 행 쪽 테이블에서 그 행이 가리키는 테이블로 간다. N:1이 아닌 관계만 선에 적었다. 점선 상자는 연결된 다른 영역이다. 상자에 마우스를 올리면 다른 영역으로 가는 선이 나타나고, 점선 상자를 누르면 그 영역으로 간다. 테이블 이름을 누르면 모든 컬럼의 뜻과 예시 데이터가 나온다.',col:'컬럼',type:'타입',meaning:'뜻',sample:'예시 데이터 한 줄',rels:'다른 테이블과의 관계',
@@ -16,7 +16,7 @@ ko:{atlas:'온보딩 지도',remember:'이것만 기억',key:'핵심',guess:'추
 en:{atlas:'Onboarding atlas',remember:'Remember',key:'Key',guess:'inferred',unknown:'unknown',marked:'Inferred among items with a source or inference label',keyLegend:'Must know',evidence:'Evidence',noEv:'Inferred without a code reference.',close:'Close',more:'Details',
  takeaways:'Must know',purpose:'Why it exists',system:'System',flows:'Data flow',screens:'Screens',roles:'Permissions',data:'Data model',states:'State changes',api:'Full API list',codemap:'Code map',runbook:'Run and deploy',pitfalls:'Watch out',glossary:'Glossary',quiz:'Check yourself',unknowns:'Still unknown',review:'Survey and review',
  sNodes:'components',sScreens:'screens',sRoles:'roles',sTables:'tables',sStates:'state flows',sApi:'endpoints',
- users:'Who uses it',story:'For example',tapNode:'A line takes the colour of the box it leaves. Hover a box to keep only its lines; click it for its description and evidence.',conn:'Connections',prev:'Back',next:'Next',playMap:'Step through it on the system map',play:'Autoplay',stop:'Stop',example:'Example',payload:'Data in transit',
+ users:'Who uses it',story:'One example, step by step',step:'Step',sender:'From',receiver:'To',effect:'What happens',tapNode:'A line takes the colour of the box it leaves. Hover a box to keep only its lines; click it for its description and evidence.',conn:'Connections',prev:'Back',next:'Next',playMap:'Step through it on the system map',play:'Autoplay',stop:'Stop',example:'Example',payload:'Data in transit',
  all:'All',everyone:'everyone',tapScreen:'Click a screen to see its layout. Pick a role to keep only the screens it can reach.',canSee:'Roles that can see it',
  action:'Action',tapRole:'Click a role to highlight its column. △ means conditional.',
  tables:'tables',tapTable:'An arrow runs from the many side to the table it points at; only relations other than N:1 are labelled. A dashed box is a linked area: hover a box to see the lines to other areas, click a dashed box to go there. Click a table name for every column and a sample row.',col:'Column',type:'Type',meaning:'Meaning',sample:'One sample row',rels:'Relations',
@@ -45,7 +45,7 @@ function has(x){return x&&!x.skip;}
 function guess(o){return o.inferred&&h('span',{class:'b b-guess'},T.guess);}
 function badges(o){return [o.key&&h('span',{class:'b b-key'},T.key),guess(o)];}
 function cls(base,o){return base+(o.key?' is-key':'')+(o.inferred?' is-guess':'');}
-function ev(o){if(o.evidence&&o.evidence.length)return h('details',{class:'evd'},h('summary',null,T.showEv+' '+o.evidence.length),h('div',{class:'ev'},o.evidence.map(function(p){return h('code',null,pth(p));})));return o.inferred?h('p',{class:'ev-none'},T.noEv):null;} /* code paths stay folded until asked for */
+function ev(o,label){if(o.evidence&&o.evidence.length)return h('details',{class:'evd'},h('summary',null,label||T.showEv+' '+o.evidence.length),h('div',{class:'ev'},o.evidence.map(function(p){return h('code',null,pth(p));})));return o.inferred?h('p',{class:'ev-none'},T.noEv):null;} /* code paths stay folded until asked for */
 function points(o){return o&&o.points&&o.points.length?h('ul',{class:'pts'},o.points.map(function(p){return h('li',null,rich(p));})):null;}
 function press(list,i){list.forEach(function(b,j){b.setAttribute('aria-pressed',j===i?'true':'false');});}
 function table(heads,rows,c){return h('div',{class:'tw'},h('table',{class:c},h('thead',null,h('tr',null,heads.map(function(x){return h('th',null,x);}))),h('tbody',null,rows)));}

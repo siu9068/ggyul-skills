@@ -59,6 +59,9 @@ class Surfaces(unittest.TestCase):
                   @Get('ping') ping() {}
                   @Post('ping') post() {}
                   @Get('health') health() {}
+                  @Head('health') head() {}
+                  @Options('health') options() {}
+                  @All('proxy') proxy() {}
                 }
             """,
             "src/live.controller.ts": """
@@ -78,6 +81,7 @@ class Surfaces(unittest.TestCase):
         })
         self.assertEqual(set(found["endpoints"]), {
             "GET /ping", "POST /api/ping", "GET /api/health",
+            "HEAD /api/health", "OPTIONS /api/health", "ALL /api/proxy",
             "GET /api/v1/studies/:id", "PUT /api/v1/studies/:id/title",
         })
 

@@ -1,27 +1,22 @@
 # Surveying a repository
 
-Collect facts with source paths and a separate inventory of identities. Read in this order: it moves from cheap and
-broad to expensive and specific. For a repo under about 50 source files, skip the ordering and read
-every file; the tables below then serve as a checklist of what to write down.
+Record identities and source locations. Below about 50 source files, read them all. Otherwise follow this order.
 
 ## 1. Inventory
 
-`atlas.py survey` writes a Markdown table. Use the same in-memory index from Python when copying repetitive rows. Point `PYTHONPATH` to `$SKILL/scripts` and call `inventory.collect(Path(repo))`. It returns the identities with source references and the column metadata keyed by `table.column`. Do not execute project code to build this inventory.
+Reuse the Markdown table from `atlas.py survey`. For metadata missing from the table, call `inventory.collect(Path(repo))` once with `PYTHONPATH` set to `$SKILL/scripts`. Share the relevant rows. Do not execute project code to build this inventory.
 
-- `surfaces.py` recognizes literal Nest controllers under a main entry point, Next app pages and Typer commands from project scripts. A controller declaration does not by itself establish reachability. Trace module imports and guards. Cite the route decorator, page export or command decorator in each row and the corresponding declaration in each chart entry.
-- `entities.py` reads TypeORM decorators, inherited fields, explicit joins, literal enums and constant objects. Verify naming strategy, driver types, unique constraints and migrations separately. The declared schema alone cannot establish the live database state.
-- `inventory.py` also recognizes simple Python SQLite DDL, direct environment lookups and selected validation declarations. It lists status fields for investigation. Match actual state writers, including assignments to other fields. Environment names alone do not establish requiredness.
-- Computed registrations, multiple app roots, dynamic SQL, helper functions and unsupported frameworks can be ambiguous or absent. Compare the candidates with the actual code. Resolve mismatches before confirmation. Document omissions individually. A blank list never proves absence.
+- `surfaces.py` finds literal Nest routes, Next app pages and Typer commands. Trace module imports and guards. Cite the decorator or page export in both the row and chart entry.
+- `entities.py` reads TypeORM decorators, inherited fields, explicit joins, enums and constants. Check naming, driver types, uniqueness, migrations and live DB state separately.
+- `inventory.py` covers simple Python SQLite DDL, direct environment lookups and selected validators. Check requiredness and actual state writers separately.
+- Check dynamic registrations, multiple roots, SQL, helpers and other frameworks even when discovery is empty. Resolve mismatches and document each exclusion.
 
 - `git ls-files | wc -l`, top-level folders, and file counts per folder. Skip `node_modules`, build
   output, lock files, vendored and generated code.
 - Manifests: `package.json`, `pnpm-workspace.yaml`, `pyproject.toml`, `go.mod`, `Cargo.toml`,
   `build.gradle`, `pom.xml`, `Gemfile`. They give the stack and, in a monorepo, the list of apps.
-- `README*`, `docs/`, `CLAUDE.md`, `AGENTS.md`, ADRs. Use them for intent and vocabulary. Where they
-  disagree with the code, use the code and cite the discrepancy in `pitfalls`.
-- A `docs/` folder given over to one subject, or a rules section in `CLAUDE.md`, marks a mechanism the
-  team cares about. Use it as a map to the code paths, then confirm each claim in the code that runs:
-  such documents and the comments that copy them go stale.
+- Use `README*`, `docs/`, `CLAUDE.md`, `AGENTS.md` and ADRs for intent, vocabulary and team rules.
+  Verify each claim in running code and cite discrepancies in `pitfalls`.
 - `docker-compose*.yml`, `Dockerfile`, `.github/workflows/`, `infra/`, `terraform/`, `serverless.yml`,
   `k8s/`. These name the databases, queues and outside services, and the deploy path.
 - `.env.example` and config loaders for environment variable names. Never open a real `.env`.
@@ -46,9 +41,7 @@ List identities for each facet directly from the code before drafting. Use full 
 | Rules with numbers | named constants: limits, rates, timeouts, cutoffs | read |
 | Cross-cutting mechanisms | what every request or write passes through: validation layers (`ValidationPipe`, schemas, validator or rule engines and their rule catalogs), error to status mapping (exception filters, error handlers), audit logging, transactions, caching, i18n, file storage, idempotency, rate limits, feature flags, tenant scoping. Look in bootstrap, global pipes, filters, interceptors and middleware, shared modules, and folders named `validator`, `policy`, `rules` | list the ids for `coverage.found.mechanisms`; describe each in `process` or a separate `extra` panel |
 
-Permissions and state changes are rarely in one place. The enum tells you the values. The rules are in
-guards and inside service methods, as conditions. Read the service methods that write the status field,
-and record for each transition who triggers it: a user role, a webhook, a scheduled job.
+For each transition verify guards, service conditions and the triggering role, webhook or job.
 
 Find every writer before drawing a machine, not the first one: search the column name and the property
 name across every app in the repo, seeders, CLI scripts, raw SQL, repository `update` calls and
@@ -71,9 +64,7 @@ newcomer gets asked about, and they make good takeaways and quiz questions.
 
 ### Tracing a path
 
-Every chart, flow and state transition is a path through the code, and the common mistake is to start
-it where you first read, usually the service method. Whatever runs before that is then missing from the
-picture, and so are the exits buried in helpers. Before drawing a path, write a short trace sheet:
+Trace each path from its entry through every exit, including helpers. Use the Markdown fields directly.
 
 1. **Entry.** The route registration with its method, the consumer, the scheduled job, or the CLI
    command. Note its decorators and the DTO or schema its body binds to.
@@ -88,8 +79,8 @@ picture, and so are the exits buried in helpers. Before drawing a path, write a 
    observed signal distinct from the reason you think caused it.
 5. **After.** Interceptors and serializers that change the answer, and what happens on rollback.
 
-The sheet becomes `entry`, `via` and `exits` on the chart, and the boxes come from steps 3 and 4. Shared
-layers that another chart already draws go into `via`, so the picture stays small and still complete.
+Use `entry`, `via` and `exits` for the path, and nodes and edges for steps 3 and 4. Reference shared
+layers once by ID in `via`. Mark their rejection ends with `tone` set to `no`.
 
 ## 3. Cryptic names
 
@@ -139,24 +130,15 @@ Omit commands you did not try. Record the exact command and a short, redacted ou
 
 ## 6. Subagents for a large repo
 
-One subagent per facet group, in parallel, each with a narrow brief. Give each:
+Assign each facet to one owner. Share the repo path, relevant folders, survey file and Markdown
+schema. Each owner reads only relevant survey rows and traces the actual code. Write each verified
+row once in a separate Markdown fragment under `$WORK`, with evidence, all exits and exclusions.
+Return the fragment path, counts, conflicts and unresolved questions. Refer to shared flows by ID.
 
-- the repo path and which folders belong to it,
-- the facet and the search patterns from the table above,
-- the return format: Markdown lists of verified identities and facts with `path:line`, and reasons for exclusions,
-- the instruction to report every item it finds, including ones that look minor.
-
-Suggested split: data model; endpoints and flows through the back end; screens and navigation; auth,
-roles and state changes; cross-cutting mechanisms; infra, run and deploy. The brief for flows asks for a
-trace sheet per path (see "Tracing a path"), entry first, with every exit and its status. The mechanisms brief asks, for
-each one, where a request enters it, its layers in order, what each layer returns on failure, and
-where paths differ, such as a preview that answers 200 where a save answers 422. Ask each for the pitfalls it notices in its area. You
-keep the purpose, takeaways, glossary and quiz: they need the whole picture.
-
-Check what comes back. Open a few of the cited paths per subagent, and re-run the count yourself. Read
-the code yourself for every fact that becomes a takeaway, a pitfall or a decision box, and for any fact
-that two subagents state differently. The
-build verifies that paths exist, not that they say what the fact claims.
+Merge the fragments directly. Reconcile identities with the survey by script. Check cited samples
+from each owner and read the source for every decision, pitfall, takeaway and conflict. Write the
+purpose, takeaways, glossary and quiz after merging. Independent reviewers check all claims in their
+assigned sections against the code and report only findings and review rows.
 
 ## 7. Choosing what to mark as key
 

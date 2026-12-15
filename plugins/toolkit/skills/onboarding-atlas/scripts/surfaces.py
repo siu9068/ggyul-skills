@@ -11,7 +11,8 @@ import re
 IGNORE = {"node_modules", "dist", "build", "coverage", "vendor", "docs", "test", "tests", "__tests__", "fixtures"}
 LITERAL = r"""(?:'[^'\\\n]*'|"[^"\\\n]*")"""
 TOKENS = re.compile(LITERAL + r"|//[^\n]*|/\*.*?\*/", re.S)
-ROUTE = re.compile(r"@(Get|Post|Put|Delete|Patch|Head|Options|All)\s*\(([^)]*)\)")
+METHODS = ("GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS", "ALL")
+ROUTE = re.compile(r"@(" + "|".join(m.title() for m in METHODS) + r")\s*\(([^)]*)\)")
 
 
 def _source(path):

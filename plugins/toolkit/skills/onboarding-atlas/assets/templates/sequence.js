@@ -4,9 +4,20 @@ function secFlows(d){
   return d.items.map(function(f,i){
     var more=h('details',{class:'evd play'},h('summary',null,T.playMap));
     more.addEventListener('toggle',function(){if(more.open&&!more._b){more._b=1;add(more,flowView(f));}}); /* built on open: the map needs a visible box to draw its lines */
+    function pick(st,j){
+      openDrawer(f.title,(j+1)+'. '+st.label,h('p',null,h('span',{class:'bs'},badges(st))),h('p',null,rich(st.detail)),
+        st.payload&&h('details',{class:'evd'},h('summary',null,T.payload),h('pre',null,typeof st.payload==='string'?st.payload:JSON.stringify(st.payload,null,2))),ev(st));
+    }
     return h('div',{class:'flow'},h('h3',null,/^\d+\.\s/.test(f.title)?f.title:(i+1)+'. '+f.title,' ',guess(f)),f.example&&h('p',{class:'ex'},T.example+': ',rich(f.example)),
-      big(h('div',{class:'panel seq-wrap'},seqView(f,function(st,j){openDrawer(f.title,(j+1)+'. '+st.label,h('p',null,h('span',{class:'bs'},badges(st))),h('p',null,rich(st.detail)),
-        st.payload&&h('details',{class:'evd'},h('summary',null,T.payload),h('pre',null,typeof st.payload==='string'?st.payload:JSON.stringify(st.payload,null,2))),ev(st));}))),more);
+      big(h('div',{class:'panel seq-wrap'},seqView(f,pick))),
+      table([T.step,T.sender,T.receiver,T.effect,T.evidence],f.steps.map(function(st,j){
+        var paths=st.evidence||[],file=paths.length?paths[0].split(':')[0].split('/').pop():'';
+        if(paths.length>1)file+=' +'+(paths.length-1);
+        return h('tr',null,
+          h('td',null,h('button',{class:'rowbtn',type:'button',onclick:function(){pick(st,j);}},(j+1)+'. '+st.label),' ',guess(st)),
+          h('td',{'data-label':T.sender},who(st.from)),h('td',{'data-label':T.receiver},who(st.to)),
+          h('td',null,rich(st.detail)),h('td',null,ev(st,file)));
+      }),'flow-steps'),more);
   });
 }
 function flowView(f){
