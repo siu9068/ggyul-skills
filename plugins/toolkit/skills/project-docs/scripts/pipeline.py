@@ -170,7 +170,9 @@ def build(root, out, state, complete, prefix, pdf=False, screened=None):
         old = state["docs"].get(key, {})
         sha = fingerprint(md_review.source(out, key))
         changed = old.get("md_sha") != sha or (key in ds.VERSION_DOCS and old.get("version") != ds.cur_version(state))
-        commit = target if key == "09" else head
+        commit = head
+        if key == "09":  # 태그 없는 저장소는 09를 다시 쓴 릴리스 갱신에서만 대상 커밋을 옮긴다
+            commit = target if tag or changed or not old.get("commit") else old["commit"]
         st = {"page": ds.page_id(key), "boards": [], "status": "자체 승인", "reviewed": True,
               "md_sha": sha, "commit": commit, "written": commit if changed else old["written"],
               "release_tag": tag if changed else old.get("release_tag"), "version": ds.cur_version(state) if changed else old.get("version")}
@@ -313,6 +315,8 @@ def main(argv=None):
             p.add_argument("path", type=Path)
         if cmd in ("check", "form"):
             p.add_argument("--layout", action="store_true", help="임시 보드의 높이와 배치를 브라우저로 실측")
+        if cmd == "form":
+            p.add_argument("--fresh", action="store_true", help="이전 승인 항목을 채우지 않은 빈 양식")
     p = sub.add_parser("build")
     p.add_argument("--complete", action="store_true")
     p.add_argument("--prefix")
@@ -368,9 +372,13 @@ def main(argv=None):
             else:
                 check_input(out, a.key, root, a.layout, state)
             if a.cmd == "form":
+                text = md_review.form(root, out, a.key, not a.fresh)
                 with a.path.open("x", encoding="utf-8") as f:
-                    f.write(md_review.form(root, out, a.key))
-            print(a.cmd.upper(), "OK", a.key)
+                    f.write(text)
+                reused = len(re.findall(r"^- 판정: \S", text, re.M))
+                print("FORM OK", a.key, f"재사용 {reused}/{text.count(chr(10) + '## ')}")
+            else:
+                print(a.cmd.upper(), "OK", a.key)
         return 0
     except (OSError, ValueError, ds.Fail) as error:
         print(str(error) if str(error).startswith("FAIL ") else f"FAIL {error}", file=sys.stderr)

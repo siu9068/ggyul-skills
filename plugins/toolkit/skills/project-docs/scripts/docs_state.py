@@ -241,7 +241,7 @@ def snapshot(root, paths):
     return {p: git(root, "hash-object", "--", p) for p in paths}
 
 
-def reason(root, proj, key, st, target, tag, since):
+def reason(root, proj, key, st, target, tag, since, release=False):
     if since and not (st and st.get("boards")):
         return None
     if st is None or st.get("status") not in DONE:
@@ -250,6 +250,8 @@ def reason(root, proj, key, st, target, tag, since):
         return "보드 파일 없음"
     if key == "09":
         if since and (not tag or git(root, "merge-base", "--is-ancestor", target, since) is not None):
+            return None
+        if not tag and not release:  # 태그 없는 저장소는 커밋마다 HEAD가 바뀐다. 커밋 수 같은 집계는 릴리스 갱신에서만 다시 센다
             return None
         if st.get("commit") != target or st.get("release_tag", tag) != tag:
             return "대상 릴리스 변경"
@@ -440,7 +442,7 @@ def cmd_plan(args):
             raise Fail(f"커밋을 찾지 못함: {args.since}")
         for k, _, _, deps in docs:  # 웨이브 순서라 근거 문서가 먼저 판정된다
             st = state["docs"].get(k)
-            r = "전체 재작성" if args.all else reason(args.root, proj, k, st, target, tag, args.since)
+            r = "전체 재작성" if args.all else reason(args.root, proj, k, st, target, tag, args.since, args.release)
             up = [d for d in deps if d in why and why[d] != "버전 시작"]
             if up and not r and not state.get("md_format"):
                 r = "근거 문서 재작성: " + ", ".join(up)
@@ -449,6 +451,12 @@ def cmd_plan(args):
                 r = "버전 시작" + (", " + r if r else "")
             if r:
                 why[k] = r
+    if state.get("md_format") and not args.all:
+        # 근거 파일이 바뀌어도 승인이 그대로 검증되는 문서는 다시 쓰지 않는다. 주석만 바뀐 경우 등이다
+        import md_review
+        moved = [k for k, r in why.items() if r.startswith("근거 경로 변경")]
+        valid = set(moved) - md_review.check_many(args.root, args.out, moved).keys()
+        why = {k: r for k, r in why.items() if k not in valid}
     blocked = blocked_docs(state)
     why = {k: reason_ for k, reason_ in why.items() if k not in blocked}
     run = state.get("run", {})
@@ -1501,6 +1509,7 @@ def main(argv=None):
     p = sub.add_parser("plan")
     p.add_argument("--files-out")
     p.add_argument("--existing", action="store_true")
+    p.add_argument("--release", action="store_true", help="태그 없는 저장소에서 09의 대상 커밋과 집계를 HEAD로 옮긴다")
     g = p.add_mutually_exclusive_group()
     g.add_argument("--only")
     g.add_argument("--all", action="store_true")

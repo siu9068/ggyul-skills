@@ -82,5 +82,17 @@
   {
     "query": "릴리스 v1.2.0 git 태그 만들어서 푸시해줘",
     "expect": "other"
+  },
+  {
+    "query": "오늘 작업 다 끝났어. 오늘 고친 타임라인이랑 등록 화면 변경분 프로젝트 문서에 한 번에 반영해줘",
+    "expect": "project-docs-update"
+  },
+  {
+    "query": "이번 주 릴리스 나가니까 프로젝트 문서도 릴리스 기준으로 갱신해줘. 저장소 커밋 수랑 PR, CI 집계까지 새로 맞춰야 해",
+    "expect": "project-docs-update"
+  },
+  {
+    "query": "프로젝트 문서 갱신이 작업마다 돌아서 너무 비싸. CLAUDE.md 규칙을 하루 마감에 한 번만 돌게 바꿔줘",
+    "expect": "project-docs-setup"
   }
 ]

@@ -30,7 +30,7 @@ class ReviewTest(unittest.TestCase):
         path = md.source(self.out, key)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(f"# {ds.page_name(key)}\n\n## {title}\n\n요청 취소 FN-001\n")
-        return md.form(self.root, self.out, key).replace("- 근거:", "- 근거: " + ref).replace(
+        return md.form(self.root, self.out, key, reuse=False).replace("- 근거:", "- 근거: " + ref).replace(
             "- 판정:", "- 판정: 일치").replace("- 대조:", "- 대조: 취소 조건과 반환값 확인")
 
     def save(self, key, proof):
@@ -152,6 +152,69 @@ class ReviewTest(unittest.TestCase):
         self.save("01", self.draft("01").replace("반환값 확인", "반환값 확인."))
         self.check("02")
 
+    def test_old_full_parent_facts_survive_upgrade(self):
+        self.accept("01")
+        proof = self.draft("02")
+        review = md._Review(self.root, self.out)
+        review.verify("01")
+        origins = {"booking.py": ds.source_digest(self.root, "booking.py")}
+        old = md._digest(md.source(self.out, "02").read_text(), {"01": review.full_facts["01"]}, proof, origins)
+        (self.out / "md/reviews/d02.md").write_text(f"# 승인 {old}\n" + proof)
+        self.check("02")
+        upgrades = {}
+        md.records(self.root, self.out, {"02": [{"file": "d02.dc.html"}]}, upgrades)
+        (self.out / "md/reviews/d02.md").write_text(upgrades["02"])
+        self.check("02")
+
+    def test_js_comment_only_change_keeps_approval(self):
+        view = self.root / "view.tsx"
+        view.write_text("export function View() {\n  return 1;\n}\n")
+        self.accept("01", "view.tsx:View")
+        self.accept("15", "01:FN-001")
+        # 줄 끝 주석은 문자열 안의 // 와 구분하지 않아 지문에 남는다. 한 줄 주석과 빈 줄만 무시한다
+        view.write_text("// 화면\nexport function View() {\n\n  // 값\n  return 1;\n}\n")
+        self.check("01")
+        self.check("15")
+        view.write_text("export function View() {\n  return 2;\n}\n")
+        with self.assertRaises(ValueError):
+            self.check("01")
+        with self.assertRaisesRegex(ValueError, "근거 심볼 없음"):
+            self.accept("01", "view.tsx:Missing")
+        with self.assertRaisesRegex(ValueError, "근거 심볼 없음"):
+            self.accept("01", "view.tsx:Vie")
+        # 줄 번호로 인용하면 주석 한 줄로 줄이 밀려도 근거 변경이다
+        self.accept("01", "view.tsx:2")
+        view.write_text("// 화면\nexport function View() {\n  return 2;\n}\n")
+        with self.assertRaises(ValueError):
+            self.check("01")
+
+    def test_form_reuses_only_unchanged_boards(self):
+        (self.root / "pay.py").write_text("def pay(): pass")
+        self.accept("01")
+        path = md.source(self.out, "03")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        boards = {"계정": "요청 취소 FN-001", "결제": "결제 승인", "정책": "취소 정책"}
+        path.write_text("# 03\n" + "".join(f"\n## {t}\n\n{b}\n" for t, b in boards.items()))
+        refs = {"계정": "booking.py:1", "결제": "pay.py:1", "정책": "01:FN-001"}
+        proof = md.form(self.root, self.out, "03")
+        for title, ref in refs.items():
+            proof = proof.replace(f"## {title}\n- 근거:\n- 대조:\n- 판정:",
+                                  f"## {title}\n- 근거: {ref}\n- 대조: {title} 확인\n- 판정: 일치")
+        self.save("03", proof)
+        reused = md.form(self.root, self.out, "03")
+        self.assertEqual(reused.count("- 판정: 일치"), 3)
+        self.save("03", reused)
+        (self.root / "pay.py").write_text("def pay(): return 1")
+        path.write_text(path.read_text().replace("요청 취소", "요청 취소 변경"))
+        self.save("01", self.draft("01") + "- 제외: 미확인 항목\n")
+        fresh = md.form(self.root, self.out, "03")
+        self.assertEqual(fresh.count("- 판정: 일치"), 0, fresh)
+        path.write_text(path.read_text().replace("요청 취소 변경", "요청 취소"))
+        partial = md.form(self.root, self.out, "03")
+        self.assertIn("## 계정\n- 근거: booking.py:1", partial)
+        self.assertIn("## 결제\n- 근거:\n", partial)
+        self.assertIn("## 정책\n- 근거:\n", partial)
+
     def test_capture_hash_once_per_file_and_board_specific_evidence(self):
         path = md.source(self.out, "05")
         path.parent.mkdir(parents=True)
@@ -220,9 +283,12 @@ class ReviewTest(unittest.TestCase):
         self.save("01", proof.replace("조건과", "조건 및"))
         self.check("01")
         self.check("02")
+        self.accept("03", "01:FN-001")
         self.save("01", proof + "- 제외: 미확인 항목\n")
+        # 상위 사실이 바뀌면 그 상위를 인용한 사용처만 다시 검토한다
+        self.check("02")
         with self.assertRaises(ValueError):
-            self.check("02")
+            self.check("03")
 
     def test_history_changes_require_owner_before_reusing_consumers(self):
         path = self.root / ds.HISTORY

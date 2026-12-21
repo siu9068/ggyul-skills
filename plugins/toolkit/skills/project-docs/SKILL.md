@@ -5,7 +5,7 @@ description: >-
   /project-docs 하나로 전체 또는 일부 작성, 중단한 작업 재개, 개발 중 변경 반영, 자동 갱신 설정, 릴리스별 버전 보관을 요청할 때 쓴다.
   PRD, IA, 화면 흐름, API, ERD, 시험 계획과 추적표를 연결한 로컬 HTML과 Markdown을 만든다.
   README 한 장 작성이나 원격 캔버스 게시는 별도 작업이다.
-argument-hint: "[update | setup on|off | version [이름] --at 태그] [--scope dev|all] [--only 키,키] [--all] [--out 폴더]"
+argument-hint: "[update [--release] | setup on|off | version [이름] --at 태그] [--scope dev|all] [--only 키,키] [--all] [--out 폴더]"
 allowed-tools:
   - Read
   - Write
@@ -43,7 +43,7 @@ CSV 작성자와 검토자는 검증된 상위 문서와 제공받은 승인 요
 |---|---|
 | 처음 작성, 전체 재작성, 미완료 세트 이어 쓰기 | 아래 3단계. 처음부터 다시 쓰라고 한 경우만 `--all` |
 | 특정 문서만 작성 | `--only 02,08`처럼 지정한 키를 작성하고 기존 사용처는 재검토. V 문서를 요청하면 범위는 `all` |
-| `update`, 코드 변경 반영, 기존 세트의 일상 갱신 | [변경 갱신](../project-docs-update/SKILL.md). 최초 작성이면 신규 세트 절차부터 |
+| `update`, 코드 변경 반영, 기존 세트의 일상 갱신 | [변경 갱신](../project-docs-update/SKILL.md). 하루 마감에 한 번 돌리고 릴리스 집계는 `--release`일 때만 옮긴다. 최초 작성이면 신규 세트 절차부터 |
 | `setup on`, `setup off`, 개발할 때마다 문서도 함께 관리 | [자동 갱신 설정](../project-docs-setup/SKILL.md). 최초 작성과 설정을 함께 요청했다면 작성 후 설정 |
 | `version v2 --at v1.1.0`, 릴리스 단위로 보관 | [버전 관리](../project-docs-version/SKILL.md) |
 | 검사만 요청 | [전체 검증 절차](references/markdown.md#3-발행)를 따른다. 원본은 재작성하지 않는다 |

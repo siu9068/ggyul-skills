@@ -41,6 +41,19 @@ def _python_input(raw, last):
     return hashlib.sha256(b"\n".join(lines).rstrip(b"\r\n")).hexdigest()
 
 
+_JS = {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts"}
+_LINE = re.compile(r"L?\d+(?:[-~]L?\d+)?(?::\d+)?")
+
+
+def _stable(root, path, raw_digest):
+    """승인 지문에 넣는 원본 지문. JS 계열은 한 줄 주석과 빈 줄만 바뀐 경우 같은 값이다."""
+    if not raw_digest or path.startswith("git:") or Path(path).suffix not in _JS:
+        return raw_digest
+    lines = (Path(root) / path).read_bytes().splitlines()
+    kept = [line.rstrip() for line in lines if line.strip() and not line.strip().startswith(b"//")]
+    return "js:" + hashlib.sha256(b"\n".join(kept)).hexdigest()
+
+
 def _worktree(root, out):
     """검토 중 변경을 찾는다. 승인한 뒤에는 검토자가 명시한 원본만 추적한다."""
     head = ds.git(root, "rev-parse", "HEAD")
@@ -73,8 +86,9 @@ class _Review:
 
     def __init__(self, root, out):
         self.root, self.out = Path(root).resolve(), Path(out).resolve()
-        self.valid, self.origins = {}, {}
+        self.valid, self.origins, self.stable = {}, {}, {}
         self.facts, self.files = {}, {}
+        self.full_facts = {}  # 인용 여부와 무관하게 모든 상위를 물려받던 이전 지문. 기존 승인을 이어 받을 때만 쓴다
         self.upgrades = {}
         self.reference_ids = {}
         state = ds.load(self.out) if Path(ds.state_path(self.out)).is_file() else {}
@@ -131,7 +145,7 @@ class _Review:
                 raise ValueError(f"{key} {title} 검토 보류 또는 형식 오류 {label}")
         if not refs or "- 대조" not in fields or fields.get("- 판정") not in ("일치", "미확인 명시"):
             raise ValueError(f"{key} {title} 독립 검토 미완료")
-        approved = []
+        approved, cited = [], set()
         for ref in refs:
             owner, _, location = ref.partition(":")
             if location.strip() in NO_EVIDENCE:
@@ -139,6 +153,7 @@ class _Review:
             if owner in parents:
                 if not self.has_reference(owner, location):
                     raise ValueError(f"{key} {title} 상위 문서에 근거 없음 {ref}")
+                cited.add(owner)
                 ref = "기록:" + ref
             elif key.startswith("V") and (owner != "기록" or not re.fullmatch(r"[\w.-]+", location)):
                 raise ValueError(f"{key} CSV 근거는 상위 문서와 원기록만 허용")
@@ -146,7 +161,7 @@ class _Review:
         if key.startswith("V") and not any(r.partition(":")[0] in parents for r in refs):
             raise ValueError(f"{key} {title} 상위 문서 근거 누락")
         return {"source": approved[0], "inputs": approved[1:], "result": fields["- 판정"],
-                "checked": ", ".join([fields["- 대조"], *omissions])}
+                "checked": ", ".join([fields["- 대조"], *omissions]), "parents": sorted(cited)}
 
     def input_origins(self, key, origins, locations):
         basis = dict(origins)
@@ -203,7 +218,7 @@ class _Review:
                     if owner != "git":
                         file = (self.root / path).resolve()
                         if (file in (self.out / "docs-state.json", self.out / "INDEX.md", self.out / "project/canvas.json")
-                                or file.is_relative_to(self.out / "md") and file.suffix == ".md"
+                                or file.is_relative_to(self.out / "md") and file.suffix in (".md", ".json")
                                 or file.parent == self.out / "project" and file.name.endswith(".dc.html")
                                 or file.parent == self.out / "html" and file.suffix == ".html"
                                 or file.parent == self.out / "pdf" and file.suffix == ".pdf"):
@@ -223,24 +238,42 @@ class _Review:
                         raise ValueError(f"05 {board.title} 검토 근거에 원본 PNG와 같은 파일 필요")
         if issuing and header != self.header(key, text, parents):
             raise ValueError(f"{key} 검토 양식 발행 후 입력 변경")
+        if issuing:  # 심볼 인용은 줄이 밀려도 그대로 쓴다. 대신 그 이름이 실제 파일에 있어야 한다
+            for path, refs in locations.items():
+                if Path(path).suffix in _JS | {".py"}:
+                    code = (self.root / path).read_text(encoding="utf-8", errors="replace")
+                    for loc in refs:
+                        name = loc.strip()
+                        if name and not _LINE.fullmatch(name) and not re.search(r"(?<![\w$])" + re.escape(name) + r"(?![\w$])", code):
+                            raise ValueError(f"{key} 근거 심볼 없음 {path}:{name}")
         # 자체 승인은 검토표와 원본 전체를 봉인한다. 사용처에는 검증된 사실만 전파한다.
+        # 상위 문서는 검토표가 인용한 것만 물려받는다. 인용하지 않은 상위의 승인 실패는 parents()가 막는다.
+        cited = {k for row in evidence for k in row["parents"]}
+        # 줄 번호로 인용한 파일은 줄 밀림도 근거 변경이라 원본 전체 지문을 쓴다
+        numbered = {p for p, refs in locations.items() if any(_LINE.fullmatch(r.strip()) for r in refs)}
+        stable = {p: d if p in numbered else self.stable.setdefault(p, _stable(self.root, p, d)) for p, d in origins.items()}
+        self.last_stable = stable
         inputs = []
         if key in ds.VERSION_DOCS:
             inputs.append(self.version)
         if key in {"01", "05", "15"} or key in md_data.OVERVIEWS:
             inputs.append((md_data.TEMPLATES / "documents" / self.path(key).name).read_text(encoding="utf-8"))
-        inherited = {k: self.facts[k] for k in parents}
-        basis = self.input_origins(key, origins, locations)
+        inherited = {k: self.facts[k] for k in parents if k in cited}
+        raw_basis = self.input_origins(key, origins, locations)
+        basis = {p: stable[p] if stable.get(p, "").startswith("js:") else d for p, d in raw_basis.items()}
         facts = [[line.strip() for line in body.splitlines() if line.strip().startswith(("- 근거:", "- 판정:", "- 제외:"))]
                  for _, body in rows]
         self.facts[key] = _digest(text, inherited, facts, basis, *inputs)
-        stamp = _digest(text, inherited, proof, origins, *inputs)
-        # 기존 승인은 저장 당시 사용한 상위 승인 전체와도 대조한다.
-        if previous and previous != "# 승인 " + stamp and parents:
-            legacy = _digest(text, parents, proof, origins, *inputs)
-            if previous == "# 승인 " + legacy:
-                self.upgrades[key] = "# 승인 " + stamp + "\n" + proof
-            stamp = legacy
+        self.full_facts[key] = _digest(text, {k: self.full_facts[k] for k in parents}, facts, raw_basis, *inputs)
+        stamp = _digest(text, inherited, proof, stable, *inputs)
+        # 기존 승인은 원본 전체 지문과 모든 상위의 이전 지문, 더 이전에는 상위 승인 전체로 만든 지문과도 대조한다.
+        if previous and previous != "# 승인 " + stamp:
+            for old in ({k: self.full_facts[k] for k in parents}, parents) if parents else ({},):
+                legacy = _digest(text, old, proof, origins, *inputs)
+                if previous == "# 승인 " + legacy:
+                    self.upgrades[key] = "# 승인 " + stamp + "\n" + proof
+                    stamp = legacy
+                    break
         return stamp, text, evidence, list(origins)
 
     def verify(self, key):
@@ -255,11 +288,60 @@ class _Review:
         return self.valid[key]
 
 
-def form(root, out, key):
+def _boards_path(review, key):
+    return review.path(key, review=True).with_suffix(".boards.json")
+
+
+def _board_key(title, body):
+    return _digest(title, body.strip())
+
+
+def _snapshot(review, key, text, proof, evidence):
+    """승인 당시 보드마다 본문, 검토 항목, 인용 원본과 인용 상위 사실의 지문. 다음 양식에서 그대로인 보드를 다시 쓰게 한다."""
+    boards = {}
+    for (title, body), (_, entry), row in zip(_sections(text)[1], _sections(proof)[1], evidence):
+        refs = [r for r in [row["source"], *row["inputs"]] if not r.startswith("기록:")]
+        paths = {r if r.startswith("git:") else r.partition(":")[0] for r in refs}
+        boards[_board_key(title, body)] = {"entry": _digest(entry.strip()),
+                                           "origins": {p: review.last_stable[p] for p in sorted(paths)},
+                                           "parents": {k: review.facts[k] for k in row["parents"]}}
+    return boards
+
+
+def _current(root, path, saved):
+    raw = ds.source_digest(root, path)
+    return _stable(root, path, raw) if saved.startswith("js:") else raw
+
+
+def _reusable(review, key, text):
+    """이전 승인 뒤 본문, 인용 원본, 인용 상위 사실이 모두 그대로인 보드의 검토 항목."""
+    snap_path, proof_path = _boards_path(review, key), review.path(key, review=True)
+    if not snap_path.is_file() or not proof_path.is_file():
+        return {}
+    snap = json.loads(snap_path.read_text(encoding="utf-8"))
+    old = _sections(_read(proof_path).partition("\n")[2])[1]
+    titles = [t for t, _ in old]
+    entries = {t: body.strip() for t, body in old if titles.count(t) == 1}
+    reused = {}
+    for title, body in _sections(text)[1]:
+        saved, entry = snap.get(_board_key(title, body)), entries.get(title)
+        if (saved and entry and saved["entry"] == _digest(entry)
+                and all(_current(review.root, p, d) == d for p, d in saved["origins"].items())
+                and all(review.facts.get(k) == d for k, d in saved["parents"].items())):
+            reused[title] = entry
+    return reused
+
+
+def form(root, out, key, reuse=True):
     review = _Review(root, out)
     text = _read(review.path(key))
     header = review.header(key, text, review.parents(key))
-    return header + "".join(f"\n\n## {title}\n- 근거:\n- 대조:\n- 판정:" for title, _ in _sections(text)[1]) + "\n"
+    # 수정 회차는 이전 검토가 틀렸다는 뜻이라 처음부터 다시 대조한다. 변경 기록에서 행이 늘어나는 10, 25와
+    # 상위 묶음만 보는 CSV, 전체를 모으는 needs는 보드가 그대로여도 누락이 생길 수 있어 재사용하지 않는다
+    reusable = reuse and key not in review.rounds and key not in ds.HISTORY_DOCS and key != ds.NEEDS and not key.startswith("V")
+    reused = _reusable(review, key, text) if reusable else {}
+    blank = "- 근거:\n- 대조:\n- 판정:"
+    return header + "".join(f"\n\n## {title}\n{reused.get(title, blank)}" for title, _ in _sections(text)[1]) + "\n"
 
 
 def approve(root, out, key, review_path):
@@ -269,7 +351,8 @@ def approve(root, out, key, review_path):
     proof = _read(Path(review_path))
     path = review.path(key, review=True)
     try:
-        stamp = review.validate(key, proof, True)[0]
+        stamp, text, evidence, _ = review.validate(key, proof, True)
+        review.valid_input = text, evidence
     except ValueError:
         # 최신 양식의 재검토에 실패하면 이전 승인으로 발행하지 않는다.
         if path.is_file() and proof.partition("\n")[0] == form(root, out, key).partition("\n")[0]:
@@ -284,6 +367,9 @@ def approve(root, out, key, review_path):
             return
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(f"# 승인 {stamp}\n" + proof, encoding="utf-8")
+    text, evidence = review.valid_input
+    _boards_path(review, key).write_text(json.dumps(_snapshot(review, key, text, proof, evidence), ensure_ascii=False,
+                                                    indent=1, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def check(root, out, key):

@@ -115,9 +115,12 @@ with tempfile.TemporaryDirectory() as root:
     write(os.path.join(root, "src/api.ts"), "b")
     c1 = commit(root, "api")
     p, _ = plan(root)
-    dev_why = {"09", "10", "11", "08", "18", "22", "25"}  # 태그가 없어 09도 대상 커밋이 바뀐다
-    assert set(p["why"]) == dev_why | {"V04", "V08", "V01", "V11", "V05-DS", "V05-DR", "V06", "V07", "V09", "V12", "V13",
+    # 태그가 없으면 09의 대상 커밋은 릴리스 갱신(--release)에서만 HEAD로 옮긴다. 평소에는 09와 그 사용처가 번지지 않는다
+    dev_why = {"08", "18", "22"}
+    assert set(p["why"]) == dev_why | {"V04", "V08", "V05-DS", "V05-DR", "V09", "V12", "V13",
                                        "V15-CHG", "V14", "V15-REV"}, sorted(p["why"])
+    release = set(plan(root, "--release")[0]["why"])
+    assert release == set(p["why"]) | {"09", "10", "11", "25", "V01", "V06", "V07", "V11"}, sorted(release)
     assert any("00" in w[1] for w in p["pass2"]) and "00" not in p["why"]
     assert p["base_commit"] == head and p["changed_files"] == ["src/api.ts"], p
     run(root, "config", "--scope", "dev")
