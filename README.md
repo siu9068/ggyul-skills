@@ -170,6 +170,7 @@ Android(Kotlin, Compose), iOS(Swift, SwiftUI), macOS(SwiftUI) 네이티브 앱�
 - `spec-creator`는 자동으로 켜지지 않습니다. 직접 호출합니다.
 - `feature-builder`와 `spec-implementer`는 백엔드를 `api-creator`에, 화면을 각 플랫폼의 `screen-creator`에 맡깁니다.
 - `project-setup`에서 `MOBILE`, `DESKTOP`을 고르면 앱 스캐폴딩과 화면 생성 스킬까지 같은 체인에서 깔립니다.
+- 이미 세팅한 저장소에서 `project-setup`을 다시 실행하면 기존 앱은 두고 빠진 플랫폼만 추가합니다.
 
 </details>
 

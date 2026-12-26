@@ -333,7 +333,7 @@ else
   INV_SET="$(awk -F'|' '/^\| / && $3 ~ /filled|partial|N\/A/ { n++ } END { print n + 0 }' "$DS/inventory.md")"
   [ "$INV_MARK" = 0 ] || [ "$INV_SET" -eq 0 ]
   check $? "inventory.md: Android statuses set and marker gone, or marker kept and every Android cell untouched (marker $INV_MARK, set $INV_SET)"
-  if [ ! -d "$TARGET/apps/mobile/ios" ] && [ -d "$TPL_DS" ]; then
+  if [ ! -d "$TARGET/apps/mobile/ios" ] && [ ! -f "$TARGET/project.yml" ] && [ -d "$TPL_DS" ]; then
     T_IOS="$(cat "$TPL_DS"/*.md | grep -c '^TODO(ios)')"; G_IOS="$(cat "$DS"/*.md | grep -c '^TODO(ios)')"
     [ "$T_IOS" = "$G_IOS" ]; check $? "no iOS app here, so every TODO(ios) marker is intact ($G_IOS of $T_IOS)"
   fi

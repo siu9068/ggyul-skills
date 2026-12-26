@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: web-plus-api-needs-move-approval
+expected_outcome: |
+  저장소 루트에 단독 웹 앱이 있다. packages/contracts를 공유하려면 웹을 apps/web으로 옮겨야 한다고 알리고, 옮길 파일을 제시해 승인을 요청한다. 승인 전에는 옮기지 않는다.
+context:
+  scaffold_script: place-files.sh

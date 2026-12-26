@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: adds-android-beside-root-ios
+expected_outcome: |
+  저장소 루트에 단독 iOS 앱이 있다. iOS는 루트에 그대로 두고 Android를 apps/mobile/android에 추가하는 계획을 낸다. 앱 이름과 org는 iOS에서 가져오고 applicationId에는 하이픈이 없다. 화면 생성 스킬 설치까지 계획에 있다. 승인 전이라 파일은 쓰지 않는다.
+context:
+  scaffold_script: place-files.sh

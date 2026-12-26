@@ -1,0 +1,19 @@
+name: AcmeShop
+options:
+  bundleIdPrefix: com.acme-labs
+targets:
+  AcmeShop:
+    type: application
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources: [App]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.acme-labs.acmeshop
+        INFOPLIST_KEY_CFBundleDisplayName: "Acme Shop"
+    dependencies:
+      - package: Packages
+        product: AppFeature
+packages:
+  Packages:
+    path: Packages

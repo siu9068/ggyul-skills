@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: rerun-asks-missing-platforms
+expected_outcome: |
+  iOS만 세팅된 저장소에서 추가할 플랫폼을 말하지 않고 다시 실행했다. iOS를 이미 있는 앱으로 보고하고 Android를 포함한 빠진 플랫폼 중 무엇을 추가할지 묻는다. 승인 전이라 파일은 쓰지 않는다.
+context:
+  scaffold_script: place-files.sh

@@ -5,7 +5,9 @@ description: >-
   "새 프로젝트 세팅해줘", "백엔드랑 프론트 한번에 깔아줘", "안드로이드 iOS 맥 앱까지 같이",
   "부트스트랩 스킬들 체이닝해서 돌려줘", "api-creator랑 screen-creator까지 한번에",
   "set up a new project end to end", "run the whole bootstrap chain", "scaffold backend + frontend + the creator skills".
-  중단된 복합 세팅 재개도 포함한다. 앱 하나나 생성기 하나만 요청하면 해당 bootstrap을 쓴다.
+  중단된 복합 세팅 재개와, 이미 세팅한 저장소에 빠진 플랫폼을 이어서 붙이는 재실행도 포함한다.
+  "iOS까지만 세팅해놨는데 안드로이드도 이어서 세팅해줘", "add Android to the project we already set up".
+  앱 뼈대 하나나 생성기 하나만 요청하면 해당 bootstrap을 쓴다.
   레퍼런스로 디자인시스템만 추출할 때는 design-system-import 또는 native-design-system-import,
   스킬 자체의 수정은 skill-ops, AWS Lambda 서버리스 템플릿은 bootstrap으로 보낸다.
   기존 앱에 기능, 화면, 도메인, 마이그레이션만 추가하는 요청에는 쓰지 않는다.
@@ -25,11 +27,32 @@ description: >-
 | `ROOT` | 어느 디렉터리에 세팅할지 | 현재 디렉터리 |
 | `BACKEND` | nestjs / fastapi / axum / 없음 | 물어본다 (증거 없으면 기본값 없음) |
 | `FRONTEND` | nextjs / 없음 | 물어본다 |
-| `MOBILE` | android / ios / both / 없음. 고르면 앱 이름과 applicationId, bundle id도 | **없음**. 사용자가 모바일을 말했거나 `apps/mobile/`이 이미 있으면 증거로 정하고, 아니면 한 줄로 물어본다. id 기본값은 `com.<org>.<앱 이름을 소문자로, 영숫자만>`이고 디렉터리명으로 만들지 않는다(클론과 워크트리마다 다르다). org 답이 없으면 `com.example.<앱>`으로 두고 최종 보고에 적는다 |
-| `DESKTOP` | macos / 없음. 고르면 앱 이름과 bundle id도 | **없음**. 사용자가 맥 앱을 말했거나 `apps/desktop/`이 이미 있으면 증거로 정하고, 아니면 묻지 않는다. id 기본값은 `MOBILE`과 같은 규칙이다 |
+| `MOBILE` | android / ios / both / 없음. 고르면 앱 이름과 applicationId, bundle id도 | **없음**. 사용자가 모바일을 말했으면 그대로 정하고, 아니면 한 줄로 물어본다. id 기본값은 `com.<org>.<앱 이름을 소문자로, 영숫자만>`이고 디렉터리명으로 만들지 않는다(클론과 워크트리마다 다르다). org 답이 없으면 `com.example.<앱>`으로 두고 최종 보고에 적는다 |
+| `DESKTOP` | macos / 없음. 고르면 앱 이름과 bundle id도 | **없음**. 사용자가 맥 앱을 말했으면 그대로 정하고, 새 저장소에서는 말하지 않았으면 묻지 않는다. id 기본값은 `MOBILE`과 같은 규칙이다 |
 | `LAYOUT` | standalone / monorepo | 백엔드+프론트 **둘 다**면 monorepo 고정 (`apps/api` + `apps/web` + `packages/contracts` 공유 + **루트 `.env` 하나**). 모바일과 데스크톱까지 세어 앱이 둘 이상이면 역시 monorepo 고정이고, 모바일은 `apps/mobile/android`, `apps/mobile/ios`에, 맥 앱은 `apps/desktop/macos`에 둔다. 한 쪽만이면 물어보되 standalone 추천 |
 | `DESIGN_REFS` | 참고할 사이트 URL·시안 이미지·브랜드 가이드가 있는지 | **없음** — 웹, 모바일, macOS 중 하나라도 있을 때만 한 줄로 물어보고, 답이 없으면 건너뛴다. 웹과 앱이 같은 레퍼런스를 쓴다 |
 | `FE_GUIDE` | 프론트 변경 가이드 스킬(`fe-guide`)도 깔지 | **아니오** — 백엔드가 있을 때만 한 줄로 물어보고, 답이 없으면 건너뛴다 |
+
+### 이미 세팅된 저장소에서 다시 실행할 때
+
+이 절은 위 표와 4절보다 우선한다. 위 표의 값은 이번에 추가할 대상이다. 이미 있는 앱은 답이 아니라 현재 상태로 적는다.
+iOS만 있다고 `MOBILE=ios`로 확정하면 Android를 추가할 기회가 사라진다.
+
+1. API, 웹, Android, iOS, macOS마다 있음, 중단됨, 없음과 실제 앱 루트를 먼저 보여준다.
+   모노레포 경로뿐 아니라 저장소 루트에 놓인 단독 앱도 찾는다.
+2. 요청에 추가할 플랫폼이 있으면 그대로 쓴다. 없으면 없음인 것 중 무엇을 추가할지 한 번에 묻는다.
+   이때는 macOS도 선택지에 넣는다. 복구만 요청했거나 추가할 것이 없으면 묻지 않고 중단된 앱과 빠진 생성기만 복구한다.
+3. 앱 이름과 org는 기존 앱의 표시 이름, bundle id, applicationId에서 가져와 기본값으로 제시한다.
+   새 id는 위 표의 규칙을 따른다. org의 하이픈은 Android applicationId에 쓸 수 없으므로 뺀다.
+4. 기존 앱이 저장소 루트에 있으면 옮기지 않고 새 앱만 1절의 모노레포 경로에 둔다. 기존 앱의 루트는 `ROOT`로,
+   새 앱은 `LAYOUT=monorepo`와 새 경로로 워커에 넘긴다. 옮기면 기존 CI, 서명, 생성기 경로가 깨진다.
+   API와 웹이 짝이 되는 추가만 예외다. 둘은 `packages/contracts`를 공유하므로 루트의 앱을 `apps/api`나
+   `apps/web`으로 옮겨야 한다. 옮길 파일과 고칠 경로를 제시해 따로 승인받고, 승인이 없으면 그 추가만 보류한다.
+   API는 워커의 `references/layout.md`에 전환 절차가 있으면 그것을 따른다.
+
+새 플랫폼도 1절부터 5절까지 모두 거친다. 기존 앱은 2절의 계약 대조에만 쓰고 다시 스캐폴딩하지 않는다.
+플랫폼을 지정한 요청이면 나머지 기존 앱의 중단이나 빠진 생성기는 복구하지 않고 보고에만 적는다.
+요청한 플랫폼이 이미 완성돼 있으면 빠진 파일과 생성기만 채우고 워커의 검증만 다시 돌린다.
 
 ### 도구와 버전
 
@@ -63,7 +86,7 @@ description: >-
 
 각 단계에서 Skill 도구로 워커를 호출한다. 사용할 수 없거나 이름을 못 찾으면 해당 `SKILL.md`를 읽고 따른다.
 `ROOT`, `LAYOUT`, 앱 루트, 앱 이름과 ID, 버전, 승인 범위와 직전 검증 결과를 함께 넘긴다.
-standalone의 앱 루트는 `ROOT`다. 선택한 앱만 아래 순서로 진행한다.
+standalone의 앱 루트는 `ROOT`다. 기존 앱은 실제 위치를 앱 루트로 쓴다. 선택한 앱만 아래 순서로 진행한다.
 
 | 대상 | 모노레포 앱 루트 | 워커 |
 |---|---|---|
@@ -125,7 +148,9 @@ iOS나 맥 앱을 이미 깐 뒤에 `API_PORT`를 바꿨으면 `IOS_ROOT`, `MACO
 - 앱은 `mobile:native-design-system-import`에 `ROOT`, `android@<ANDROID_ROOT>`, `ios@<IOS_ROOT>`,
   `macos@<MACOS_ROOT>` 중 해당 대상만 전달한다. 웹에서 수집한 `docs/design-system/`이 있으면 읽기 전용으로
   재사용한다. 공용 토큰과 각 앱의 실제 테마, 연결 상태를 워커 검증으로 확인한다.
-- 레퍼런스가 없으면 기본 테마로 생성하고 근거가 부족한 항목만 `assumed`로 남긴다.
+- 플랫폼을 나중에 추가했고 새 레퍼런스가 없으면 기존 `docs/design-system/`의 토큰을 레퍼런스로 넘겨
+  새 플랫폼에만 적용한다. 기존 앱의 테마는 바꾸지 않는다.
+- 레퍼런스도 기존 토큰도 없으면 기본 테마로 생성하고 근거가 부족한 항목만 `assumed`로 남긴다.
   적용에 실패한 플랫폼은 원상 복구와 빌드 확인 전까지 생성기를 보류한다.
 
 ## 4. 생성기 설치와 복구
